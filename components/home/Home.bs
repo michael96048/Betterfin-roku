@@ -215,8 +215,8 @@ sub onMyListLoaded()
         paramData.SeriesId = chainLookupReturn(focusedItem, "json.SeriesId", "")
     end if
 
-    if isStringEqual(focusedItem.LookupCI("type"), ItemType.PLAYLIST) and showPlaylists.hasShows(focusedItem.LookupCI("id"))
-        if showPlaylists.isPlaylistPinned(focusedItem.LookupCI("id"))
+    if isStringEqual(focusedItem.LookupCI("type"), ItemType.PLAYLIST) and showPlaylists.hasShowsLocal(focusedItem.LookupCI("id"))
+        if showPlaylists.isPlaylistPinnedLocal(focusedItem.LookupCI("id"))
             dialogData.push(tr("Unpin from Home"))
         else
             dialogData.push(tr("Pin to Home"))

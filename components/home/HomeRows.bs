@@ -4,8 +4,6 @@ import "pkg:/source/enums/ItemType.bs"
 import "pkg:/source/enums/KeyCode.bs"
 import "pkg:/source/enums/TaskControl.bs"
 import "pkg:/source/utils/misc.bs"
-import "pkg:/source/api/sdk.bs"
-import "pkg:/source/utils/showPlaylists.bs"
 
 const LOADING_WAIT_TIME = 2
 
@@ -54,6 +52,9 @@ sub init()
 
     m.LoadMyListTask = createObject("roSGNode", "LoadItemsTask")
     m.LoadMyListTask.itemsToLoad = "mylist"
+
+    m.LoadPinnedShowPlaylistsTask = createObject("roSGNode", "LoadItemsTask")
+    m.LoadPinnedShowPlaylistsTask.itemsToLoad = "pinnedShowPlaylists"
 end sub
 
 sub loadLibraries()
@@ -528,10 +529,20 @@ sub refreshPinnedShowPlaylists()
 end sub
 
 sub createPinnedShowPlaylistsRow()
-    sectionName = tr("Pinned Show Playlists")
-    pinnedIds = showPlaylists.pinnedPlaylistIds()
+    m.LoadPinnedShowPlaylistsTask.observeField("content", "updatePinnedShowPlaylistsItems")
+    m.LoadPinnedShowPlaylistsTask.control = "RUN"
+end sub
 
-    if pinnedIds.count() = 0
+sub updatePinnedShowPlaylistsItems()
+    m.processedRowCount++
+    itemData = m.LoadPinnedShowPlaylistsTask.content
+    m.LoadPinnedShowPlaylistsTask.unobserveField("content")
+    m.LoadPinnedShowPlaylistsTask.content = []
+    m.LoadPinnedShowPlaylistsTask.control = "STOP"
+
+    sectionName = tr("Pinned Show Playlists")
+
+    if not isValidAndNotEmpty(itemData)
         removeHomeSection(sectionName)
         return
     end if
@@ -541,28 +552,19 @@ sub createPinnedShowPlaylistsRow()
     row.imageWidth = homeRowItemSizes.WIDE_POSTER[0]
     row.cursorSize = homeRowItemSizes.WIDE_POSTER
 
-    for each playlistId in pinnedIds
-        if not showPlaylists.hasShows(playlistId) then continue for
-        meta = api.items.GetByID(playlistId, { userId: m.global.session.user.id })
-        if not isValid(meta) then continue for
-
-        tmp = CreateObject("roSGNode", "HomeData")
-        tmp.json = meta
-        tmp.id = playlistId
-        tmp.type = ItemType.PLAYLIST
-        row.appendChild(tmp)
+    for each item in itemData
+        item.usePoster = row.usePoster
+        item.imageWidth = row.imageWidth
+        row.appendChild(item)
     end for
-
-    if row.getChildCount() = 0
-        removeHomeSection(sectionName)
-        return
-    end if
 
     if sectionExists(sectionName)
         m.top.content.replaceChild(row, getSectionIndex(sectionName))
-    else
-        m.top.content.appendChild(row)
+        setRowItemSize()
+        return
     end if
+
+    m.top.content.appendChild(row)
     setRowItemSize()
 end sub
 

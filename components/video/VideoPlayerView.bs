@@ -10,9 +10,7 @@ import "pkg:/source/enums/PlaybackMethod.bs"
 import "pkg:/source/enums/String.bs"
 import "pkg:/source/enums/SubtitleSelection.bs"
 import "pkg:/source/enums/TaskControl.bs"
-import "pkg:/source/api/sdk.bs"
 import "pkg:/source/utils/autoQuality.bs"
-import "pkg:/source/utils/watchState.bs"
 import "pkg:/source/enums/TimerControl.bs"
 import "pkg:/source/enums/TransportCommand.bs"
 import "pkg:/source/enums/VideoControl.bs"
@@ -2775,13 +2773,10 @@ sub restoreKeptWatchAnchor()
     anchor = m.global.keepWatchAnchor
     if not isValid(anchor) or not anchor.DoesExist("id") then return
 
-    watchState.restoreContinueAnchor(anchor)
-    jumpedId = chainLookupReturn(anchor, "jumpedId", "")
-    if jumpedId <> ""
-        api.users.UnmarkPlayed(jumpedId, { userId: m.global.session.user.id })
-        watchState.clearResumePosition(jumpedId)
-    end if
     m.global.keepWatchAnchor = {}
+    m.restoreWatchAnchorTask = createObject("roSGNode", "RestoreWatchAnchorTask")
+    m.restoreWatchAnchorTask.anchor = anchor
+    m.restoreWatchAnchorTask.control = "RUN"
 end sub
 
 sub onVoiceCommand()

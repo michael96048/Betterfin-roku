@@ -1,0 +1,21 @@
+import "pkg:/source/api/sdk.bs"
+import "pkg:/source/utils/misc.bs"
+import "pkg:/source/utils/watchState.bs"
+
+sub init()
+    m.top.functionName = "restoreWatchAnchor"
+end sub
+
+sub restoreWatchAnchor()
+    anchor = m.top.anchor
+    if isValid(anchor) and anchor.DoesExist("id")
+        watchState.restoreContinueAnchor(anchor)
+        jumpedId = chainLookupReturn(anchor, "jumpedId", "")
+        if jumpedId <> ""
+            api.users.UnmarkPlayed(jumpedId, { userId: m.global.session.user.id })
+            watchState.clearResumePosition(jumpedId)
+        end if
+    end if
+
+    m.top.done = true
+end sub

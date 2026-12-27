@@ -123,11 +123,17 @@ namespace showPlaylists
             if not alreadyPresent then merged.push(id)
         end for
 
-        return uniqueIds(merged)
+        merged = uniqueIds(merged)
+        writeRegistryIds(playlistId, merged)
+        return merged
     end function
 
     function hasShows(playlistId as string) as boolean
         return getSeriesIds(playlistId).count() > 0
+    end function
+
+    function hasShowsLocal(playlistId as string) as boolean
+        return readRegistryIds(playlistId).count() > 0
     end function
 
     function addSeries(playlistId as string, seriesId as string) as boolean
@@ -466,12 +472,20 @@ namespace showPlaylists
     const PIN_REGISTRY_KEY = "pinnedShowPlaylists"
     const PIN_PREF_KEY = "playlistIds"
 
+    function readPinnedRegistryIds() as object
+        return clientPrefs.readRegistryIds(PIN_REGISTRY_KEY)
+    end function
+
     function pinnedPlaylistIds() as object
         return clientPrefs.readIds(PIN_PREFS_ID, PIN_REGISTRY_KEY, PIN_PREF_KEY)
     end function
 
     function isPlaylistPinned(playlistId as string) as boolean
         return clientPrefs.containsId(pinnedPlaylistIds(), playlistId)
+    end function
+
+    function isPlaylistPinnedLocal(playlistId as string) as boolean
+        return clientPrefs.containsId(readPinnedRegistryIds(), playlistId)
     end function
 
     function pinPlaylist(playlistId as string) as boolean

@@ -9,6 +9,10 @@ namespace watchState
     const NEXTUP_REGISTRY_KEY = "hiddenNextUpSeries"
     const NEXTUP_PREF_KEY = "seriesIds"
 
+    function readHiddenRegistryIds() as object
+        return clientPrefs.readRegistryIds(NEXTUP_REGISTRY_KEY)
+    end function
+
     function hiddenNextUpSeriesIds() as object
         return clientPrefs.readIds(NEXTUP_PREFS_ID, NEXTUP_REGISTRY_KEY, NEXTUP_PREF_KEY)
     end function

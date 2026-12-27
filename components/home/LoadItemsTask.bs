@@ -10,6 +10,7 @@ import "pkg:/source/utils/deviceCapabilities.bs"
 import "pkg:/source/utils/misc.bs"
 import "pkg:/source/utils/watchState.bs"
 import "pkg:/source/utils/autoQuality.bs"
+import "pkg:/source/utils/showPlaylists.bs"
 
 sub init()
     m.top.itemsToLoad = "libraries"
@@ -704,6 +705,25 @@ function loadMyList() as object
     return results
 end function
 
+function loadPinnedShowPlaylists() as object
+    results = []
+    pinnedIds = showPlaylists.pinnedPlaylistIds()
+
+    for each playlistId in pinnedIds
+        if not showPlaylists.hasShows(playlistId) then continue for
+        meta = api.items.GetByID(playlistId, { userId: m.global.session.user.id })
+        if not isValid(meta) then continue for
+
+        tmp = CreateObject("roSGNode", "HomeData")
+        tmp.json = meta
+        tmp.id = playlistId
+        tmp.type = ItemType.PLAYLIST
+        results.push(tmp)
+    end for
+
+    return results
+end function
+
 function loadPlaylists() as object
     results = []
 
@@ -827,7 +847,7 @@ sub loadItems()
     end if
 
     if isStringEqual(m.top.itemsToLoad, "pinnedShowPlaylists")
-        m.top.content = []
+        m.top.content = loadPinnedShowPlaylists()
         return
     end if
 

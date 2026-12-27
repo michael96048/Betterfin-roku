@@ -332,4 +332,33 @@ assert(mainSource.includes('m.global.addField("showShufflePlayback", "boolean", 
 assert(mainSource.includes('m.global.addField("autoQualitySessionEnabled", "string", false)'), "autoQualitySessionEnabled is registered with an explicit string field");
 assert(!mainSource.includes("pendingEpisodeJump: invalid"), "Main.bs does not register custom global fields with invalid");
 
+const homeRowsSource = read("components/home/HomeRows.bs");
+assert(!homeRowsSource.includes("showPlaylists.pinnedPlaylistIds()"), "HomeRows does not fetch pinned playlists on the render thread");
+assert(!homeRowsSource.includes("api.items.GetByID"), "HomeRows does not call the Jellyfin API on the render thread");
+assert(homeRowsSource.includes('itemsToLoad = "pinnedShowPlaylists"'), "HomeRows loads pinned playlists through LoadItemsTask");
+
+const loadItemsSource = read("components/home/LoadItemsTask.bs");
+assert(loadItemsSource.includes("function loadPinnedShowPlaylists("), "LoadItemsTask loads pinned show playlists on a Task thread");
+assert(loadItemsSource.includes("watchState.filterHiddenNextUpItems"), "Next Up hidden-series filtering stays inside the Next Up Task");
+
+const homeSource = read("components/home/Home.bs");
+assert(homeSource.includes("showPlaylists.hasShowsLocal("), "Home options use registry-only show checks");
+assert(!homeSource.includes("showPlaylists.hasShows("), "Home options never call server-backed hasShows");
+assert(!homeSource.includes("showPlaylists.isPlaylistPinned("), "Home options never call server-backed pin checks");
+
+const playlistViewSource = read("components/music/PlaylistView.bs");
+assert(!playlistViewSource.includes("showPlaylists.getSeriesIds("), "PlaylistView does not fetch series IDs on the render thread");
+assert(!playlistViewSource.includes("showPlaylists.hasShows("), "PlaylistView does not call server-backed hasShows");
+assert(playlistViewSource.includes("showPlaylists.isPlaylistPinnedLocal("), "PlaylistView pin state comes from the local registry");
+
+const videoPlayerSource = read("components/video/VideoPlayerView.bs");
+assert(!videoPlayerSource.includes("watchState.restoreContinueAnchor"), "VideoPlayerView does not restore watch anchors on the render thread");
+assert(!videoPlayerSource.includes("api.users."), "VideoPlayerView does not call user APIs on the render thread");
+assert(videoPlayerSource.includes("RestoreWatchAnchorTask"), "VideoPlayerView restores keep-watch anchors through a Task");
+
+const movieDetailsSource = read("components/movies/MovieDetails.bs");
+const seriesDetailsSource = read("components/tvshows/TVSeriesDetails.bs");
+assert(!movieDetailsSource.includes("watchState."), "Movie details route watch-state actions through Main");
+assert(!seriesDetailsSource.includes("watchState."), "Series details route watch-state actions through Main");
+
 console.log("All bulk build 2 tests passed");

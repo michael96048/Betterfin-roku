@@ -57,10 +57,14 @@ namespace clientPrefs
         return prefs
     end function
 
+    function readRegistryIds(registryKey as string) as object
+        return parseIdList(get_user_setting(registryKey))
+    end function
+
     function readIds(prefsId as string, registryKey as string, prefKey as string) as object
         prefs = loadDisplayPreferences(prefsId)
         serverIds = parseIdList(prefs.CustomPrefs.LookupCI(prefKey))
-        registryIds = parseIdList(get_user_setting(registryKey))
+        registryIds = readRegistryIds(registryKey)
 
         merged = uniqueIds(serverIds)
         for each id in registryIds
@@ -74,7 +78,9 @@ namespace clientPrefs
             if not alreadyPresent then merged.push(id)
         end for
 
-        return uniqueIds(merged)
+        merged = uniqueIds(merged)
+        set_user_setting(registryKey, FormatJson(merged))
+        return merged
     end function
 
     sub writeIds(prefsId as string, registryKey as string, prefKey as string, ids as object)
