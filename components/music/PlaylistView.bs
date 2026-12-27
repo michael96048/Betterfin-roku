@@ -22,6 +22,8 @@ sub init()
 
     m.loadStatus = ViewLoadStatus.INIT
     m.top.optionsAvailable = false
+    m.shuffleInProgress = false
+    m.isShufflingShows = false
 
     m.getPlaylistDataTask = createObject("roSGNode", "GetPlaylistDataTask")
 
@@ -310,6 +312,8 @@ function onKeyEvent(key as string, press as boolean) as boolean
             end if
 
             if isStringEqual(key, KeyCode.OK)
+                if not press then return false
+
                 selectedButton = m.buttonGrp.getChild(m.top.selectedButtonIndex)
                 if not isValid(selectedButton) then return false
 
@@ -586,6 +590,9 @@ sub updateShuffleShowsButton()
 end sub
 
 sub startShowShuffle()
+    if m.isShufflingShows = true or m.shuffleInProgress = true then return
+    if isValid(m.shuffleShowPlaylistTask) and isStringEqual(m.shuffleShowPlaylistTask.state, "run") then return
+
     playlistId = chainLookupReturn(m.top.pageContent, "id", string.EMPTY)
     if not isValidAndNotEmpty(playlistId) then return
 
@@ -597,12 +604,8 @@ sub startShowShuffle()
     end if
 
     m.shuffleInProgress = true
+    m.isShufflingShows = true
     startLoadingSpinner(false)
-
-    if isValid(m.shuffleShowPlaylistTask)
-        m.shuffleShowPlaylistTask.unobserveFieldScoped("done")
-        m.shuffleShowPlaylistTask.control = "STOP"
-    end if
 
     m.shuffleShowPlaylistTask = createObject("roSGNode", "ShuffleShowPlaylistTask")
     m.shuffleShowPlaylistTask.playlistId = playlistId
@@ -610,8 +613,13 @@ sub startShowShuffle()
     m.shuffleShowPlaylistTask.control = "RUN"
 end sub
 
-sub cancelShowShuffle()
+sub resetShowShuffleGuard()
     m.shuffleInProgress = false
+    m.isShufflingShows = false
+end sub
+
+sub cancelShowShuffle()
+    resetShowShuffleGuard()
     if isValid(m.shuffleShowPlaylistTask)
         m.shuffleShowPlaylistTask.unobserveFieldScoped("done")
         m.shuffleShowPlaylistTask.control = "STOP"
@@ -621,12 +629,16 @@ sub cancelShowShuffle()
 end sub
 
 sub onShowShuffleTaskDone()
-    if not isValid(m.shuffleShowPlaylistTask) then return
+    if not isValid(m.shuffleShowPlaylistTask)
+        resetShowShuffleGuard()
+        stopLoadingSpinner()
+        return
+    end if
 
     queue = m.shuffleShowPlaylistTask.queue
     m.shuffleShowPlaylistTask.unobserveFieldScoped("done")
     m.shuffleShowPlaylistTask = invalid
-    m.shuffleInProgress = false
+    resetShowShuffleGuard()
     stopLoadingSpinner()
 
     if not isValidAndNotEmpty(queue)
@@ -643,7 +655,7 @@ sub onShowShuffleTaskDone()
 end sub
 
 sub clearShuffleInProgress()
-    m.shuffleInProgress = false
+    resetShowShuffleGuard()
 end sub
 
 sub updatePinPlaylistButton()

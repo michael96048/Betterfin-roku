@@ -385,8 +385,8 @@ const seriesDetailsSource = read("components/tvshows/TVSeriesDetails.bs");
 assert(!movieDetailsSource.includes("watchState."), "Movie details route watch-state actions through Main");
 assert(!seriesDetailsSource.includes("watchState."), "Series details route watch-state actions through Main");
 
-assert(read("manifest").includes("build_version=5"), "manifest build version is 5");
-assert(read("source/utils/globals.bs").includes('displayVersion: "0.1.0-alpha.5"'), "About screen displays 0.1.0-alpha.5");
+assert(read("manifest").includes("build_version=6"), "manifest build version is 6");
+assert(read("source/utils/globals.bs").includes('displayVersion: "0.1.0-alpha.6"'), "About screen displays 0.1.0-alpha.6");
 assert(read("settings/settings.json").includes(`"settingName": "playback.autoQuality",
             "type": "bool",
             "default": "true"`), "Auto Quality defaults to enabled");
@@ -398,6 +398,9 @@ assert(!sessionSource.includes('session.user.settings.Save("playback.autoQuality
 const shuffleTaskSource = read("components/data/ShuffleShowPlaylistTask.bs");
 assert(shuffleTaskSource.includes("catch e"), "Shuffle Shows task always finishes after an error");
 assert(playlistViewSource.includes('observeFieldScoped("done", "onShowShuffleTaskDone")'), "Shuffle Shows completion is observed on the PlaylistView component");
+assert(playlistViewSource.includes("if not press then return false"), "playlist OK actions fire only on key-down");
+assert(playlistViewSource.includes("if m.isShufflingShows = true or m.shuffleInProgress = true then return"), "duplicate Shuffle Shows requests are ignored while a task is running");
+assert(playlistViewSource.includes("resetShowShuffleGuard()"), "Shuffle Shows clears the in-flight guard on completion or cancel");
 assert(playlistViewSource.includes("cancelShowShuffle()"), "Back cancels Shuffle Shows and stays on the playlist");
 assert(playlistViewSource.includes("return true"), "Shuffle Shows Back handling consumes the Back key");
 assert(read("source/utils/autoQuality.bs").includes("function currentPlayingBitrate("), "auto quality compares against the actual playing bitrate");
