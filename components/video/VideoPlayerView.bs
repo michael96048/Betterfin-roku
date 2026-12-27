@@ -131,6 +131,12 @@ sub init()
     m.autoQualityLastStepAt = 0
     m.autoQualityReloading = false
     m.autoQualityPlaybackStarted = false
+    m.autoQualityBufferStartedAt = 0
+    m.autoQualityStallTimes = []
+    m.autoQualityBufferTimer = createObject("roSGNode", "Timer")
+    m.autoQualityBufferTimer.duration = 1
+    m.autoQualityBufferTimer.repeat = true
+    m.autoQualityBufferTimer.observeField("fire", "onAutoQualityBufferTick")
     resetSessionAutoQuality()
     m.autoQualityTimer = createObject("roSGNode", "Timer")
     m.autoQualityTimer.duration = 5
@@ -1525,8 +1531,10 @@ sub onState(msg)
 
     ' When buffering, start timer to monitor buffering process
     if isStringEqual(m.top.state, MediaPlaybackState.BUFFERING) and m.bufferCheckTimer <> invalid
+        startAutoQualityBufferWatch()
         if m.autoQualityPlaybackStarted = true
             m.autoQualityStalls++
+            m.autoQualityStallTimes.push(CreateObject("roDateTime").AsSeconds())
             maybeStepDownAutoQuality()
         end if
         startSpinnerWithPercent(0)
@@ -1638,6 +1646,7 @@ sub onState(msg)
         m.playbackTimer.control = "start"
         m.autoQualityPlaybackStarted = true
         m.autoQualityReloading = false
+        stopAutoQualityBufferWatch()
         startAutoQualityMonitor()
         m.osd.isSeeking = false
         ' If this is a LiveTV session and we haven't yet set the Live TV Start Time (to ignore rebuffering/retries) then set the Live TV Start Time
@@ -1661,6 +1670,7 @@ sub onState(msg)
             ReportPlayback("stop")
             m.playReported = false
         end if
+        stopAutoQualityBufferWatch()
         if m.autoQualityReloading = true
             stopAutoQualityMonitor()
         else
@@ -1668,6 +1678,7 @@ sub onState(msg)
             stopAutoQualityMonitor()
             resetSessionAutoQuality()
             m.autoQualityPlaybackStarted = false
+            m.autoQualityStallTimes = []
         end if
     else if isStringEqual(m.top.state, MediaPlaybackState.FINISHED)
         m.playbackTimer.control = "stop"
@@ -1689,6 +1700,26 @@ sub stopAutoQualityMonitor()
     if isValid(m.autoQualityTimer)
         m.autoQualityTimer.control = "stop"
     end if
+end sub
+
+sub startAutoQualityBufferWatch()
+    if m.autoQualityBufferStartedAt <= 0
+        m.autoQualityBufferStartedAt = CreateObject("roDateTime").AsSeconds()
+    end if
+    if isValid(m.autoQualityBufferTimer)
+        m.autoQualityBufferTimer.control = "start"
+    end if
+end sub
+
+sub stopAutoQualityBufferWatch()
+    m.autoQualityBufferStartedAt = 0
+    if isValid(m.autoQualityBufferTimer)
+        m.autoQualityBufferTimer.control = "stop"
+    end if
+end sub
+
+sub onAutoQualityBufferTick()
+    maybeStepDownAutoQuality()
 end sub
 
 sub onAutoQualityTick()
@@ -1756,14 +1787,29 @@ sub maybeStepDownAutoQuality()
 
     streamBitrate = currentPlayingBitrate(reportedStreamBitrate, mediaBitrate, m.global.sessionMaxStreamingBitrate)
     if streamBitrate <= 0 then return
-    if m.autoQualityPlaybackStarted <> true and m.autoQualityStalls < 2 then return
-    if not shouldStepDownAutoQuality(measured, streamBitrate, m.autoQualityStalls) then return
 
     nowSeconds = CreateObject("roDateTime").AsSeconds()
+    bufferSeconds = 0
+    if m.autoQualityBufferStartedAt > 0
+        bufferSeconds = nowSeconds - m.autoQualityBufferStartedAt
+    end if
+    stallsInWindow = countRecentStalls(m.autoQualityStallTimes, nowSeconds, 60)
+    bufferingTrigger = shouldStepDownForBuffering(m.autoQualityPlaybackStarted = true, bufferSeconds, stallsInWindow, streamBitrate, m.autoQualityReloading = true)
+    measuredTrigger = m.autoQualityPlaybackStarted = true and shouldStepDownAutoQuality(measured, streamBitrate, 0)
+    if not bufferingTrigger and not measuredTrigger then return
+
     if m.autoQualityLastStepAt > 0 and (nowSeconds - m.autoQualityLastStepAt) < 20 then return
 
     nextBitrate = nextAutoQualityBitrate(streamBitrate)
     if nextBitrate >= streamBitrate then return
+
+    if bufferingTrigger and m.autoQualityPlaybackStarted <> true
+        print "[AutoQuality] initial buffering lasted "; bufferSeconds; "s; stepping down to "; nextBitrate
+    else if bufferingTrigger
+        print "[AutoQuality] mid-play rebuffer trigger after "; bufferSeconds; "s / "; stallsInWindow; " stalls; stepping down to "; nextBitrate
+    else
+        print "[AutoQuality] measured bitrate trigger; stepping down to "; nextBitrate
+    end if
 
     m.global.sessionMaxStreamingBitrate = nextBitrate
     m.autoQualityLastStepAt = nowSeconds

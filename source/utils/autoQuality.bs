@@ -66,6 +66,10 @@ function currentPlayingBitrate(streamBitrate as dynamic, mediaBitrate as dynamic
     return 0
 end function
 
+function autoQualityMinimumBitrate() as integer
+    return 2000000
+end function
+
 function shouldStepDownAutoQuality(measuredBitrate as integer, streamBitrate as integer, stallCount as integer) as boolean
     if stallCount >= 2 then return true
     if streamBitrate <= 0 then return false
@@ -73,6 +77,26 @@ function shouldStepDownAutoQuality(measuredBitrate as integer, streamBitrate as 
         return true
     end if
     return false
+end function
+
+function shouldStepDownForBuffering(playbackStarted as boolean, bufferSeconds as integer, stallsInWindow as integer, streamBitrate as integer, reloading as boolean) as boolean
+    if reloading then return false
+    if streamBitrate <= autoQualityMinimumBitrate() then return false
+    if not playbackStarted and bufferSeconds >= 12 then return true
+    if playbackStarted and bufferSeconds >= 6 then return true
+    if playbackStarted and stallsInWindow >= 2 then return true
+    return false
+end function
+
+function countRecentStalls(stallTimes as object, nowSeconds as integer, windowSeconds as integer) as integer
+    count = 0
+    if not isValid(stallTimes) then return count
+    for each stallAt in stallTimes
+        if isValid(stallAt) and (nowSeconds - stallAt) <= windowSeconds
+            count++
+        end if
+    end for
+    return count
 end function
 
 function isLocalServerUrl(serverUrl as dynamic) as boolean

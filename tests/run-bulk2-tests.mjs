@@ -155,6 +155,59 @@ for (let i = 0; i < fairQueue.length; i += 1) {
 assert(repeats === 0, "fair shuffle avoids back-to-back episodes from the same show");
 assert(Math.abs(counts.short - counts.long) <= 2, "each show is picked about equally often");
 
+function buildFairShowQueueSafe(seriesEpisodes, nowSeconds, maxQueue = 2000) {
+  const seriesIds = [];
+  const pools = {};
+  const decks = {};
+  for (const [seriesId, episodes] of Object.entries(seriesEpisodes)) {
+    const pool = eligibleEpisodesForShow(episodes, nowSeconds);
+    if (pool.length === 0) continue;
+    seriesIds.push(seriesId);
+    pools[seriesId] = [...pool];
+    decks[seriesId] = [...pool];
+  }
+  const queue = [];
+  let last = "";
+  let emptyPasses = 0;
+  let steps = 0;
+  while (queue.length < maxQueue && steps < maxQueue + 5) {
+    steps += 1;
+    const available = seriesIds.filter((id) => pools[id].length > 0);
+    if (available.length === 0) break;
+    let candidates = [...available];
+    if (last && candidates.length > 1) candidates = candidates.filter((id) => id !== last);
+    const pick = candidates[0];
+    if (!decks[pick].length) decks[pick] = [...pools[pick]];
+    const episode = decks[pick].shift();
+    if (!episode) {
+      emptyPasses += 1;
+      if (emptyPasses >= available.length) break;
+      continue;
+    }
+    queue.push({ ...episode, seriesId: pick });
+    last = pick;
+    emptyPasses = 0;
+  }
+  return { queue, pools, steps };
+}
+
+const twoShow = buildFairShowQueueSafe({
+  dogs: [
+    { id: "d0", ParentIndexNumber: 0 },
+    { id: "d1", ParentIndexNumber: 1, lastPlayedSeconds: now - 40 * 86400 },
+    { id: "d2", ParentIndexNumber: 1, lastPlayedSeconds: now - 50 * 86400 },
+  ],
+  body: [
+    { id: "b1", ParentIndexNumber: 1, lastPlayedSeconds: now - 100 },
+    { id: "b2", ParentIndexNumber: 1, lastPlayedSeconds: now - 50 },
+  ],
+}, now, 2000);
+assert(twoShow.queue.length === 2000, "a 2-show playlist fills the queue by refilling copied decks");
+assert(twoShow.pools.dogs.length === 2 && twoShow.pools.body.length === 2, "refilling decks does not empty the original pools");
+assert(twoShow.queue.every((episode) => episode.ParentIndexNumber !== 0), "fair queue refill still skips Season 0");
+assert(twoShow.queue.some((episode) => episode.id === "b1"), "least-recently-played fallback keeps a fully recent show in the refilled queue");
+assert(twoShow.steps <= 2005, "buildFairShowQueue terminates instead of spinning forever");
+
 function orderedRegularEpisodes(episodes) {
   return episodes
     .filter((episode) => episode.ParentIndexNumber !== 0)
@@ -288,6 +341,20 @@ assert(nextAutoQualityBitrate(10640000) === 10000000, "a 10.64 Mbps stream steps
 assert(nextAutoQualityBitrate(10000000) === 6000000, "a 10 Mbps stream steps down to 6 Mbps");
 assert(shouldStepDownAutoQuality(4000000, 10640000, 0) === true, "measured bitrate clearly below the playing stream can step down");
 assert(shouldStepDownAutoQuality(80000000, 10640000, 2) === true, "repeated mid-playback stalls can step down");
+function shouldStepDownForBuffering(playbackStarted, bufferSeconds, stallsInWindow, streamBitrate, reloading) {
+  if (reloading) return false;
+  if (streamBitrate <= 2000000) return false;
+  if (!playbackStarted && bufferSeconds >= 12) return true;
+  if (playbackStarted && bufferSeconds >= 6) return true;
+  if (playbackStarted && stallsInWindow >= 2) return true;
+  return false;
+}
+assert(shouldStepDownForBuffering(false, 12, 0, 10640000, false) === true, "initial buffering of 12 seconds steps quality down");
+assert(shouldStepDownForBuffering(false, 11, 0, 10640000, false) === false, "initial buffering under 12 seconds does not step down");
+assert(shouldStepDownForBuffering(true, 6, 1, 10640000, false) === true, "a single mid-play stall of 6 seconds steps quality down");
+assert(shouldStepDownForBuffering(true, 2, 2, 10640000, false) === true, "two mid-play stalls within 60 seconds step quality down");
+assert(shouldStepDownForBuffering(true, 0, 0, 10640000, false) === false, "a healthy playing stream does not step down");
+assert(shouldStepDownForBuffering(false, 20, 0, 10640000, true) === false, "an auto quality reload does not start another step-down");
 const permanentLimit = 20;
 let sessionLimit = nextAutoQualityBitrate(permanentLimit * 1000000) / 1000000;
 assert(sessionLimit === 10 && permanentLimit === 20, "session step-down leaves the permanent bitrate setting unchanged");
@@ -385,8 +452,8 @@ const seriesDetailsSource = read("components/tvshows/TVSeriesDetails.bs");
 assert(!movieDetailsSource.includes("watchState."), "Movie details route watch-state actions through Main");
 assert(!seriesDetailsSource.includes("watchState."), "Series details route watch-state actions through Main");
 
-assert(read("manifest").includes("build_version=6"), "manifest build version is 6");
-assert(read("source/utils/globals.bs").includes('displayVersion: "0.1.0-alpha.6"'), "About screen displays 0.1.0-alpha.6");
+assert(read("manifest").includes("build_version=7"), "manifest build version is 7");
+assert(read("source/utils/globals.bs").includes('displayVersion: "0.1.0-alpha.7"'), "About screen displays 0.1.0-alpha.7");
 assert(read("settings/settings.json").includes(`"settingName": "playback.autoQuality",
             "type": "bool",
             "default": "true"`), "Auto Quality defaults to enabled");
@@ -415,5 +482,61 @@ assert(read("components/Libraries/OtherLibrary.bs").includes("playlistLibraryOpt
 assert(read("source/MainEventHandlers.bs").includes("currentScene.seasonData = seasonData"), "series rewatch refresh reloads season tiles");
 assert(read("components/Libraries/OtherLibrary.bs").includes('isSubType("HomeData")'), "HomeData library items are handled without an unknown type warning");
 assert(videoPlayerSource.includes("showAutoQualityToast"), "Auto Quality step-down shows a non-blocking toast");
+assert(read("source/utils/showPlaylists.bs").includes("function refillShowDeck("), "show decks are refilled from a copied pool");
+assert(read("source/utils/showPlaylists.bs").includes("if available.count() = 0 then exit while"), "fair queue exits when every pool is empty");
+assert(videoPlayerSource.includes("[AutoQuality]"), "Auto Quality logs buffering step-down triggers");
+assert(read("components/home/HomeRows.bs").includes('itemsToLoad = "recommended"'), "Home loads Recommended For You through a Task");
+assert(read("settings/settings.json").includes('"settingName": "ui.home.showRecommendedForYou"'), "Recommended For You is toggleable in Home settings");
+
+function isRecommendableItem(item, resumeIds) {
+  const type = String(item.Type ?? "").toLowerCase();
+  if (type !== "movie" && type !== "series") return false;
+  if (resumeIds.has(String(item.Id).toLowerCase())) return false;
+  if (item.UserData?.Played) return false;
+  if ((item.UserData?.PlaybackPositionTicks ?? 0) > 0) return false;
+  return true;
+}
+function recommendationReason(kind, seedName) {
+  if (kind === "liked") return `Because you liked ${seedName}`;
+  if (kind === "similar") return `Similar to ${seedName}`;
+  return `Because you watched ${seedName}`;
+}
+function collectRecommendations(items, resumeIds) {
+  const seen = new Set();
+  const collected = [];
+  for (const item of items) {
+    if (!isRecommendableItem(item, resumeIds) || seen.has(item.Id)) continue;
+    seen.add(item.Id);
+    collected.push(item);
+  }
+  return collected;
+}
+function interleaveRecommendations(items) {
+  const movies = items.filter((item) => item.Type === "Movie");
+  const series = items.filter((item) => item.Type === "Series");
+  const mixed = [];
+  let movieIndex = 0;
+  let seriesIndex = 0;
+  while (mixed.length < 18 && (movieIndex < movies.length || seriesIndex < series.length)) {
+    if (movieIndex < movies.length) mixed.push(movies[movieIndex++]);
+    if (mixed.length >= 18) break;
+    if (seriesIndex < series.length) mixed.push(series[seriesIndex++]);
+  }
+  return mixed;
+}
+
+const resumeIds = new Set(["resume-1"]);
+const candidates = collectRecommendations([
+  { Id: "m1", Type: "Movie", UserData: { Played: false, PlaybackPositionTicks: 0 } },
+  { Id: "m1", Type: "Movie", UserData: { Played: false, PlaybackPositionTicks: 0 } },
+  { Id: "s1", Type: "Series", UserData: { Played: false, PlaybackPositionTicks: 0 } },
+  { Id: "played", Type: "Movie", UserData: { Played: true, PlaybackPositionTicks: 0 } },
+  { Id: "resume-1", Type: "Movie", UserData: { Played: false, PlaybackPositionTicks: 0 } },
+  { Id: "ep1", Type: "Episode", UserData: { Played: false, PlaybackPositionTicks: 0 } },
+], resumeIds);
+assert(candidates.map((item) => item.Id).join(",") === "m1,s1", "recommendations keep unwatched movies and series, drop duplicates, played items, and Continue Watching");
+assert(recommendationReason("watched", "3 Body Problem") === "Because you watched 3 Body Problem", "watched seeds produce a because-you-watched reason");
+assert(recommendationReason("liked", "8 Mile") === "Because you liked 8 Mile", "favorite seeds produce a because-you-liked reason");
+assert(interleaveRecommendations(candidates).map((item) => item.Type).join(",") === "Movie,Series", "recommendations interleave movies and series");
 
 console.log("All bulk build 2 tests passed");

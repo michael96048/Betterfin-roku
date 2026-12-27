@@ -1,0 +1,91 @@
+' Per-user Recommended For You helpers. These only shape standard Jellyfin item payloads.
+
+function recommendationItemId(item as object) as string
+    if not isValid(item) then return ""
+    itemId = item.LookupCI("Id")
+    if isValidAndNotEmpty(itemId) then return itemId
+    itemId = item.LookupCI("id")
+    if isValidAndNotEmpty(itemId) then return itemId
+    return ""
+end function
+
+function recommendationItemType(item as object) as string
+    if not isValid(item) then return ""
+    itemType = item.LookupCI("Type")
+    if isValidAndNotEmpty(itemType) then return LCase(itemType)
+    itemType = item.LookupCI("type")
+    if isValidAndNotEmpty(itemType) then return LCase(itemType)
+    return ""
+end function
+
+function isRecommendableItem(item as object, resumeIds as object) as boolean
+    itemType = recommendationItemType(item)
+    if itemType <> "movie" and itemType <> "series" then return false
+
+    itemId = recommendationItemId(item)
+    if itemId = "" then return false
+    if isValid(resumeIds) and resumeIds.DoesExist(LCase(itemId)) then return false
+
+    if chainLookupReturn(item, "UserData.Played", false) then return false
+    if chainLookupReturn(item, "UserData.PlaybackPositionTicks", 0) > 0 then return false
+    return true
+end function
+
+function recommendationReason(kind as string, seedName as string) as string
+    if not isValidAndNotEmpty(seedName) then return ""
+    if isStringEqual(kind, "liked")
+        return tr("Because you liked") + " " + seedName
+    end if
+    if isStringEqual(kind, "similar")
+        return tr("Similar to") + " " + seedName
+    end if
+    return tr("Because you watched") + " " + seedName
+end function
+
+function appendRecommendation(results as object, seen as object, item as object, reason as string, resumeIds as object) as object
+    if results.count() >= 18 then return results
+    if not isRecommendableItem(item, resumeIds) then return results
+
+    itemId = LCase(recommendationItemId(item))
+    if seen.DoesExist(itemId) then return results
+    seen[itemId] = true
+
+    entry = {
+        item: item,
+        reason: reason,
+        itemType: recommendationItemType(item)
+    }
+    results.push(entry)
+    return results
+end function
+
+function interleaveRecommendations(entries as object) as object
+    movies = []
+    series = []
+    if not isValid(entries) then return []
+
+    for each entry in entries
+        if isStringEqual(entry.itemType, "series")
+            series.push(entry)
+        else
+            movies.push(entry)
+        end if
+    end for
+
+    mixed = []
+    movieIndex = 0
+    seriesIndex = 0
+    while mixed.count() < 18 and (movieIndex < movies.count() or seriesIndex < series.count())
+        if movieIndex < movies.count()
+            mixed.push(movies[movieIndex])
+            movieIndex++
+        end if
+        if mixed.count() >= 18 then exit while
+        if seriesIndex < series.count()
+            mixed.push(series[seriesIndex])
+            seriesIndex++
+        end if
+    end while
+
+    return mixed
+end function

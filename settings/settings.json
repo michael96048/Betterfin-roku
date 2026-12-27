@@ -866,6 +866,13 @@
             "default": "true"
           },
           {
+            "title": "Recommended For You",
+            "description": "Show a personal Recommended For You row after Continue Watching and Next Up. Recommendations use this signed-in user's watch history on the connected Jellyfin server.",
+            "settingName": "ui.home.showRecommendedForYou",
+            "type": "bool",
+            "default": "true"
+          },
+          {
             "title": "Section 1",
             "visible": false,
             "description": "Select what to show in section 1. This setting has no effect if \"Use Web Client's Home Section Arrangement\" is enabled. Jellyfin will need to be closed and reopened for change to take effect.",

@@ -379,6 +379,19 @@ namespace showPlaylists
         return fallback
     end function
 
+    function copyEpisodeArray(source as object) as object
+        copied = []
+        if not isValid(source) then return copied
+        for each episode in source
+            copied.push(episode)
+        end for
+        return copied
+    end function
+
+    function refillShowDeck(pool as object) as object
+        return shuffleArray(copyEpisodeArray(pool))
+    end function
+
     function buildFairShowQueue(seriesEpisodes as object, nowSeconds as integer) as object
         queue = []
         if not isValid(seriesEpisodes) then return queue
@@ -391,16 +404,25 @@ namespace showPlaylists
             eligible = eligibleEpisodesForShow(seriesEpisodes[seriesId], nowSeconds)
             if eligible.count() = 0 then continue for
             seriesIds.push(seriesId)
-            pools[seriesId] = eligible
-            decks[seriesId] = shuffleArray(eligible)
+            pools[seriesId] = copyEpisodeArray(eligible)
+            decks[seriesId] = refillShowDeck(pools[seriesId])
         end for
 
         if seriesIds.count() = 0 then return queue
 
         lastSeries = ""
+        emptyPasses = 0
         while queue.count() < MAX_QUEUE_EPISODES
-            candidates = []
+            available = []
             for each seriesId in seriesIds
+                if isValid(pools[seriesId]) and pools[seriesId].count() > 0
+                    available.push(seriesId)
+                end if
+            end for
+            if available.count() = 0 then exit while
+
+            candidates = []
+            for each seriesId in available
                 candidates.push(seriesId)
             end for
 
@@ -417,15 +439,22 @@ namespace showPlaylists
             pick = candidates[Rnd(candidates.count()) - 1]
             deck = decks[pick]
             if not isValid(deck) or deck.count() = 0
-                deck = shuffleArray(pools[pick])
+                deck = refillShowDeck(pools[pick])
             end if
 
-            episode = deck.Shift()
+            episode = invalid
+            if isValid(deck) and deck.count() > 0
+                episode = deck.Shift()
+            end if
             decks[pick] = deck
             if isValid(episode)
                 episode.startingPoint = 0
                 queue.push(episode)
                 lastSeries = pick
+                emptyPasses = 0
+            else
+                emptyPasses++
+                if emptyPasses >= available.count() then exit while
             end if
         end while
 

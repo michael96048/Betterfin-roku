@@ -2895,5 +2895,21 @@
             <source> Mbps for smoother playback (this session only)</source>
             <translation> Mbps for smoother playback (this session only)</translation>
         </message>
+        <message>
+            <source>Recommended For You</source>
+            <translation>Recommended For You</translation>
+        </message>
+        <message>
+            <source>Because you watched</source>
+            <translation>Because you watched</translation>
+        </message>
+        <message>
+            <source>Because you liked</source>
+            <translation>Because you liked</translation>
+        </message>
+        <message>
+            <source>Similar to</source>
+            <translation>Similar to</translation>
+        </message>
     </context>
 </TS>

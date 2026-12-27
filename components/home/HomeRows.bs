@@ -55,6 +55,9 @@ sub init()
 
     m.LoadPinnedShowPlaylistsTask = createObject("roSGNode", "LoadItemsTask")
     m.LoadPinnedShowPlaylistsTask.itemsToLoad = "pinnedShowPlaylists"
+
+    m.LoadRecommendedTask = createObject("roSGNode", "LoadItemsTask")
+    m.LoadRecommendedTask.itemsToLoad = "recommended"
 end sub
 
 sub loadLibraries()
@@ -137,6 +140,11 @@ sub processUserSections()
         addHomeSection("mylist")
         addHomeSection("favorites")
         loadedSections += 2
+    end if
+
+    if chainLookupReturn(m.global, "session.user.settings.`ui.home.showRecommendedForYou`", true)
+        m.expectedRowCount++
+        createRecommendedRow()
     end if
 
     addHomeSection("pinnedshowplaylists")
@@ -526,6 +534,51 @@ end sub
 
 sub refreshPinnedShowPlaylists()
     createPinnedShowPlaylistsRow()
+end sub
+
+sub createRecommendedRow()
+    m.LoadRecommendedTask.observeField("content", "updateRecommendedItems")
+    m.LoadRecommendedTask.control = "RUN"
+end sub
+
+sub updateRecommendedItems()
+    m.processedRowCount++
+    itemData = m.LoadRecommendedTask.content
+    m.LoadRecommendedTask.unobserveField("content")
+    m.LoadRecommendedTask.content = []
+    m.LoadRecommendedTask.control = "STOP"
+
+    sectionName = tr("Recommended For You")
+    if not isValidAndNotEmpty(itemData)
+        removeHomeSection(sectionName)
+        return
+    end if
+
+    row = CreateObject("roSGNode", "HomeRow")
+    row.title = sectionName
+    row.imageWidth = homeRowItemSizes.WIDE_POSTER[0]
+    row.cursorSize = homeRowItemSizes.WIDE_POSTER
+
+    for each item in itemData
+        item.usePoster = row.usePoster
+        item.imageWidth = row.imageWidth
+        row.appendChild(item)
+    end for
+
+    if sectionExists(sectionName)
+        m.top.content.replaceChild(row, getSectionIndex(sectionName))
+        setRowItemSize()
+        return
+    end if
+
+    insertIndex = m.top.content.getChildCount()
+    if sectionExists(tr("Next Up"))
+        insertIndex = getSectionIndex(tr("Next Up")) + 1
+    else if sectionExists(tr("Continue Watching"))
+        insertIndex = getSectionIndex(tr("Continue Watching")) + 1
+    end if
+    m.top.content.insertChild(row, insertIndex)
+    setRowItemSize()
 end sub
 
 sub createPinnedShowPlaylistsRow()
