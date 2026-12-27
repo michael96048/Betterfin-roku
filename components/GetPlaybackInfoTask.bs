@@ -27,8 +27,8 @@ function ItemPostPlaybackInfo(id as string)
         "StartTimeTicks": chainLookupReturn(currentItem, "startingPoint", 0),
         "IsPlayback": true,
         "AutoOpenLiveStream": true,
-        "MaxStreamingBitrate": activeMaxStreamingBitrate().ToStr(),
-        "MaxStaticBitrate": activeMaxStreamingBitrate().ToStr(),
+        "MaxStreamingBitrate": integerToString(activeMaxStreamingBitrate()),
+        "MaxStaticBitrate": integerToString(activeMaxStreamingBitrate()),
         "SubtitleStreamIndex": currentView.selectedSubtitle,
         "MediaSourceId": currentItem.id,
         "AudioStreamIndex": currentItem.selectedAudioStreamIndex

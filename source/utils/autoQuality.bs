@@ -1,5 +1,43 @@
 ' Session-only auto quality helpers. Permanent user bitrate settings are never written here.
 
+function parseSettingInt(value as dynamic) as integer
+    if not isValid(value) then return 0
+
+    valueType = type(value)
+    if valueType = "Integer" or valueType = "roInt" or valueType = "roInteger" or valueType = "LongInteger"
+        return value
+    end if
+
+    if valueType = "Float" or valueType = "Double" or valueType = "roFloat"
+        return Int(value)
+    end if
+
+    if valueType = "String" or valueType = "roString"
+        trimmed = value.Trim()
+        if trimmed = "" then return 0
+        return trimmed.ToInt()
+    end if
+
+    return 0
+end function
+
+function parsePositiveInt(value as dynamic) as integer
+    parsed = parseSettingInt(value)
+    if parsed > 0 then return parsed
+    return 0
+end function
+
+function integerToString(value as dynamic) as string
+    parsed = parsePositiveInt(value)
+    if parsed = 0 and isValid(value)
+        valueType = type(value)
+        if valueType = "Integer" or valueType = "roInt" or valueType = "roInteger" or valueType = "LongInteger"
+            return StrI(value).Trim()
+        end if
+    end if
+    return StrI(parsed).Trim()
+end function
+
 function autoQualityLadder() as object
     return [20000000, 10000000, 6000000, 4000000, 2000000]
 end function
@@ -45,8 +83,9 @@ end function
 
 function autoQualityAllowedForCurrentServer() as boolean
     enabled = chainLookupReturn(m.global.session, "user.settings.`playback.autoQuality`", false)
-    if isValid(m.global.autoQualitySessionEnabled)
-        enabled = m.global.autoQualitySessionEnabled
+    sessionEnabled = m.global.autoQualitySessionEnabled
+    if isValid(sessionEnabled) and (sessionEnabled = "true" or sessionEnabled = "false")
+        enabled = (sessionEnabled = "true")
     end if
     if not enabled then return false
 
@@ -62,8 +101,9 @@ function configuredMaxStreamingBitrate() as integer
     settings = m.global.session.user.settings
     if chainLookupReturn(settings, "playback.bitrate.maxlimited", true)
         userLimit = chainLookupReturn(settings, "playback.bitrate.limit", 0)
-        if isValid(userLimit) and userLimit.ToInt() > 0
-            return userLimit.ToInt() * 1000000
+        parsedLimit = parsePositiveInt(userLimit)
+        if parsedLimit > 0
+            return parsedLimit * 1000000
         end if
     end if
 
@@ -72,13 +112,13 @@ end function
 
 function activeMaxStreamingBitrate() as integer
     configured = configuredMaxStreamingBitrate()
-    sessionLimit = m.global.sessionMaxStreamingBitrate
-    if isValid(sessionLimit) and sessionLimit > 0 and sessionLimit < configured
+    sessionLimit = parsePositiveInt(m.global.sessionMaxStreamingBitrate)
+    if sessionLimit > 0 and sessionLimit < configured
         return sessionLimit
     end if
     return configured
 end function
 
 sub resetSessionAutoQuality()
-    m.global.sessionMaxStreamingBitrate = invalid
+    m.global.sessionMaxStreamingBitrate = 0
 end sub

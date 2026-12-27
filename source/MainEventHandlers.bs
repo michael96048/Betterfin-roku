@@ -2528,20 +2528,20 @@ end sub
 
 sub processEpisodeJumpPopup(selectedPopupButton as string)
     pending = m.global.pendingEpisodeJump
-    m.global.pendingEpisodeJump = invalid
+    m.global.pendingEpisodeJump = {}
 
     if isValid(m.scene) and isValid(m.scene.dialog)
         m.scene.dialog.close = true
     end if
 
-    if not isValid(pending) then return
+    if not isValid(pending) or not pending.DoesExist("item") then return
 
     if isStringEqual(selectedPopupButton, tr("Yes, move my spot"))
         watchState.applyForwardJump(pending.ordered, pending.jump.selectedIndex)
         if pending.jump.direction = "backward"
             watchState.applyBackwardJump(pending.ordered, pending.jump.selectedIndex)
         end if
-        m.global.keepWatchAnchor = invalid
+        m.global.keepWatchAnchor = {}
     else
         anchor = pending.anchor
         anchor.jumpedId = chainLookupReturn(pending.item, "id", "")

@@ -2,6 +2,7 @@ import "pkg:/source/api/baserequest.bs"
 import "pkg:/source/enums/PlaybackMethod.bs"
 import "pkg:/source/enums/String.bs"
 import "pkg:/source/utils/misc.bs"
+import "pkg:/source/utils/autoQuality.bs"
 
 const h264Profiles = ["baseline", "main", "high"]
 
@@ -998,24 +999,27 @@ end function
 
 function GetBitRateLimit(codec as string) as object
     globalUserSettings = m.global.session.user.settings
-    sessionLimit = m.global.sessionMaxStreamingBitrate
-    if isValid(sessionLimit) and sessionLimit > 0
+    sessionLimit = 0
+    if isValid(m.global.sessionMaxStreamingBitrate)
+        sessionLimit = parsePositiveInt(m.global.sessionMaxStreamingBitrate)
+    end if
+    if sessionLimit > 0
         return {
             "Condition": "LessThanEqual",
             "Property": "VideoBitrate",
-            "Value": sessionLimit.ToStr(),
+            "Value": integerToString(sessionLimit),
             "IsRequired": true
         }
     end if
 
     if globalUserSettings["playback.bitrate.maxlimited"]
-        userSetLimit = globalUserSettings["playback.bitrate.limit"].ToInt()
-        if isValid(userSetLimit) and type(userSetLimit) = "Integer" and userSetLimit > 0
+        userSetLimit = parsePositiveInt(globalUserSettings["playback.bitrate.limit"])
+        if userSetLimit > 0
             userSetLimit *= 1000000
             return {
                 "Condition": "LessThanEqual",
                 "Property": "VideoBitrate",
-                "Value": userSetLimit.ToStr(),
+                "Value": integerToString(userSetLimit),
                 "IsRequired": true
             }
         else

@@ -13,7 +13,7 @@ function ItemGetPlaybackInfo(id as string, startTimeTicks = 0 as longinteger)
         "StartTimeTicks": startTimeTicks,
         "IsPlayback": true,
         "AutoOpenLiveStream": true,
-        "MaxStreamingBitrate": activeMaxStreamingBitrate().ToStr()
+        "MaxStreamingBitrate": integerToString(activeMaxStreamingBitrate())
     }
     resp = APIRequest(Substitute("Items/{0}/PlaybackInfo", id), params)
     return getJson(resp)
@@ -37,8 +37,8 @@ function ItemPostPlaybackInfo(id as string, mediaSourceId = "" as string, audioT
         "StartTimeTicks": startTimeTicks,
         "IsPlayback": true,
         "AutoOpenLiveStream": true,
-        "MaxStreamingBitrate": activeMaxStreamingBitrate().ToStr(),
-        "MaxStaticBitrate": activeMaxStreamingBitrate().ToStr()
+        "MaxStreamingBitrate": integerToString(activeMaxStreamingBitrate()),
+        "MaxStaticBitrate": integerToString(activeMaxStreamingBitrate())
     }
 
     if isStringEqual(m.global.queueManager.callFunc("getForceTranscode"), PlaybackMethod.FORCELIVETVREMUX)

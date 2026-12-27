@@ -7,6 +7,7 @@ import "pkg:/source/enums/String.bs"
 import "pkg:/source/utils/config.bs"
 import "pkg:/source/utils/deviceCapabilities.bs"
 import "pkg:/source/utils/misc.bs"
+import "pkg:/source/utils/autoQuality.bs"
 
 sub init()
     m.top.optionsAvailable = false
@@ -275,7 +276,7 @@ sub settingFocused()
     end if
 
     if isStringEqual(selectedSetting.type, "integer")
-        integerValue = m.global.session.user.settings[selectedSetting.settingName].ToStr()
+        integerValue = integerToString(parseSettingInt(m.global.session.user.settings[selectedSetting.settingName]))
         if isValid(integerValue)
             m.integerSetting.text = integerValue
         end if

@@ -9,6 +9,7 @@ import "pkg:/source/utils/config.bs"
 import "pkg:/source/utils/deviceCapabilities.bs"
 import "pkg:/source/utils/misc.bs"
 import "pkg:/source/utils/watchState.bs"
+import "pkg:/source/utils/autoQuality.bs"
 
 sub init()
     m.top.itemsToLoad = "libraries"
@@ -406,7 +407,7 @@ function loadNextUp() as object
         EnableTotalRecordCount: false
     }
 
-    maxDaysInNextUp = m.global.session.user.settings["ui.details.maxdaysnextup"].ToInt()
+    maxDaysInNextUp = parseSettingInt(m.global.session.user.settings["ui.details.maxdaysnextup"])
     if isValid(maxDaysInNextUp)
         if maxDaysInNextUp > 0
             dateToday = CreateObject("roDateTime")

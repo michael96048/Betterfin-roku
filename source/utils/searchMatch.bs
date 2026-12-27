@@ -1,9 +1,24 @@
 ' Punctuation-insensitive and typo-tolerant title matching for Movies and TV Shows.
 
+function searchValueToString(value as dynamic) as string
+    if not isValid(value) then return ""
+
+    valueType = type(value)
+    if valueType = "String" or valueType = "roString" then return value
+    if valueType = "Integer" or valueType = "roInt" or valueType = "roInteger" or valueType = "LongInteger"
+        return StrI(value).Trim()
+    end if
+    if valueType = "Float" or valueType = "Double" or valueType = "roFloat"
+        return Str(value).Trim()
+    end if
+
+    return ""
+end function
+
 function normalizeSearchText(value as dynamic) as string
     if not isValid(value) then return ""
 
-    text = LCase(value.ToStr())
+    text = LCase(searchValueToString(value))
     cleaned = ""
 
     for i = 1 to Len(text)

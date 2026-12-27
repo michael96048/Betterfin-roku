@@ -195,7 +195,7 @@ sub init()
     m.skipSegmentButton.focusColor = ColorPalette.WHITE
 
     'Play Next Episode button
-    m.nextupbuttonseconds = m.global.session.user.settings["playback.nextupbuttonseconds"].ToInt()
+    m.nextupbuttonseconds = parseSettingInt(m.global.session.user.settings["playback.nextupbuttonseconds"])
 
     ' Skip segment tracking
     m.mediaSegmentDismissed = {}
@@ -1682,12 +1682,15 @@ end sub
 
 sub toggleSessionAutoQuality()
     currentlyEnabled = chainLookupReturn(m.global.session, "user.settings.`playback.autoQuality`", false)
-    if isValid(m.global.autoQualitySessionEnabled)
-        currentlyEnabled = m.global.autoQualitySessionEnabled
+    if m.global.autoQualitySessionEnabled = "true" or m.global.autoQualitySessionEnabled = "false"
+        currentlyEnabled = (m.global.autoQualitySessionEnabled = "true")
     end if
-    m.global.autoQualitySessionEnabled = not currentlyEnabled
+    m.global.autoQualitySessionEnabled = "false"
+    if not currentlyEnabled
+        m.global.autoQualitySessionEnabled = "true"
+    end if
     status = tr("Auto Quality Off")
-    if m.global.autoQualitySessionEnabled
+    if m.global.autoQualitySessionEnabled = "true"
         status = tr("Auto Quality On")
     else
         resetSessionAutoQuality()
@@ -2770,7 +2773,7 @@ end sub
 sub restoreKeptWatchAnchor()
     m.global.showShufflePlayback = false
     anchor = m.global.keepWatchAnchor
-    if not isValid(anchor) then return
+    if not isValid(anchor) or not anchor.DoesExist("id") then return
 
     watchState.restoreContinueAnchor(anchor)
     jumpedId = chainLookupReturn(anchor, "jumpedId", "")
@@ -2778,7 +2781,7 @@ sub restoreKeptWatchAnchor()
         api.users.UnmarkPlayed(jumpedId, { userId: m.global.session.user.id })
         watchState.clearResumePosition(jumpedId)
     end if
-    m.global.keepWatchAnchor = invalid
+    m.global.keepWatchAnchor = {}
 end sub
 
 sub onVoiceCommand()

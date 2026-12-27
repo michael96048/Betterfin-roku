@@ -272,7 +272,64 @@ assert(nextAutoQualityBitrate(6000000) === 4000000, "auto quality steps 6 Mbps d
 const permanentLimit = 20;
 let sessionLimit = nextAutoQualityBitrate(permanentLimit * 1000000) / 1000000;
 assert(sessionLimit === 10 && permanentLimit === 20, "session step-down leaves the permanent bitrate setting unchanged");
-sessionLimit = null;
-assert(sessionLimit === null && permanentLimit === 20, "ending playback clears only the session bitrate override");
+sessionLimit = 0;
+assert(sessionLimit === 0 && permanentLimit === 20, "ending playback clears only the session bitrate override");
+
+function parseSettingInt(value) {
+  if (value === null || value === undefined) return 0;
+  if (typeof value === "number" && Number.isFinite(value)) return Math.trunc(value);
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (trimmed === "") return 0;
+    const parsed = Number.parseInt(trimmed, 10);
+    return Number.isNaN(parsed) ? 0 : parsed;
+  }
+  return 0;
+}
+
+function parsePositiveInt(value) {
+  const parsed = parseSettingInt(value);
+  return parsed > 0 ? parsed : 0;
+}
+
+function configuredMaxStreamingBitrate(userLimit, maxLimited = true) {
+  if (maxLimited) {
+    const parsedLimit = parsePositiveInt(userLimit);
+    if (parsedLimit > 0) return parsedLimit * 1000000;
+  }
+  return 120000000;
+}
+
+function resetSessionAutoQuality() {
+  return 0;
+}
+
+assert(parsePositiveInt(0) === 0, "parsePositiveInt accepts integer 0");
+assert(parsePositiveInt(10) === 10, "parsePositiveInt accepts a positive integer");
+assert(parsePositiveInt("0") === 0, "parsePositiveInt accepts string 0");
+assert(parsePositiveInt("10") === 10, "parsePositiveInt accepts string 10");
+assert(parsePositiveInt("") === 0, "parsePositiveInt treats an empty string as unset");
+assert(parsePositiveInt(null) === 0, "parsePositiveInt treats invalid as unset");
+assert(configuredMaxStreamingBitrate(0) === 120000000, "integer userLimit 0 keeps the default max bitrate");
+assert(configuredMaxStreamingBitrate(10) === 10000000, "integer userLimit 10 becomes 10 Mbps");
+assert(configuredMaxStreamingBitrate("0") === 120000000, "string userLimit 0 keeps the default max bitrate");
+assert(configuredMaxStreamingBitrate("10") === 10000000, "string userLimit 10 becomes 10 Mbps");
+assert(configuredMaxStreamingBitrate("") === 120000000, "empty string userLimit keeps the default max bitrate");
+assert(configuredMaxStreamingBitrate(null) === 120000000, "invalid userLimit keeps the default max bitrate");
+assert(resetSessionAutoQuality() === 0, "resetSessionAutoQuality stores 0 for an unset session override");
+
+const autoQualitySource = read("source/utils/autoQuality.bs");
+assert(autoQualitySource.includes("function parsePositiveInt("), "auto quality defines parsePositiveInt");
+assert(!autoQualitySource.includes("userLimit.ToInt()"), "configuredMaxStreamingBitrate never calls ToInt on userLimit");
+assert(autoQualitySource.includes("m.global.sessionMaxStreamingBitrate = 0"), "resetSessionAutoQuality writes 0 instead of invalid");
+
+const mainSource = read("source/Main.bs");
+assert(mainSource.includes('m.global.addField("sessionMaxStreamingBitrate", "integer", false)'), "sessionMaxStreamingBitrate is registered with an explicit integer field");
+assert(mainSource.includes('m.global.addField("pendingEpisodeJump", "assocarray", false)'), "pendingEpisodeJump is registered with an explicit assocarray field");
+assert(mainSource.includes('m.global.addField("keepWatchAnchor", "assocarray", false)'), "keepWatchAnchor is registered with an explicit assocarray field");
+assert(mainSource.includes('m.global.addField("searchQueryCache", "assocarray", false)'), "searchQueryCache is registered with an explicit assocarray field");
+assert(mainSource.includes('m.global.addField("showShufflePlayback", "boolean", false)'), "showShufflePlayback is registered with an explicit boolean field");
+assert(mainSource.includes('m.global.addField("autoQualitySessionEnabled", "string", false)'), "autoQualitySessionEnabled is registered with an explicit string field");
+assert(!mainSource.includes("pendingEpisodeJump: invalid"), "Main.bs does not register custom global fields with invalid");
 
 console.log("All bulk build 2 tests passed");

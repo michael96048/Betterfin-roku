@@ -39,14 +39,18 @@ sub Main (args as dynamic) as void
     m.global.addFields({ audioPlayer: CreateObject("roSGNode", "AudioPlayer") })
     m.global.addFields({ jumpTo: {} })
     m.global.addFields({ fallbackFont: {} })
-    m.global.addFields({
-        pendingEpisodeJump: invalid,
-        keepWatchAnchor: invalid,
-        searchQueryCache: {},
-        showShufflePlayback: false,
-        sessionMaxStreamingBitrate: invalid,
-        autoQualitySessionEnabled: invalid
-    })
+    m.global.addField("pendingEpisodeJump", "assocarray", false)
+    m.global.pendingEpisodeJump = {}
+    m.global.addField("keepWatchAnchor", "assocarray", false)
+    m.global.keepWatchAnchor = {}
+    m.global.addField("searchQueryCache", "assocarray", false)
+    m.global.searchQueryCache = {}
+    m.global.addField("showShufflePlayback", "boolean", false)
+    m.global.showShufflePlayback = false
+    m.global.addField("sessionMaxStreamingBitrate", "integer", false)
+    m.global.sessionMaxStreamingBitrate = 0
+    m.global.addField("autoQualitySessionEnabled", "string", false)
+    m.global.autoQualitySessionEnabled = ""
 
     m.global.observeField("jumpTo", m.port)
 
