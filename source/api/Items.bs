@@ -4,6 +4,7 @@ import "pkg:/source/enums/FavoriteStatus.bs"
 import "pkg:/source/enums/ItemType.bs"
 import "pkg:/source/enums/PlaybackMethod.bs"
 import "pkg:/source/enums/SubtitleSelection.bs"
+import "pkg:/source/utils/searchMatch.bs"
 
 function ItemGetPlaybackInfo(id as string, startTimeTicks = 0 as longinteger)
     params = {
@@ -74,88 +75,168 @@ function ItemPostPlaybackInfo(id as string, mediaSourceId = "" as string, audioT
     return postJson(req, FormatJson(body))
 end function
 
-function searchMedia(query as string)
-    if query <> ""
-        ' Everything except Live TV shows (but including TV Channels)
-        data = api.items.Get({
-            "userid": m.global.session.user.id,
-            "searchTerm": query,
-            "fields": "RecursiveItemCount",
-            "IncludeItemTypes": "LiveTvChannel,Movie,BoxSet,Series,Episode,Video,Audio,MusicAlbum,MusicArtist,Playlist",
-            "EnableTotalRecordCount": false,
-            "ImageTypeLimit": 1,
-            "Recursive": true,
-            "limit": 100
-        })
-
-        people = api.persons.Get({
-            "userid": m.global.session.user.id,
-            "searchTerm": query,
-            "EnableTotalRecordCount": false,
-            "ImageTypeLimit": 1,
-            "limit": 100
-        })
-
-        if isValid(data) and isValid(people)
-            ' we've got both regular stuff and people
-            data.Items.Append(people.Items)
-        else if isValid(people)
-            ' we only have people
-            data = people
-        end if
-
-        ' Separate query so that we can get all programs just like the Web Client
-        liveTv = api.items.Get({
-            "userid": m.global.session.user.id,
-            "searchTerm": query,
-            "IncludeItemTypes": "LiveTvProgram",
-            "EnableTotalRecordCount": false,
-            "ImageTypeLimit": 1,
-            "Recursive": true,
-            "limit": 100,
-            "IsMovie": false,
-            "IsSeries": false,
-            "IsSports": false,
-            "IsNews": false,
-            "IsKids": false
-        })
-
-        if isValid(data) and isValid(liveTv)
-            ' we've got both regular stuff and live tv
-            data.Items.Append(liveTv.Items)
-        else if isValid(liveTv)
-            ' we only have live tv
-            data = liveTv
-        else if not isValid(data)
-            ' we have neither
-            return []
-        end if
-
-        results = []
-        for each item in data.Items
-            tmp = CreateObject("roSGNode", "SearchData")
-            tmp.id = item.LookupCI("id")
-            tmp.title = item.LookupCI("name")
-            tmp.AlbumArtist = item.LookupCI("AlbumArtist")
-            tmp.album = item.LookupCI("album")
-            tmp.type = item.LookupCI("type")
-            tmp.RunTimeTicks = item.LookupCI("RunTimeTicks")
-            tmp.ProductionYear = item.LookupCI("ProductionYear")
-            tmp.EndDate = item.LookupCI("EndDate")
-            tmp.OfficialRating = item.LookupCI("OfficialRating")
-            tmp.IndexNumber = item.LookupCI("IndexNumber")
-            tmp.seriesname = item.LookupCI("seriesname")
-            tmp.SeasonName = item.LookupCI("SeasonName")
-            tmp.IndexNumberEnd = item.LookupCI("IndexNumberEnd")
-            tmp.ParentIndexNumber = item.LookupCI("ParentIndexNumber")
-            tmp.json = item
-
-            results.push(tmp)
-        end for
-        data.Items = results
-        return data
+function searchTitleIndex() as object
+    if isValid(m.global.searchTitleIndex) and m.global.searchTitleIndex.count() > 0
+        return m.global.searchTitleIndex
     end if
-    return []
+
+    data = api.items.Get({
+        "userid": m.global.session.user.id,
+        "IncludeItemTypes": "Movie,Series",
+        "Recursive": true,
+        "EnableTotalRecordCount": false,
+        "ImageTypeLimit": 1,
+        "fields": "ProductionYear",
+        "limit": 4000
+    })
+
+    index = []
+    if isValid(data) and isValidAndNotEmpty(data.Items)
+        for each item in data.Items
+            index.push(item)
+        end for
+    end if
+
+    m.global.searchTitleIndex = index
+    return index
+end function
+
+function searchItemsToResults(items as object) as object
+    results = []
+    if not isValid(items) then return results
+
+    for each item in items
+        tmp = CreateObject("roSGNode", "SearchData")
+        tmp.id = item.LookupCI("id")
+        tmp.title = item.LookupCI("name")
+        tmp.type = item.LookupCI("type")
+        tmp.ProductionYear = item.LookupCI("ProductionYear")
+        tmp.json = item
+        results.push(tmp)
+    end for
+
+    return results
+end function
+
+function searchMedia(query as string)
+    if query = "" then return []
+
+    cacheKey = LCase(query.Trim())
+    if isValid(m.global.searchQueryCache) and m.global.searchQueryCache.DoesExist(cacheKey)
+        return m.global.searchQueryCache[cacheKey]
+    end if
+
+    data = api.items.Get({
+        "userid": m.global.session.user.id,
+        "searchTerm": query,
+        "fields": "ProductionYear",
+        "IncludeItemTypes": "Movie,Series",
+        "EnableTotalRecordCount": false,
+        "ImageTypeLimit": 1,
+        "Recursive": true,
+        "limit": 50
+    })
+
+    candidates = []
+    seen = {}
+    if isValid(data) and isValidAndNotEmpty(data.Items)
+        for each item in data.Items
+            itemType = LCase(item.LookupCI("Type") ?? "")
+            if itemType <> "movie" and itemType <> "series" then continue for
+            itemId = item.LookupCI("Id")
+            if not isValidAndNotEmpty(itemId) or seen.DoesExist(itemId) then continue for
+            seen[itemId] = true
+            candidates.push(item)
+        end for
+    end if
+
+    if candidates.count() < 8
+        normalized = normalizeSearchText(query)
+        if normalized <> "" and normalized <> LCase(query)
+            fallback = api.items.Get({
+                "userid": m.global.session.user.id,
+                "searchTerm": normalized,
+                "fields": "ProductionYear",
+                "IncludeItemTypes": "Movie,Series",
+                "EnableTotalRecordCount": false,
+                "ImageTypeLimit": 1,
+                "Recursive": true,
+                "limit": 50
+            })
+            if isValid(fallback) and isValidAndNotEmpty(fallback.Items)
+                for each item in fallback.Items
+                    itemId = item.LookupCI("Id")
+                    if not isValidAndNotEmpty(itemId) or seen.DoesExist(itemId) then continue for
+                    seen[itemId] = true
+                    candidates.push(item)
+                end for
+            end if
+        end if
+
+        for each token in distinctiveSearchTokens(query)
+            tokenHits = api.items.Get({
+                "userid": m.global.session.user.id,
+                "searchTerm": token,
+                "fields": "ProductionYear",
+                "IncludeItemTypes": "Movie,Series",
+                "EnableTotalRecordCount": false,
+                "ImageTypeLimit": 1,
+                "Recursive": true,
+                "limit": 25
+            })
+            if isValid(tokenHits) and isValidAndNotEmpty(tokenHits.Items)
+                for each item in tokenHits.Items
+                    itemId = item.LookupCI("Id")
+                    if not isValidAndNotEmpty(itemId) or seen.DoesExist(itemId) then continue for
+                    seen[itemId] = true
+                    candidates.push(item)
+                end for
+            end if
+        end for
+    end if
+
+    for each item in searchTitleIndex()
+        itemId = item.LookupCI("Id")
+        if not isValidAndNotEmpty(itemId) or seen.DoesExist(itemId) then continue for
+        if searchTitleMatches(query, item.LookupCI("Name") ?? "")
+            seen[itemId] = true
+            candidates.push(item)
+        end if
+    end for
+
+    scored = []
+    for each item in candidates
+        score = searchTitleScore(query, item.LookupCI("Name") ?? "")
+        if score <= 0 then continue for
+        scored.push({ item: item, score: score })
+    end for
+
+    for i = 1 to scored.count() - 1
+        current = scored[i]
+        j = i - 1
+        while j >= 0 and scored[j].score < current.score
+            scored[j + 1] = scored[j]
+            j = j - 1
+        end while
+        scored[j + 1] = current
+    end for
+
+    ranked = []
+    for each entry in scored
+        ranked.push(entry.item)
+        if ranked.count() >= 50 then exit for
+    end for
+
+    result = {
+        Items: searchItemsToResults(ranked),
+        TotalRecordCount: ranked.count()
+    }
+
+    if not isValid(m.global.searchQueryCache)
+        m.global.searchQueryCache = {}
+    end if
+    m.global.searchQueryCache[cacheKey] = result
+    return result
 end function
 
 ' MetaData about an item

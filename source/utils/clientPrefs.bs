@@ -1,0 +1,100 @@
+' Per-user JSON list storage using Jellyfin display preferences with a Roku registry fallback.
+import "pkg:/source/api/sdk.bs"
+import "pkg:/source/utils/config.bs"
+import "pkg:/source/utils/misc.bs"
+
+namespace clientPrefs
+    const CLIENT_NAME = "Betterfin"
+
+    function uniqueIds(ids as object) as object
+        unique = []
+        seen = {}
+        if not isValid(ids) then return unique
+
+        for each id in ids
+            if not isValidAndNotEmpty(id) then continue for
+            key = LCase(id)
+            if seen.DoesExist(key) then continue for
+            seen[key] = true
+            unique.push(id)
+        end for
+
+        return unique
+    end function
+
+    function parseIdList(raw as dynamic) as object
+        if not isValidAndNotEmpty(raw) then return []
+
+        if type(raw) = "roArray" or type(raw) = "Array"
+            return uniqueIds(raw)
+        end if
+
+        parsed = ParseJson(raw)
+        if type(parsed) = "roArray" or type(parsed) = "Array"
+            return uniqueIds(parsed)
+        end if
+
+        return []
+    end function
+
+    function loadDisplayPreferences(prefsId as string) as object
+        prefs = api.displayPreferences.Get(prefsId, {
+            userId: m.global.session.user.id,
+            client: CLIENT_NAME
+        })
+
+        if not isValid(prefs)
+            return {
+                CustomPrefs: {},
+                Client: CLIENT_NAME
+            }
+        end if
+
+        if not isValid(prefs.CustomPrefs)
+            prefs.CustomPrefs = {}
+        end if
+
+        return prefs
+    end function
+
+    function readIds(prefsId as string, registryKey as string, prefKey as string) as object
+        prefs = loadDisplayPreferences(prefsId)
+        serverIds = parseIdList(prefs.CustomPrefs.LookupCI(prefKey))
+        registryIds = parseIdList(get_user_setting(registryKey))
+
+        merged = uniqueIds(serverIds)
+        for each id in registryIds
+            alreadyPresent = false
+            for each existing in merged
+                if isStringEqual(existing, id)
+                    alreadyPresent = true
+                    exit for
+                end if
+            end for
+            if not alreadyPresent then merged.push(id)
+        end for
+
+        return uniqueIds(merged)
+    end function
+
+    sub writeIds(prefsId as string, registryKey as string, prefKey as string, ids as object)
+        cleanIds = uniqueIds(ids)
+        set_user_setting(registryKey, FormatJson(cleanIds))
+
+        prefs = loadDisplayPreferences(prefsId)
+        prefs.CustomPrefs[prefKey] = FormatJson(cleanIds)
+        prefs.Client = CLIENT_NAME
+        api.displayPreferences.Update(prefsId, {
+            userId: m.global.session.user.id,
+            client: CLIENT_NAME
+        }, prefs)
+    end sub
+
+    function containsId(ids as object, itemId as string) as boolean
+        if not isValid(ids) or not isValidAndNotEmpty(itemId) then return false
+        for each existing in ids
+            if isStringEqual(existing, itemId) then return true
+        end for
+        return false
+    end function
+end namespace

@@ -10,6 +10,8 @@ import "pkg:/source/enums/PlaybackMethod.bs"
 import "pkg:/source/enums/String.bs"
 import "pkg:/source/enums/SubtitleSelection.bs"
 import "pkg:/source/enums/TaskControl.bs"
+import "pkg:/source/api/sdk.bs"
+import "pkg:/source/utils/watchState.bs"
 import "pkg:/source/enums/TimerControl.bs"
 import "pkg:/source/enums/TransportCommand.bs"
 import "pkg:/source/enums/VideoControl.bs"
@@ -1633,10 +1635,12 @@ sub onState(msg)
             ReportPlayback("stop")
             m.playReported = false
         end if
+        restoreKeptWatchAnchor()
     else if isStringEqual(m.top.state, MediaPlaybackState.FINISHED)
         m.playbackTimer.control = "stop"
         ReportPlayback("stop")
         m.playReported = false
+        restoreKeptWatchAnchor()
     end if
 end sub
 
@@ -2682,6 +2686,20 @@ end sub
 ' Receives an assocarray with keys "type" and "position" (in seconds).
 ' Types handled: "play", "pause", "playpause", "seek"
 '
+sub restoreKeptWatchAnchor()
+    m.global.showShufflePlayback = false
+    anchor = m.global.keepWatchAnchor
+    if not isValid(anchor) then return
+
+    watchState.restoreContinueAnchor(anchor)
+    jumpedId = chainLookupReturn(anchor, "jumpedId", "")
+    if jumpedId <> ""
+        api.users.UnmarkPlayed(jumpedId, { userId: m.global.session.user.id })
+        watchState.clearResumePosition(jumpedId)
+    end if
+    m.global.keepWatchAnchor = invalid
+end sub
+
 sub onVoiceCommand()
     cmd = m.top.voiceCommand
     if not isChainValid(cmd, "type") then return

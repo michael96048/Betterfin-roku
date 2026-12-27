@@ -8,6 +8,7 @@ import "pkg:/source/enums/String.bs"
 import "pkg:/source/utils/config.bs"
 import "pkg:/source/utils/deviceCapabilities.bs"
 import "pkg:/source/utils/misc.bs"
+import "pkg:/source/utils/watchState.bs"
 
 sub init()
     m.top.itemsToLoad = "libraries"
@@ -422,7 +423,8 @@ function loadNextUp() as object
     count = 0
 
     if isChainValid(data, "Items")
-        for each item in data.Items
+        visibleItems = watchState.filterHiddenNextUpItems(data.Items)
+        for each item in visibleItems
             tmp = CreateObject("roSGNode", "HomeData")
             tmp.json = item
             results.push(tmp)
@@ -820,6 +822,11 @@ sub loadItems()
 
     if isStringEqual(m.top.itemsToLoad, "nextUp")
         m.top.content = loadNextUp()
+        return
+    end if
+
+    if isStringEqual(m.top.itemsToLoad, "pinnedShowPlaylists")
+        m.top.content = []
         return
     end if
 

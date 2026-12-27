@@ -4,6 +4,8 @@ import "pkg:/source/enums/ItemType.bs"
 import "pkg:/source/enums/KeyCode.bs"
 import "pkg:/source/enums/TaskControl.bs"
 import "pkg:/source/utils/misc.bs"
+import "pkg:/source/api/sdk.bs"
+import "pkg:/source/utils/showPlaylists.bs"
 
 const LOADING_WAIT_TIME = 2
 
@@ -135,6 +137,8 @@ sub processUserSections()
         addHomeSection("favorites")
         loadedSections += 2
     end if
+
+    addHomeSection("pinnedshowplaylists")
 
     if loadedSections = 0
         m.overhang.callFunc("highlightUser")
@@ -304,6 +308,11 @@ function addHomeSection(sectionType as string) as boolean
     ' Radio Stations
     if isStringEqual(sectionType, "radiostations")
         createRadioStationsRow()
+        return true
+    end if
+
+    if isStringEqual(sectionType, "pinnedshowplaylists")
+        createPinnedShowPlaylistsRow()
         return true
     end if
 
@@ -504,6 +513,59 @@ end sub
 
 ' createNextUpRow: Creates a row displaying next episodes up to watch
 '
+sub refreshContinueWatching()
+    m.LoadContinueWatchingTask.observeField("content", "updateContinueWatchingItems")
+    m.LoadContinueWatchingTask.control = "RUN"
+end sub
+
+sub refreshNextUp()
+    m.LoadNextUpTask.observeField("content", "updateNextUpItems")
+    m.LoadNextUpTask.control = "RUN"
+end sub
+
+sub refreshPinnedShowPlaylists()
+    createPinnedShowPlaylistsRow()
+end sub
+
+sub createPinnedShowPlaylistsRow()
+    sectionName = tr("Pinned Show Playlists")
+    pinnedIds = showPlaylists.pinnedPlaylistIds()
+
+    if pinnedIds.count() = 0
+        removeHomeSection(sectionName)
+        return
+    end if
+
+    row = CreateObject("roSGNode", "HomeRow")
+    row.title = sectionName
+    row.imageWidth = homeRowItemSizes.WIDE_POSTER[0]
+    row.cursorSize = homeRowItemSizes.WIDE_POSTER
+
+    for each playlistId in pinnedIds
+        if not showPlaylists.hasShows(playlistId) then continue for
+        meta = api.items.GetByID(playlistId, { userId: m.global.session.user.id })
+        if not isValid(meta) then continue for
+
+        tmp = CreateObject("roSGNode", "HomeData")
+        tmp.json = meta
+        tmp.id = playlistId
+        tmp.type = ItemType.PLAYLIST
+        row.appendChild(tmp)
+    end for
+
+    if row.getChildCount() = 0
+        removeHomeSection(sectionName)
+        return
+    end if
+
+    if sectionExists(sectionName)
+        m.top.content.replaceChild(row, getSectionIndex(sectionName))
+    else
+        m.top.content.appendChild(row)
+    end if
+    setRowItemSize()
+end sub
+
 sub createNextUpRow()
     sectionName = tr("Next Up")
 

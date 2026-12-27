@@ -2043,6 +2043,12 @@ namespace api
             return postJson(req)
         end function
 
+        ' Updates saved user data for an item, including resume position and played state.
+        function UpdateUserData(itemid as string, params = {} as object, body = {} as object)
+            req = APIRequest(Substitute("/UserItems/{0}/UserData", itemid), params)
+            return postJson(req, FormatJson(body))
+        end function
+
         ' Marks an item as unplayed for user.
         function UnmarkPlayed(itemid as string, params = {} as object)
             req = APIRequest(Substitute("userplayeditems/{0}", itemid), params)

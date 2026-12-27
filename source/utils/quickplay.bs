@@ -564,7 +564,9 @@ namespace quickplay
             end if
         else if showPlaylists.hasShows(itemNode.id)
             seriesIds = showPlaylists.getSeriesIds(itemNode.id)
-            queue = showPlaylists.buildShuffledEpisodeQueue(showPlaylists.fetchEpisodesForSeries(seriesIds))
+            grouped = showPlaylists.fetchEpisodesBySeries(seriesIds)
+            queue = showPlaylists.buildFairShowQueue(grouped, CreateObject("roDateTime").AsSeconds())
+            m.global.showShufflePlayback = true
             if isValidAndNotEmpty(queue)
                 quickplay.pushToQueue(queue)
             else

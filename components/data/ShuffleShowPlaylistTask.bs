@@ -11,8 +11,9 @@ end sub
 sub shuffleShowPlaylist()
     playlistId = m.top.playlistId
     seriesIds = showPlaylists.getSeriesIds(playlistId)
-    episodes = showPlaylists.fetchEpisodesForSeries(seriesIds)
-    queue = showPlaylists.buildShuffledEpisodeQueue(episodes)
+    grouped = showPlaylists.fetchEpisodesBySeries(seriesIds)
+    nowSeconds = CreateObject("roDateTime").AsSeconds()
+    queue = showPlaylists.buildFairShowQueue(grouped, nowSeconds)
 
     m.top.queue = queue
     m.top.seriesCount = seriesIds.count()

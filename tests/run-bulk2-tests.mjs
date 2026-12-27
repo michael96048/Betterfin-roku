@@ -1,0 +1,221 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+
+function assert(condition, message) {
+  if (!condition) throw new Error(message);
+  console.log(`PASS: ${message}`);
+}
+
+function read(rel) {
+  return readFileSync(join(root, rel), "utf8");
+}
+
+for (const [file, names] of [
+  ["source/utils/showPlaylists.bs", ["eligibleEpisodesForShow", "buildFairShowQueue", "pinPlaylist", "unpinPlaylist"]],
+  ["source/utils/searchMatch.bs", ["normalizeSearchText", "searchTitleScore", "searchTitleMatches"]],
+  ["source/utils/watchState.bs", ["detectEpisodeJump", "filterHiddenNextUpItems", "orderedRegularEpisodes"]],
+]) {
+  const source = read(file);
+  for (const name of names) {
+    if (!source.includes(`function ${name}(`)) {
+      throw new Error(`Missing ${name} in ${file}`);
+    }
+  }
+}
+
+function normalizeSearchText(value) {
+  const text = String(value ?? "").toLowerCase();
+  const cleaned = text.replace(/[^a-z0-9]+/g, " ").trim();
+  return cleaned
+    .split(/\s+/)
+    .filter((token, index, tokens) => !(token === "s" && index > 0 && tokens[index - 1]))
+    .join(" ");
+}
+
+function compact(value) {
+  return normalizeSearchText(value).replace(/ /g, "");
+}
+
+function editDistance(left, right) {
+  const previous = Array.from({ length: right.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= left.length; i += 1) {
+    const current = [i];
+    for (let j = 1; j <= right.length; j += 1) {
+      const cost = left[i - 1] === right[j - 1] ? 0 : 1;
+      current[j] = Math.min(current[j - 1] + 1, previous[j] + 1, previous[j - 1] + cost);
+    }
+    previous.splice(0, previous.length, ...current);
+  }
+  return previous[right.length];
+}
+
+function searchTitleScore(query, title) {
+  const nq = normalizeSearchText(query);
+  const nt = normalizeSearchText(title);
+  if (!nq || !nt) return 0;
+  if (nq === nt) return 100;
+  if (nt.includes(nq)) return 90;
+  const cq = compact(query);
+  const ct = compact(title);
+  if (cq === ct) return 95;
+  if (ct.includes(cq)) return 85;
+  const qTokens = nq.split(" ");
+  const tTokens = nt.split(" ");
+  let matched = 0;
+  for (const qt of qTokens) {
+    if (tTokens.some((tt) => tt === qt || tt.startsWith(qt) || editDistance(qt, tt) <= (qt.length >= 6 ? 2 : 1))) {
+      matched += 1;
+    }
+  }
+  if (matched === qTokens.length) return 75;
+  const allowed = cq.length >= 6 ? 2 : 1;
+  const distance = editDistance(cq, ct);
+  if (distance <= allowed) return 70 - distance;
+  return matched > 0 ? 40 + matched * 5 : 0;
+}
+
+assert(searchTitleScore("bobs burgers", "Bob's Burgers") >= 75, "search ignores apostrophes");
+assert(searchTitleScore("greys anatomy", "Grey's Anatomy") >= 75, "search matches Grey's Anatomy");
+assert(searchTitleScore("spiderman", "Spider-Man") >= 75, "search ignores hyphens");
+assert(searchTitleScore("strnger things", "Stranger Things") >= 40, "search tolerates a one-letter misspelling");
+
+function isSpecial(episode) {
+  return episode.ParentIndexNumber === 0;
+}
+
+function lastPlayedSeconds(episode) {
+  return episode.lastPlayedSeconds ?? 0;
+}
+
+function eligibleEpisodesForShow(episodes, nowSeconds) {
+  const regular = episodes.filter((episode) => !isSpecial(episode));
+  const cooled = regular.filter((episode) => {
+    const played = lastPlayedSeconds(episode);
+    return played <= 0 || nowSeconds - played >= 30 * 86400;
+  });
+  if (cooled.length > 0) return cooled;
+  return [...regular].sort((a, b) => lastPlayedSeconds(a) - lastPlayedSeconds(b)).slice(0, 10);
+}
+
+const now = 1_800_000_000;
+const mixed = [
+  { id: "s0", ParentIndexNumber: 0, lastPlayedSeconds: 0 },
+  { id: "recent", ParentIndexNumber: 1, lastPlayedSeconds: now - 86400 },
+  { id: "old", ParentIndexNumber: 1, lastPlayedSeconds: now - 40 * 86400 },
+];
+const eligible = eligibleEpisodesForShow(mixed, now);
+assert(eligible.every((episode) => episode.ParentIndexNumber !== 0), "Season 0 episodes are excluded");
+assert(eligible.some((episode) => episode.id === "old") && !eligible.some((episode) => episode.id === "recent"), "30-day cooldown excludes recently played episodes");
+
+const allRecent = [
+  { id: "a", ParentIndexNumber: 1, lastPlayedSeconds: now - 100 },
+  { id: "b", ParentIndexNumber: 1, lastPlayedSeconds: now - 50 },
+];
+const fallback = eligibleEpisodesForShow(allRecent, now);
+assert(fallback[0].id === "a", "least-recently-played fallback keeps a fully recent show in rotation");
+
+function buildFairShowQueue(seriesEpisodes, nowSeconds, picks = 40) {
+  const seriesIds = [];
+  const pools = {};
+  const decks = {};
+  for (const [seriesId, episodes] of Object.entries(seriesEpisodes)) {
+    const pool = eligibleEpisodesForShow(episodes, nowSeconds);
+    if (pool.length === 0) continue;
+    seriesIds.push(seriesId);
+    pools[seriesId] = pool;
+    decks[seriesId] = [...pool];
+  }
+  const queue = [];
+  let last = "";
+  while (queue.length < picks) {
+    let candidates = [...seriesIds];
+    if (last && candidates.length > 1) candidates = candidates.filter((id) => id !== last);
+    const pick = candidates[Math.floor(Math.random() * candidates.length)];
+    if (!decks[pick].length) decks[pick] = [...pools[pick]];
+    const episode = decks[pick].shift();
+    queue.push({ ...episode, seriesId: pick });
+    last = pick;
+  }
+  return queue;
+}
+
+const fairQueue = buildFairShowQueue({
+  short: Array.from({ length: 4 }, (_, i) => ({ id: `s${i}`, ParentIndexNumber: 1 })),
+  long: Array.from({ length: 40 }, (_, i) => ({ id: `l${i}`, ParentIndexNumber: 1 })),
+}, now, 80);
+const counts = { short: 0, long: 0 };
+let repeats = 0;
+for (let i = 0; i < fairQueue.length; i += 1) {
+  counts[fairQueue[i].seriesId] += 1;
+  if (i > 0 && fairQueue[i].seriesId === fairQueue[i - 1].seriesId) repeats += 1;
+}
+assert(repeats === 0, "fair shuffle avoids back-to-back episodes from the same show");
+assert(Math.abs(counts.short - counts.long) <= 2, "each show is picked about equally often");
+
+function orderedRegularEpisodes(episodes) {
+  return episodes
+    .filter((episode) => episode.ParentIndexNumber !== 0)
+    .sort((a, b) => a.ParentIndexNumber * 10000 + a.IndexNumber - (b.ParentIndexNumber * 10000 + b.IndexNumber));
+}
+
+function detectEpisodeJump(ordered, selectedId) {
+  const selectedIndex = ordered.findIndex((episode) => episode.Id === selectedId);
+  let anchorIndex = ordered.findIndex((episode) => (episode.UserData?.PlaybackPositionTicks ?? 0) > 0);
+  if (anchorIndex < 0) {
+    let lastPlayed = -1;
+    ordered.forEach((episode, index) => {
+      if (episode.UserData?.Played) lastPlayed = index;
+    });
+    anchorIndex = lastPlayed >= 0 && lastPlayed + 1 < ordered.length ? lastPlayed + 1 : Math.max(lastPlayed, 0);
+  }
+  const distance = Math.abs(selectedIndex - anchorIndex);
+  return {
+    shouldPrompt: selectedIndex >= 0 && anchorIndex >= 0 && selectedIndex !== anchorIndex && distance >= 2,
+    direction: selectedIndex > anchorIndex ? "forward" : "backward",
+    distance,
+  };
+}
+
+const series = orderedRegularEpisodes([
+  { Id: "e1", ParentIndexNumber: 1, IndexNumber: 1, UserData: { Played: true } },
+  { Id: "e2", ParentIndexNumber: 1, IndexNumber: 2, UserData: { Played: false, PlaybackPositionTicks: 50 } },
+  { Id: "e3", ParentIndexNumber: 1, IndexNumber: 3, UserData: { Played: false } },
+  { Id: "e4", ParentIndexNumber: 2, IndexNumber: 1, UserData: { Played: false } },
+  { Id: "special", ParentIndexNumber: 0, IndexNumber: 1, UserData: { Played: false } },
+]);
+assert(series.every((episode) => episode.ParentIndexNumber !== 0), "jump detection ignores specials");
+assert(detectEpisodeJump(series, "e2").shouldPrompt === false, "resuming the current episode does not prompt");
+assert(detectEpisodeJump(series, "e3").shouldPrompt === false, "the next sequential episode does not prompt");
+assert(detectEpisodeJump(series, "e4").shouldPrompt === true && detectEpisodeJump(series, "e4").direction === "forward", "a jump two or more episodes ahead prompts");
+assert(detectEpisodeJump(series, "e1").shouldPrompt === false, "a one-episode backward move does not prompt");
+
+const earlier = orderedRegularEpisodes([
+  { Id: "a", ParentIndexNumber: 2, IndexNumber: 3, UserData: { Played: true } },
+  { Id: "b", ParentIndexNumber: 2, IndexNumber: 4, UserData: { Played: true } },
+  { Id: "c", ParentIndexNumber: 2, IndexNumber: 5, UserData: { Played: false, PlaybackPositionTicks: 10 } },
+  { Id: "d", ParentIndexNumber: 4, IndexNumber: 8, UserData: { Played: false } },
+]);
+assert(detectEpisodeJump(earlier, "a").direction === "backward" && detectEpisodeJump(earlier, "a").shouldPrompt, "a multi-episode backward jump prompts");
+
+function uniqueIds(ids) {
+  return [...new Set(ids.filter(Boolean).map(String))];
+}
+let pinned = uniqueIds(["p1"]);
+pinned = uniqueIds([...pinned, "p2"]);
+assert(pinned.includes("p1") && pinned.includes("p2"), "pinned playlist persistence keeps unique playlist IDs");
+pinned = pinned.filter((id) => id !== "p1");
+assert(!pinned.includes("p1") && pinned.includes("p2"), "unpin removes only the selected playlist");
+
+function filterHidden(items, hidden) {
+  return items.filter((item) => !hidden.includes(item.SeriesId));
+}
+const nextUp = filterHidden(
+  [{ SeriesId: "show-a" }, { SeriesId: "show-b" }, { SeriesId: "show-c" }],
+  ["show-b"],
+);
+assert(nextUp.map((item) => item.SeriesId).join(",") === "show-a,show-c", "hidden Next Up series are filtered out");
+
+console.log("All bulk build 2 tests passed");

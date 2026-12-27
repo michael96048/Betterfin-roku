@@ -7,6 +7,7 @@ import "pkg:/source/api/Image.bs"
 import "pkg:/source/api/sdk.bs"
 import "pkg:/source/enums/ImageType.bs"
 import "pkg:/source/enums/ItemType.bs"
+import "pkg:/source/utils/clientPrefs.bs"
 import "pkg:/source/utils/config.bs"
 import "pkg:/source/utils/misc.bs"
 
@@ -313,26 +314,185 @@ namespace showPlaylists
         return queue
     end function
 
-    function fetchEpisodesForSeries(seriesIds as object) as object
-        episodes = []
-        if not isValid(seriesIds) then return episodes
+    function isSpecialEpisode(episode as object) as boolean
+        if not isValid(episode) then return false
+        seasonNumber = episode.LookupCI("ParentIndexNumber")
+        return isValid(seasonNumber) and seasonNumber = 0
+    end function
+
+    function lastPlayedSeconds(episode as object) as integer
+        raw = chainLookup(episode, "UserData.LastPlayedDate")
+        if not isValidAndNotEmpty(raw) then return 0
+
+        playedAt = CreateObject("roDateTime")
+        playedAt.FromISO8601String(raw)
+        return playedAt.AsSeconds()
+    end function
+
+    function wasPlayedWithinDays(episode as object, days as integer, nowSeconds as integer) as boolean
+        playedSeconds = lastPlayedSeconds(episode)
+        if playedSeconds <= 0 then return false
+        return (nowSeconds - playedSeconds) < (days * 86400)
+    end function
+
+    function eligibleEpisodesForShow(episodes as object, nowSeconds as integer) as object
+        regular = []
+        cooled = []
+        if not isValid(episodes) then return regular
+
+        for each episode in episodes
+            if not isValid(episode) then continue for
+            if isSpecialEpisode(episode) then continue for
+            regular.push(episode)
+            if not wasPlayedWithinDays(episode, 30, nowSeconds)
+                cooled.push(episode)
+            end if
+        end for
+
+        if cooled.count() > 0 then return cooled
+        if regular.count() = 0 then return regular
+
+        ' Every regular episode was played recently. Keep the show in rotation
+        ' by falling back to the least recently played episodes.
+        for i = 1 to regular.count() - 1
+            current = regular[i]
+            j = i - 1
+            while j >= 0 and lastPlayedSeconds(regular[j]) > lastPlayedSeconds(current)
+                regular[j + 1] = regular[j]
+                j = j - 1
+            end while
+            regular[j + 1] = current
+        end for
+
+        fallbackCount = regular.count()
+        if fallbackCount > 10 then fallbackCount = 10
+        fallback = []
+        for i = 0 to fallbackCount - 1
+            fallback.push(regular[i])
+        end for
+        return fallback
+    end function
+
+    function buildFairShowQueue(seriesEpisodes as object, nowSeconds as integer) as object
+        queue = []
+        if not isValid(seriesEpisodes) then return queue
+
+        seriesIds = []
+        pools = {}
+        decks = {}
+
+        for each seriesId in seriesEpisodes
+            eligible = eligibleEpisodesForShow(seriesEpisodes[seriesId], nowSeconds)
+            if eligible.count() = 0 then continue for
+            seriesIds.push(seriesId)
+            pools[seriesId] = eligible
+            decks[seriesId] = shuffleArray(eligible)
+        end for
+
+        if seriesIds.count() = 0 then return queue
+
+        lastSeries = ""
+        while queue.count() < MAX_QUEUE_EPISODES
+            candidates = []
+            for each seriesId in seriesIds
+                candidates.push(seriesId)
+            end for
+
+            if lastSeries <> "" and candidates.count() > 1
+                filtered = []
+                for each seriesId in candidates
+                    if not isStringEqual(seriesId, lastSeries)
+                        filtered.push(seriesId)
+                    end if
+                end for
+                candidates = filtered
+            end if
+
+            pick = candidates[Rnd(candidates.count()) - 1]
+            deck = decks[pick]
+            if not isValid(deck) or deck.count() = 0
+                deck = shuffleArray(pools[pick])
+            end if
+
+            episode = deck.Shift()
+            decks[pick] = deck
+            if isValid(episode)
+                episode.startingPoint = 0
+                queue.push(episode)
+                lastSeries = pick
+            end if
+        end while
+
+        return queue
+    end function
+
+    function fetchEpisodesBySeries(seriesIds as object) as object
+        grouped = {}
+        if not isValid(seriesIds) then return grouped
 
         for each seriesId in seriesIds
             data = api.shows.GetEpisodes(seriesId, {
                 userId: m.global.session.user.id,
                 isMissing: false,
                 enableTotalRecordCount: false,
+                enableUserData: true,
                 limit: MAX_EPISODES_PER_SHOW
             })
 
+            episodes = []
             if isValid(data) and isValidAndNotEmpty(data.Items)
                 for each episode in data.Items
                     episodes.push(episode)
-                    if episodes.count() >= MAX_QUEUE_EPISODES then return episodes
                 end for
             end if
+            grouped[seriesId] = episodes
         end for
 
+        return grouped
+    end function
+
+    function fetchEpisodesForSeries(seriesIds as object) as object
+        grouped = fetchEpisodesBySeries(seriesIds)
+        episodes = []
+        for each seriesId in grouped
+            for each episode in grouped[seriesId]
+                episodes.push(episode)
+            end for
+        end for
         return episodes
+    end function
+
+    const PIN_PREFS_ID = "betterfinpinnedshowplaylists"
+    const PIN_REGISTRY_KEY = "pinnedShowPlaylists"
+    const PIN_PREF_KEY = "playlistIds"
+
+    function pinnedPlaylistIds() as object
+        return clientPrefs.readIds(PIN_PREFS_ID, PIN_REGISTRY_KEY, PIN_PREF_KEY)
+    end function
+
+    function isPlaylistPinned(playlistId as string) as boolean
+        return clientPrefs.containsId(pinnedPlaylistIds(), playlistId)
+    end function
+
+    function pinPlaylist(playlistId as string) as boolean
+        if not isValidAndNotEmpty(playlistId) then return false
+        ids = pinnedPlaylistIds()
+        if not clientPrefs.containsId(ids, playlistId)
+            ids.push(playlistId)
+        end if
+        clientPrefs.writeIds(PIN_PREFS_ID, PIN_REGISTRY_KEY, PIN_PREF_KEY, ids)
+        return true
+    end function
+
+    function unpinPlaylist(playlistId as string) as boolean
+        if not isValidAndNotEmpty(playlistId) then return false
+        remaining = []
+        for each existing in pinnedPlaylistIds()
+            if not isStringEqual(existing, playlistId)
+                remaining.push(existing)
+            end if
+        end for
+        clientPrefs.writeIds(PIN_PREFS_ID, PIN_REGISTRY_KEY, PIN_PREF_KEY, remaining)
+        return true
     end function
 end namespace

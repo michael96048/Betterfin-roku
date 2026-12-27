@@ -351,7 +351,22 @@ function onKeyEvent(key as string, press as boolean) as boolean
             return true
         end if
 
-        confirmPlaylistAccess(m.top.pageContent.LookupCI("id"), selectedItem.LookupCI("id"), selectedItem.LookupCI("title"))
+        playlistId = m.top.pageContent.LookupCI("id")
+        if showPlaylists.hasShows(playlistId)
+            popupData = [tr("Remove From Playlist")]
+            if showPlaylists.isPlaylistPinned(playlistId)
+                popupData.unshift(tr("Unpin from Home"))
+            else
+                popupData.unshift(tr("Pin to Home"))
+            end if
+            m.global.sceneManager.callFunc("optionDialog", "playlist", selectedItem.LookupCI("title") ?? tr("Options"), [], popupData, {
+                id: selectedItem.LookupCI("id"),
+                playlistId: playlistId
+            })
+            return true
+        end if
+
+        confirmPlaylistAccess(playlistId, selectedItem.LookupCI("id"), selectedItem.LookupCI("title"))
         return true
     end if
 

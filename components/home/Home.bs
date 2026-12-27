@@ -9,6 +9,7 @@ import "pkg:/source/enums/TaskControl.bs"
 import "pkg:/source/utils/config.bs"
 import "pkg:/source/utils/deviceCapabilities.bs"
 import "pkg:/source/utils/misc.bs"
+import "pkg:/source/utils/showPlaylists.bs"
 
 sub init()
     m.isFirstRun = true
@@ -202,6 +203,23 @@ sub onMyListLoaded()
                     dialogData.push(tr("Mark As Played"))
                 end if
             end if
+        end if
+    end if
+
+    focusedRow = m.homeRows.content.getChild(m.homeRows.rowItemFocused[0])
+    rowTitle = chainLookupReturn(focusedRow, "title", "")
+    if isStringEqual(rowTitle, tr("Continue Watching"))
+        dialogData.unshift(tr("Remove from Continue Watching"))
+    else if isStringEqual(rowTitle, tr("Next Up"))
+        dialogData.unshift(tr("Remove from Next Up"))
+        paramData.SeriesId = chainLookupReturn(focusedItem, "json.SeriesId", "")
+    end if
+
+    if isStringEqual(focusedItem.LookupCI("type"), ItemType.PLAYLIST) and showPlaylists.hasShows(focusedItem.LookupCI("id"))
+        if showPlaylists.isPlaylistPinned(focusedItem.LookupCI("id"))
+            dialogData.push(tr("Unpin from Home"))
+        else
+            dialogData.push(tr("Pin to Home"))
         end if
     end if
 

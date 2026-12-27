@@ -13,30 +13,43 @@ sub init()
     m.top.optionsAvailable = false
     m.searchRow = m.top.findnode("searchRow")
     m.searchTask = CreateObject("roSGNode", "SearchTask")
+    m.searchDebounce = m.top.findNode("searchDebounce")
+    m.searchDebounce.observeField("fire", "runDebouncedSearch")
+    m.pendingSearchQuery = ""
 
     'set label text
     m.searchHelpText = m.top.findNode("SearchHelpText")
-    m.searchHelpText.text = tr("You can search for Titles, People, Live TV Channels and more")
+    m.searchHelpText.text = tr("Search for movies and TV shows")
 
     m.loadStatus = ViewLoadStatus.INIT
 end sub
 
 sub searchMedias()
     query = m.top.searchAlpha
-    'if user deletes the search string hide the spinner
-    if query.len() = 0
-        stopLoadingSpinner()
-    end if
-    'if search task is running and user selectes another letter stop the search and load the next letter
+    m.searchDebounce.control = "stop"
     m.searchTask.control = "stop"
-    if query <> invalid and query <> ""
-        startLoadingSpinner(false)
+    m.searchTask.unobserveField("results")
+
+    if query = invalid or query.len() = 0
+        stopLoadingSpinner()
+        m.pendingSearchQuery = ""
+        return
     end if
+
+    m.pendingSearchQuery = query
+    startLoadingSpinner(false)
+    m.top.overhangTitle = tr("Search") + ": " + query
+    m.searchDebounce.control = "start"
+end sub
+
+sub runDebouncedSearch()
+    query = m.pendingSearchQuery
+    if query = invalid or query = "" then return
+
+    m.searchTask.control = "stop"
     m.searchTask.observeField("results", "loadResults")
     m.searchTask.query = query
-    m.top.overhangTitle = tr("Search") + ": " + query
     m.searchTask.control = "RUN"
-
 end sub
 
 sub loadResults()

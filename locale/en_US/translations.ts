@@ -2799,5 +2799,57 @@
             <source>This Roku will stop receiving Betterfin updates on October 1, 2026 due to Roku's new OS 15.1 minimum requirement. You can continue using the installed app, but it will never update unless you update your Roku OS.</source>
             <translation>This Roku will stop receiving Betterfin updates on October 1, 2026 due to Roku's new OS 15.1 minimum requirement. You can continue using the installed app, but it will never update unless you update your Roku OS.</translation>
         </message>
+        <message>
+            <source>Remove from Continue Watching</source>
+            <translation>Remove from Continue Watching</translation>
+        </message>
+        <message>
+            <source>Remove from Next Up</source>
+            <translation>Remove from Next Up</translation>
+        </message>
+        <message>
+            <source>Pin to Home</source>
+            <translation>Pin to Home</translation>
+        </message>
+        <message>
+            <source>Unpin from Home</source>
+            <translation>Unpin from Home</translation>
+        </message>
+        <message>
+            <source>Pinned Show Playlists</source>
+            <translation>Pinned Show Playlists</translation>
+        </message>
+        <message>
+            <source>Reset Series for Rewatch</source>
+            <translation>Reset Series for Rewatch</translation>
+        </message>
+        <message>
+            <source>Reset entire series to unwatched?</source>
+            <translation>Reset entire series to unwatched?</translation>
+        </message>
+        <message>
+            <source>Reset</source>
+            <translation>Reset</translation>
+        </message>
+        <message>
+            <source>Series Options</source>
+            <translation>Series Options</translation>
+        </message>
+        <message>
+            <source>Yes, move my spot</source>
+            <translation>Yes, move my spot</translation>
+        </message>
+        <message>
+            <source>Playback Options</source>
+            <translation>Playback Options</translation>
+        </message>
+        <message>
+            <source>Search for movies and TV shows</source>
+            <translation>Search for movies and TV shows</translation>
+        </message>
+        <message>
+            <source>Continue Watching</source>
+            <translation>Continue Watching</translation>
+        </message>
     </context>
 </TS>

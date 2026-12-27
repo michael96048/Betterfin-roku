@@ -4,6 +4,8 @@ import "pkg:/source/enums/ItemType.bs"
 import "pkg:/source/enums/ResumePopupAction.bs"
 import "pkg:/source/enums/String.bs"
 import "pkg:/source/utils/misc.bs"
+import "pkg:/source/api/sdk.bs"
+import "pkg:/source/utils/watchState.bs"
 
 namespace MainAction
     sub onPlayButtonClicked(activeScene as object)
@@ -208,8 +210,59 @@ namespace MainAction
         end if
     end sub
 
+    function maybePromptEpisodeJump(item as dynamic, params = {} as object) as boolean
+        if chainLookupReturn(m.global, "showShufflePlayback", false) then return false
+        if not isValid(item) then return false
+
+        resolvedType = LCase(chainLookupReturn(item, "type", chainLookupReturn(item, "json.Type", "")))
+        if resolvedType <> ItemType.EPISODE then return false
+
+        episodeId = chainLookupReturn(item, "id", chainLookupReturn(item, "json.Id", ""))
+        seriesId = chainLookupReturn(item, "json.SeriesId", chainLookupReturn(item, "SeriesId", ""))
+        if episodeId = "" or seriesId = "" then return false
+        if watchState.isSpecialEpisode(item.json ?? item) then return false
+
+        data = api.shows.GetEpisodes(seriesId, {
+            userId: m.global.session.user.id,
+            isMissing: false,
+            enableUserData: true,
+            enableTotalRecordCount: false
+        })
+        if not isValid(data) or not isValidAndNotEmpty(data.Items) then return false
+
+        ordered = watchState.orderedRegularEpisodes(data.Items)
+        jump = watchState.detectEpisodeJump(ordered, episodeId)
+        if not jump.shouldPrompt then return false
+
+        anchor = ordered[jump.anchorIndex]
+        selected = ordered[jump.selectedIndex]
+        m.global.pendingEpisodeJump = {
+            item: item,
+            params: params,
+            ordered: ordered,
+            jump: jump,
+            seriesId: seriesId,
+            anchor: {
+                id: anchor.LookupCI("Id"),
+                played: chainLookupReturn(anchor, "UserData.Played", false),
+                position: chainLookupReturn(anchor, "UserData.PlaybackPositionTicks", 0)
+            }
+        }
+
+        prompt = `Make ${watchState.episodeLabel(selected)} your new Continue Watching point?`
+        keepLabel = `No, keep ${watchState.episodeLabel(anchor)}`
+        m.global.sceneManager.callFunc("optionDialog", "episodeJump", tr("Continue Watching"), [prompt], [tr("Yes, move my spot"), keepLabel], { id: episodeId })
+        return true
+    end function
+
     sub playItem(item as dynamic, params = {} as object)
         if not isValid(item) then return
+
+        if not chainLookupReturn(params, "skipJumpPrompt", false)
+            if maybePromptEpisodeJump(item, params)
+                return
+            end if
+        end if
 
         startLoadingSpinner()
 

@@ -525,7 +525,8 @@ function onKeyEvent(key as string, press as boolean) as boolean
     if not press then return false
 
     if isStringEqual(key, KeyCode.OPTIONS)
-        m.top.addShowToPlaylist = not m.top.addShowToPlaylist
+        seriesId = chainLookupReturn(m.top.itemContent, "id", "")
+        m.global.sceneManager.callFunc("optionDialog", "seriesOptions", tr("Series Options"), [], [tr("Add Show To Playlist"), tr("Reset Series for Rewatch")], { id: seriesId })
         return true
     end if
 

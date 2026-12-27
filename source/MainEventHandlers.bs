@@ -10,6 +10,7 @@ import "pkg:/source/enums/String.bs"
 import "pkg:/source/enums/SubtitleSelection.bs"
 import "pkg:/source/utils/misc.bs"
 import "pkg:/source/utils/showPlaylists.bs"
+import "pkg:/source/utils/watchState.bs"
 
 sub onQuickPlayEvent(msg)
     m.global.queueManager.callFunc("setForceTranscode", PlaybackMethod.PLAYNORMALLY)
@@ -43,6 +44,11 @@ sub onQuickPlayEvent(msg)
     startLoadingSpinner()
     m.global.queueManager.callFunc("clear") ' empty queue/playlist
     m.global.queueManager.callFunc("resetShuffle") ' turn shuffle off
+
+    if isStringEqual(selectedItemType, ItemType.EPISODE) and MainAction.maybePromptEpisodeJump(itemNode, { quickPlay: true })
+        stopLoadingSpinner()
+        return
+    end if
 
     if inArray([ItemType.EPISODE, ItemType.RECORDING, ItemType.MOVIE, ItemType.VIDEO], selectedItemType)
         quickplay.video(itemNode)
@@ -1727,6 +1733,35 @@ sub onDataReturnedEvent(msg)
     selectedPopupAction = chainLookup(popupNode, "returndata.indexselected")
     selectedPopupButton = chainLookup(popupNode, "returndata.buttonselected")
 
+    if isStringEqual(selectedPopupID, "confirmSeriesReset")
+        if isStringEqual(selectedPopupButton, tr("Reset"))
+            seriesId = itemID
+            if not isValidAndNotEmpty(seriesId) then seriesId = m.pendingSeriesResetId
+            watchState.resetSeriesForRewatch(seriesId)
+            refreshHomeWatchRows()
+            activeScene = m.global.sceneManager.callFunc("getActiveScene")
+            if isValid(activeScene) and activeScene.isSubType("TVSeriesDetails")
+                activeScene.refreshSeasonDetailsData = not activeScene.refreshSeasonDetailsData
+            end if
+        end if
+        return
+    end if
+
+    if isStringEqual(selectedPopupID, "episodeJump")
+        processEpisodeJumpPopup(selectedPopupButton)
+        return
+    end if
+
+    if isStringEqual(selectedPopupID, "seriesOptions")
+        processSeriesOptionsPopup(selectedPopupButton, itemID)
+        return
+    end if
+
+    if isStringEqual(selectedPopupID, "detailWatchOptions")
+        processLibraryItemPopup(selectedPopupButton, itemID, params)
+        return
+    end if
+
     if isStringEqual(selectedPopupID, "confirmexit")
         if selectedPopupAction = 1
             m.scene.exit = true
@@ -1933,6 +1968,18 @@ sub processStillWatchingPopup(selectedPopupButton as string)
 end sub
 
 sub processPlaylistPopup(selectedPopupButton as string, itemID as string)
+    if isStringEqual(selectedPopupButton, tr("Pin to Home")) or isStringEqual(selectedPopupButton, tr("Unpin from Home"))
+        activeScene = m.global.sceneManager.callFunc("getActiveScene")
+        playlistId = chainLookupReturn(activeScene, "pageContent.id", "")
+        if isStringEqual(selectedPopupButton, tr("Pin to Home"))
+            showPlaylists.pinPlaylist(playlistId)
+        else
+            showPlaylists.unpinPlaylist(playlistId)
+        end if
+        refreshHomeWatchRows()
+        return
+    end if
+
     if isStringEqual(selectedPopupButton, tr("Existing Playlist"))
         if not isValidAndNotEmpty(m.playlistData)
             activeScene = m.global.sceneManager.callFunc("getActiveScene")
@@ -1956,6 +2003,17 @@ sub processPlaylistPopup(selectedPopupButton as string, itemID as string)
 
         stopLoadingSpinner()
         m.global.sceneManager.callFunc("keyboardDialog", "newPlaylist", tr("Create New Playlist"), ["Input name of new playlist"], resumeData, string.EMPTY, itemID)
+        return
+    end if
+
+    if isStringEqual(selectedPopupButton, tr("Playback Options"))
+        activeScene = m.global.sceneManager.callFunc("getActiveScene")
+        if isValid(activeScene)
+            optionsPanel = activeScene.findNode("movieOptions")
+            if isValid(optionsPanel)
+                optionsPanel.visible = true
+            end if
+        end if
         return
     end if
 
@@ -2271,6 +2329,41 @@ sub processLibraryItemPopup(selectedPopupButton as string, itemID as string, par
         return
     end if
 
+    if isStringEqual(selectedPopupButton, tr("Remove from Continue Watching"))
+        watchState.removeFromContinueWatching(itemID)
+        refreshHomeWatchRows()
+        return
+    end if
+
+    if isStringEqual(selectedPopupButton, tr("Remove from Next Up"))
+        seriesId = chainLookupReturn(params, "SeriesId", "")
+        if seriesId = ""
+            item = api.items.GetByID(itemID, { userId: m.global.session.user.id })
+            seriesId = chainLookupReturn(item, "SeriesId", "")
+        end if
+        watchState.removeFromNextUp(itemID, seriesId)
+        refreshHomeWatchRows()
+        return
+    end if
+
+    if isStringEqual(selectedPopupButton, tr("Pin to Home"))
+        showPlaylists.pinPlaylist(itemID)
+        refreshHomeWatchRows()
+        return
+    end if
+
+    if isStringEqual(selectedPopupButton, tr("Unpin from Home"))
+        showPlaylists.unpinPlaylist(itemID)
+        refreshHomeWatchRows()
+        return
+    end if
+
+    if isStringEqual(selectedPopupButton, tr("Reset Series for Rewatch"))
+        m.pendingSeriesResetId = itemID
+        m.global.sceneManager.callFunc("optionDialog", "confirmSeriesReset", tr("Reset Series for Rewatch"), [tr("Reset entire series to unwatched?")], [tr("Cancel"), tr("Reset")], { id: itemID })
+        return
+    end if
+
     ' Remove item from user's list
     if isStringEqual(selectedPopupButton, tr("Remove From My List"))
         MainAction.removeItemFromMyList(itemID)
@@ -2363,6 +2456,7 @@ sub onShuffleShowPlaylistTaskDone()
         return
     end if
 
+    m.global.showShufflePlayback = true
     m.global.queueManager.callFunc("resetShuffle")
     m.global.queueManager.callFunc("set", queue)
     m.global.queueManager.callFunc("playQueue")
@@ -2385,4 +2479,82 @@ sub processShowPlaylistPopup(selectedPopupButton as string, seriesId as string, 
             activeScene.refreshPlaylistData = not activeScene.refreshPlaylistData
         end if
     end if
+end sub
+
+sub refreshHomeWatchRows()
+    homeScene = invalid
+    ' Home stays under detail screens; refresh whichever home rows are currently mounted.
+    activeScene = m.global.sceneManager.callFunc("getActiveScene")
+    if isValid(activeScene) and activeScene.isSubType("Home")
+        homeScene = activeScene
+    end if
+
+    if not isValid(homeScene)
+        scene = m.scene
+        if isValid(scene)
+            homeRows = scene.findNode("homeRows")
+            if isValid(homeRows)
+                homeRows.callFunc("refreshContinueWatching")
+                homeRows.callFunc("refreshNextUp")
+                homeRows.callFunc("refreshPinnedShowPlaylists")
+            end if
+        end if
+        return
+    end if
+
+    homeRows = homeScene.findNode("homeRows")
+    if isValid(homeRows)
+        homeRows.callFunc("refreshContinueWatching")
+        homeRows.callFunc("refreshNextUp")
+        homeRows.callFunc("refreshPinnedShowPlaylists")
+    end if
+end sub
+
+sub processSeriesOptionsPopup(selectedPopupButton as string, seriesId as string)
+    if isStringEqual(selectedPopupButton, tr("Add Show To Playlist"))
+        MainAction.onPlaylistButtonClicked({
+            itemContent: {
+                id: seriesId
+            }
+        })
+        return
+    end if
+
+    if isStringEqual(selectedPopupButton, tr("Reset Series for Rewatch"))
+        m.pendingSeriesResetId = seriesId
+        m.global.sceneManager.callFunc("optionDialog", "confirmSeriesReset", tr("Reset Series for Rewatch"), [tr("Reset entire series to unwatched?")], [tr("Cancel"), tr("Reset")], { id: seriesId })
+    end if
+end sub
+
+sub processEpisodeJumpPopup(selectedPopupButton as string)
+    pending = m.global.pendingEpisodeJump
+    m.global.pendingEpisodeJump = invalid
+    if not isValid(pending) then return
+
+    if isStringEqual(selectedPopupButton, tr("Yes, move my spot"))
+        if pending.jump.direction = "forward"
+            watchState.applyForwardJump(pending.ordered, pending.jump.anchorIndex, pending.jump.selectedIndex)
+        else if pending.jump.direction = "backward"
+            watchState.applyBackwardJump(pending.ordered, pending.jump.selectedIndex)
+        end if
+        m.global.keepWatchAnchor = invalid
+    else
+        anchor = pending.anchor
+        anchor.jumpedId = chainLookupReturn(pending.item, "id", "")
+        m.global.keepWatchAnchor = anchor
+    end if
+
+    watchState.unhideNextUpSeries(pending.seriesId)
+
+    if chainLookupReturn(pending.params, "quickPlay", false)
+        startLoadingSpinner()
+        m.global.queueManager.callFunc("clear")
+        quickplay.video(pending.item)
+        m.global.queueManager.callFunc("playQueue")
+        return
+    end if
+
+    playParams = pending.params
+    playParams.skipJumpPrompt = true
+    MainAction.playItem(pending.item, playParams)
 end sub
