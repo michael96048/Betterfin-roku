@@ -558,6 +558,7 @@ sub updateRecommendedItems()
     row.title = sectionName
     row.imageWidth = homeRowItemSizes.WIDE_POSTER[0]
     row.cursorSize = homeRowItemSizes.WIDE_POSTER
+    row.usePoster = true
 
     for each item in itemData
         item.usePoster = row.usePoster

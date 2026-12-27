@@ -721,6 +721,29 @@ function recommendationHomeData(item as object, reason as string) as object
     }
     json.Append(ItemImageFields(item))
     tmp.json = json
+    tmp.usePoster = true
+
+    thumbnailUrl = chainLookupReturn(tmp, "thumbnailURL", "")
+    posterUrl = chainLookupReturn(tmp, "posterURL", "")
+    widePosterUrl = chainLookupReturn(tmp, "widePosterURL", "")
+
+    if not isValidAndNotEmpty(thumbnailUrl)
+        if isValidAndNotEmpty(widePosterUrl)
+            tmp.thumbnailURL = widePosterUrl
+        else if isValidAndNotEmpty(posterUrl)
+            tmp.thumbnailURL = posterUrl
+        end if
+    end if
+
+    if not isValidAndNotEmpty(posterUrl)
+        thumbnailUrl = chainLookupReturn(tmp, "thumbnailURL", "")
+        if isValidAndNotEmpty(thumbnailUrl)
+            tmp.posterURL = thumbnailUrl
+        else if isValidAndNotEmpty(widePosterUrl)
+            tmp.posterURL = widePosterUrl
+        end if
+    end if
+
     return tmp
 end function
 
@@ -791,14 +814,17 @@ function loadRecommendedForYou() as object
         userId: userId,
         categoryLimit: 4,
         itemLimit: 8,
-        fields: fields
+        fields: fields,
+        enableImageTypes: "Primary, Backdrop, Thumb",
+        imageTypeLimit: 1
     })
     if isValid(recommendations)
         for each category in recommendations
             seedName = chainLookupReturn(category, "BaselineItemName", "")
+            seedId = chainLookupReturn(category, "BaselineItemId", "")
             reasonKind = chainLookupReturn(category, "RecommendationType", "SimilarToRecentlyPlayed")
             reason = recommendationReason(reasonKind, seedName)
-            seedKey = "category:" + LCase(reasonKind) + ":" + LCase(seedName)
+            seedKey = recommendationSeedKey(seedName, seedId)
             items = chainLookupReturn(category, "Items", [])
             for each item in items
                 movieResults = appendRecommendation(movieResults, seen, item, reason, resumeIds, seedCounts, seedKey, 12)
@@ -817,12 +843,14 @@ function loadRecommendedForYou() as object
         similar = api.items.GetSimilar(seedId, {
             userId: userId,
             limit: 6,
-            fields: fields
+            fields: fields,
+            enableImageTypes: "Primary, Backdrop, Thumb",
+            imageTypeLimit: 1
         })
         usedSeeds++
         if not isChainValid(similar, "Items") then continue for
         reason = recommendationReason(seedInfo.kind, seedName)
-        seedKey = "seed:" + LCase(seedId)
+        seedKey = recommendationSeedKey(seedName, seedId)
         for each item in similar.Items
             if isStringEqual(recommendationItemType(item), "series")
                 seriesResults = appendRecommendation(seriesResults, seen, item, reason, resumeIds, seedCounts, seedKey, 12)

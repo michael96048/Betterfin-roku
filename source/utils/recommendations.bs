@@ -58,9 +58,9 @@ end function
 
 function recommendationReason(kind as string, seedName as string) as string
     if not isValidAndNotEmpty(seedName) then return ""
-    if isStringEqual(kind, "HasDirector") or isStringEqual(kind, "HasLikedDirector")
+    if isStringEqual(kind, "HasDirectorFromRecentlyPlayed") or isStringEqual(kind, "HasLikedDirector") or isStringEqual(kind, "HasDirector")
         return tr("Directed by") + " " + seedName
-    else if isStringEqual(kind, "HasActor") or isStringEqual(kind, "HasLikedActor")
+    else if isStringEqual(kind, "HasActorFromRecentlyPlayed") or isStringEqual(kind, "HasLikedActor") or isStringEqual(kind, "HasActor")
         return tr("Starring") + " " + seedName
     else if isStringEqual(kind, "SimilarToLikedItem") or isStringEqual(kind, "liked")
         return tr("Because you liked") + " " + seedName
@@ -70,6 +70,23 @@ function recommendationReason(kind as string, seedName as string) as string
         return tr("Similar to") + " " + seedName
     end if
     return tr("Because you watched") + " " + seedName
+end function
+
+function recommendationSeedKey(seedName as dynamic, seedId as dynamic) as string
+    if isValidAndNotEmpty(seedName)
+        nameType = type(seedName)
+        if nameType = "String" or nameType = "roString"
+            trimmed = seedName.Trim()
+            if trimmed <> "" then return LCase(trimmed)
+        end if
+    end if
+    if isValidAndNotEmpty(seedId)
+        idType = type(seedId)
+        if idType = "String" or idType = "roString"
+            return LCase(seedId)
+        end if
+    end if
+    return ""
 end function
 
 function recommendationSeedCount(seedCounts as object, seedKey as string) as integer

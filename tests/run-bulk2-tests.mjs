@@ -452,8 +452,8 @@ const seriesDetailsSource = read("components/tvshows/TVSeriesDetails.bs");
 assert(!movieDetailsSource.includes("watchState."), "Movie details route watch-state actions through Main");
 assert(!seriesDetailsSource.includes("watchState."), "Series details route watch-state actions through Main");
 
-assert(read("manifest").includes("build_version=9"), "manifest build version is 9");
-assert(read("source/utils/globals.bs").includes('displayVersion: "0.1.0-alpha.9"'), "About screen displays 0.1.0-alpha.9");
+assert(read("manifest").includes("build_version=10"), "manifest build version is 10");
+assert(read("source/utils/globals.bs").includes('displayVersion: "0.1.0-beta.1"'), "About screen displays 0.1.0-beta.1");
 assert(read("settings/settings.json").includes(`"settingName": "playback.autoQuality",
             "type": "bool",
             "default": "true"`), "Auto Quality defaults to enabled");
@@ -497,12 +497,17 @@ function isRecommendableItem(item, resumeIds) {
   return true;
 }
 function recommendationReason(kind, seedName) {
-  if (kind === "HasDirector" || kind === "HasLikedDirector") return `Directed by ${seedName}`;
-  if (kind === "HasActor" || kind === "HasLikedActor") return `Starring ${seedName}`;
+  if (kind === "HasDirectorFromRecentlyPlayed" || kind === "HasLikedDirector" || kind === "HasDirector") return `Directed by ${seedName}`;
+  if (kind === "HasActorFromRecentlyPlayed" || kind === "HasLikedActor" || kind === "HasActor") return `Starring ${seedName}`;
   if (kind === "SimilarToLikedItem" || kind === "liked") return `Because you liked ${seedName}`;
   if (kind === "SimilarToRecentlyPlayed" || kind === "watched") return `Because you watched ${seedName}`;
   if (kind === "similar") return `Similar to ${seedName}`;
   return `Because you watched ${seedName}`;
+}
+function recommendationSeedKey(seedName, seedId) {
+  const name = String(seedName ?? "").trim().toLowerCase();
+  if (name) return name;
+  return String(seedId ?? "").toLowerCase();
 }
 function titleYearKey(item) {
   const name = String(item.Name ?? "").trim().toLowerCase();
@@ -552,8 +557,10 @@ assert(recommendationReason("watched", "3 Body Problem") === "Because you watche
 assert(recommendationReason("liked", "8 Mile") === "Because you liked 8 Mile", "favorite seeds produce a because-you-liked reason");
 assert(recommendationReason("HasDirector", "Curtis Hanson") === "Directed by Curtis Hanson", "director recommendation categories use a directed-by label");
 assert(recommendationReason("HasLikedDirector", "Curtis Hanson") === "Directed by Curtis Hanson", "liked-director recommendation categories use a directed-by label");
+assert(recommendationReason("HasDirectorFromRecentlyPlayed", "Curtis Hanson") === "Directed by Curtis Hanson", "recently played director categories use a directed-by label");
 assert(recommendationReason("HasActor", "Kim Basinger") === "Starring Kim Basinger", "actor recommendation categories use a starring label");
 assert(recommendationReason("HasLikedActor", "Kim Basinger") === "Starring Kim Basinger", "liked-actor recommendation categories use a starring label");
+assert(recommendationReason("HasActorFromRecentlyPlayed", "Kim Basinger") === "Starring Kim Basinger", "recently played actor categories use a starring label");
 assert(recommendationReason("SimilarToLikedItem", "8 Mile") === "Because you liked 8 Mile", "liked-item recommendation categories keep the because-you-liked label");
 assert(recommendationReason("SimilarToRecentlyPlayed", "3 Body Problem") === "Because you watched 3 Body Problem", "recently played recommendation categories keep the because-you-watched label");
 assert(interleaveRecommendations(candidates).map((item) => item.Type).join(",") === "Movie,Series", "recommendations interleave movies and series");
@@ -572,6 +579,23 @@ const flooded = collectRecommendations([
   { Id: "short-4", Name: "Short Match 4", ProductionYear: 2020, Type: "Movie", UserData: { Played: false, PlaybackPositionTicks: 0 } },
 ], resumeIds, seedCounts, "seed:short-film");
 assert(flooded.length === 3, "a single recommendation seed contributes at most 3 items");
+
+const sharedSeedCounts = {};
+const sharedSeen = new Set();
+const sharedKey = recommendationSeedKey("L.A. Confidential", "movie-seed");
+const fromRecommendations = collectRecommendations([
+  { Id: "rec-1", Name: "Rec Match 1", ProductionYear: 1998, Type: "Movie", UserData: { Played: false, PlaybackPositionTicks: 0 } },
+  { Id: "rec-2", Name: "Rec Match 2", ProductionYear: 1999, Type: "Movie", UserData: { Played: false, PlaybackPositionTicks: 0 } },
+  { Id: "rec-3", Name: "Rec Match 3", ProductionYear: 2000, Type: "Movie", UserData: { Played: false, PlaybackPositionTicks: 0 } },
+], resumeIds, sharedSeedCounts, sharedKey, 12, sharedSeen);
+const fromSimilar = collectRecommendations([
+  { Id: "sim-1", Name: "Similar Match 1", ProductionYear: 2001, Type: "Movie", UserData: { Played: false, PlaybackPositionTicks: 0 } },
+  { Id: "sim-2", Name: "Similar Match 2", ProductionYear: 2002, Type: "Movie", UserData: { Played: false, PlaybackPositionTicks: 0 } },
+], resumeIds, sharedSeedCounts, recommendationSeedKey("L.A. Confidential", "other-id"), 12, sharedSeen);
+assert(fromRecommendations.length === 3, "Movies/Recommendations can fill the per-seed cap of 3");
+assert(fromSimilar.length === 0, "Similar items cannot add more cards once the shared seed name already contributed 3");
+assert(recommendationSeedKey("  L.A. Confidential  ", "movie-seed") === "l.a. confidential", "seed keys normalize trimmed lowercase names");
+assert(recommendationSeedKey("", "Seed-Id") === "seed-id", "empty seed names fall back to the seed ID");
 
 const moviePool = Array.from({ length: 12 }, (_, index) => ({ Id: `movie-${index}`, Type: "Movie" }));
 const seriesPool = Array.from({ length: 12 }, (_, index) => ({ Id: `series-${index}`, Type: "Series" }));
@@ -601,10 +625,20 @@ assert(preferFeatureLengthMovieSeeds([
 const recommendationsSource = read("source/utils/recommendations.bs");
 assert(recommendationsSource.includes('tr("Directed by")'), "recommendation reasons include directed-by labels");
 assert(recommendationsSource.includes('tr("Starring")'), "recommendation reasons include starring labels");
+assert(recommendationsSource.includes("HasDirectorFromRecentlyPlayed"), "recommendation reasons map HasDirectorFromRecentlyPlayed");
+assert(recommendationsSource.includes("HasActorFromRecentlyPlayed"), "recommendation reasons map HasActorFromRecentlyPlayed");
 assert(recommendationsSource.includes("recommendationTitleYearKey"), "recommendations dedupe by normalized title and year");
 assert(recommendationsSource.includes("if recommendationSeedCount(seedCounts, seedKey) >= 3 then return results"), "recommendations cap each seed at 3 items");
 assert(read("components/home/LoadItemsTask.bs").includes("combineRecommendationPools(movieResults, seriesResults)"), "Recommended For You combines separate movie and series pools");
 assert(read("components/home/LoadItemsTask.bs").includes("preferFeatureLengthMovieSeeds(seeds)"), "Recommended For You prefers feature-length movie seeds");
+assert(read("components/home/LoadItemsTask.bs").includes("seedKey = recommendationSeedKey(seedName, seedId)"), "recommendations and similar share one normalized seed key");
+assert(!read("components/home/LoadItemsTask.bs").includes('seedKey = "category:"'), "recommendation categories no longer use a separate seed key prefix");
+assert(!read("components/home/LoadItemsTask.bs").includes('seedKey = "seed:"'), "similar seeds no longer use a separate seed key prefix");
+assert(read("components/home/LoadItemsTask.bs").includes('enableImageTypes: "Primary, Backdrop, Thumb"'), "recommendation requests ask Jellyfin for Primary, Backdrop, and Thumb image tags");
+assert(read("components/home/LoadItemsTask.bs").includes("tmp.usePoster = true"), "recommendation cards request poster artwork");
+assert(read("components/home/LoadItemsTask.bs").includes("tmp.thumbnailURL = widePosterUrl"), "recommendation cards fall back from blank thumbnails to wide posters");
+assert(read("components/data/HomeData.bs").includes("m.top.thumbnailURL = m.top.posterURL"), "Series HomeData fills thumbnailURL from the poster");
+assert(read("components/home/HomeRows.bs").includes("row.cursorSize = homeRowItemSizes.WIDE_POSTER\n    row.usePoster = true"), "Recommended For You keeps poster artwork enabled");
 assert(read("locale/en_US/translations.ts").includes("<source>Directed by</source>"), "Directed by is translated");
 assert(read("locale/en_US/translations.ts").includes("<source>Starring</source>"), "Starring is translated");
 
@@ -746,5 +780,7 @@ for (let i = 0; i < 5000; i += 1) {
 assert(Object.values(firstPickCounts).every((count) => count > 700), "each of 5 shows, including recently played ones, keeps roughly equal first-slot odds");
 assert(read("source/utils/showPlaylists.bs").includes("[ShowShuffle] eligible pools:"), "Shuffle Shows logs eligible pool sizes and the first pick");
 assert(read("source/utils/showPlaylists.bs").includes("UserData.Played"), "played episodes with a missing LastPlayedDate still enter the cooldown fallback");
+assert(read("package.json").includes("zip -9 -r ../../betterfin-roku.zip . -x '*.map'"), "sideload packaging uses max compression and omits source maps");
+assert(read("source/static/whatsNew/0.1.10.json").includes("0.1.0-beta.1"), "What's New includes the beta.1 notes");
 
 console.log("All bulk build 2 tests passed");
