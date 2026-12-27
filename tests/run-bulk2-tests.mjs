@@ -842,7 +842,8 @@ for (const locale of ["ar", "ca", "fr", "ka", "pl", "sv", "th", "tr", "zh_Hans"]
 }
 assert(read("source/Main.bs").includes('CreateObject("roAppMemoryMonitor")'), "Main creates roAppMemoryMonitor");
 assert(read("source/Main.bs").includes("EnableMemoryWarningEvent(true)"), "Main enables memory warning events");
-assert(read("source/Main.bs").includes("m.memoryMonitor.EnableLowGeneralMemoryEvent(true)"), "Main enables app memory monitor low-memory events");
+assert(read("source/Main.bs").includes("device.EnableLowGeneralMemoryEvent(true)"), "Main enables low general memory events on roDeviceInfo");
+assert(!read("source/Main.bs").includes("m.memoryMonitor.EnableLowGeneralMemoryEvent"), "roAppMemoryMonitor never calls EnableLowGeneralMemoryEvent");
 assert(read("source/MainEventHandlers.bs").includes("GetMemoryLimitPercent()"), "memory reporting reads GetMemoryLimitPercent");
 assert(read("source/MainEventHandlers.bs").includes("GetChannelAvailableMemory()"), "memory reporting reads GetChannelAvailableMemory");
 assert(read("source/MainEventHandlers.bs").includes("GetChannelMemoryLimit()"), "memory reporting reads GetChannelMemoryLimit");
