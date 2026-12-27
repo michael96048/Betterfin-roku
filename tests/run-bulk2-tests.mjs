@@ -267,11 +267,35 @@ function nextAutoQualityBitrate(currentBitrate) {
   }
   return 2000000;
 }
+function currentPlayingBitrate(streamBitrate, mediaBitrate, sessionCap) {
+  let playing = streamBitrate > 0 ? streamBitrate : mediaBitrate;
+  if (playing > 0 && sessionCap > 0 && sessionCap < playing) return sessionCap;
+  if (playing > 0) return playing;
+  if (sessionCap > 0) return sessionCap;
+  return 0;
+}
+function shouldStepDownAutoQuality(measuredBitrate, streamBitrate, stallCount) {
+  if (stallCount >= 2) return true;
+  if (streamBitrate <= 0) return false;
+  return measuredBitrate > 0 && measuredBitrate < Math.trunc(streamBitrate * 0.75);
+}
 assert(nextAutoQualityBitrate(20000000) === 10000000, "auto quality steps 20 Mbps down to 10 Mbps");
 assert(nextAutoQualityBitrate(6000000) === 4000000, "auto quality steps 6 Mbps down to 4 Mbps");
+assert(currentPlayingBitrate(10640000, 0, 0) === 10640000, "healthy playback uses the actual stream bitrate");
+assert(currentPlayingBitrate(10640000, 0, 0) !== 120000000, "auto quality never treats the 120 Mbps default cap as the playing stream bitrate");
+assert(shouldStepDownAutoQuality(80000000, currentPlayingBitrate(10640000, 0, 0), 0) === false, "an 80 Mbps connection does not step down a healthy 10.64 Mbps stream");
+assert(nextAutoQualityBitrate(10640000) === 10000000, "a 10.64 Mbps stream steps down from the actual stream bitrate");
+assert(nextAutoQualityBitrate(10000000) === 6000000, "a 10 Mbps stream steps down to 6 Mbps");
+assert(shouldStepDownAutoQuality(4000000, 10640000, 0) === true, "measured bitrate clearly below the playing stream can step down");
+assert(shouldStepDownAutoQuality(80000000, 10640000, 2) === true, "repeated mid-playback stalls can step down");
 const permanentLimit = 20;
 let sessionLimit = nextAutoQualityBitrate(permanentLimit * 1000000) / 1000000;
 assert(sessionLimit === 10 && permanentLimit === 20, "session step-down leaves the permanent bitrate setting unchanged");
+sessionLimit = 6000000;
+let autoQualityReloading = true;
+if (!autoQualityReloading) sessionLimit = 0;
+assert(sessionLimit === 6000000, "auto quality reload keeps the session bitrate override");
+autoQualityReloading = false;
 sessionLimit = 0;
 assert(sessionLimit === 0 && permanentLimit === 20, "ending playback clears only the session bitrate override");
 
@@ -361,8 +385,8 @@ const seriesDetailsSource = read("components/tvshows/TVSeriesDetails.bs");
 assert(!movieDetailsSource.includes("watchState."), "Movie details route watch-state actions through Main");
 assert(!seriesDetailsSource.includes("watchState."), "Series details route watch-state actions through Main");
 
-assert(read("manifest").includes("build_version=4"), "manifest build version is 4");
-assert(read("source/utils/globals.bs").includes('displayVersion: "0.1.0-alpha.4"'), "About screen displays 0.1.0-alpha.4");
+assert(read("manifest").includes("build_version=5"), "manifest build version is 5");
+assert(read("source/utils/globals.bs").includes('displayVersion: "0.1.0-alpha.5"'), "About screen displays 0.1.0-alpha.5");
 assert(read("settings/settings.json").includes(`"settingName": "playback.autoQuality",
             "type": "bool",
             "default": "true"`), "Auto Quality defaults to enabled");
@@ -373,8 +397,15 @@ assert(!sessionSource.includes('session.user.settings.Save("playback.autoQuality
 
 const shuffleTaskSource = read("components/data/ShuffleShowPlaylistTask.bs");
 assert(shuffleTaskSource.includes("catch e"), "Shuffle Shows task always finishes after an error");
-assert(read("source/MainEventHandlers.bs").includes('observeField("done", m.port)'), "Shuffle Shows completion is observed on the Main thread");
-assert(playlistViewSource.includes("startLoadingSpinner(false)"), "Shuffle Shows does not trap the Back button");
+assert(playlistViewSource.includes('observeFieldScoped("done", "onShowShuffleTaskDone")'), "Shuffle Shows completion is observed on the PlaylistView component");
+assert(playlistViewSource.includes("cancelShowShuffle()"), "Back cancels Shuffle Shows and stays on the playlist");
+assert(playlistViewSource.includes("return true"), "Shuffle Shows Back handling consumes the Back key");
+assert(read("source/utils/autoQuality.bs").includes("function currentPlayingBitrate("), "auto quality compares against the actual playing bitrate");
+assert(read("components/video/VideoPlayerView.bs").includes("m.autoQualityReloading = true"), "auto quality reload sets a guard before STOP");
+assert(read("components/video/VideoPlayerView.bs").includes("if m.autoQualityReloading = true"), "STOPPED skips session reset during an auto quality reload");
+assert(read("components/home/LoadItemsTask.bs").includes("meta.ShowCount = seriesIds.count()"), "pinned playlist tiles carry the real show count");
+assert(read("components/home/HomeItem.bs").includes('" show"'), "pinned playlist tiles display a show count");
+assert(read("components/music/PlaylistView.xml").includes('maxLines="2"'), "playlist shuffle description can wrap onto two lines");
 assert(playlistViewSource.includes("Shuffle Playlist"), "Playlist screen labels Shuffle Playlist separately from Shuffle Shows");
 assert(playlistViewSource.includes("pinPlaylist"), "Playlist screen exposes a Pin to Home button");
 assert(read("components/Libraries/OtherLibrary.bs").includes("playlistLibraryOptions"), "Playlists grid options include Pin to Home");

@@ -129,6 +129,8 @@ sub init()
     m.playbackRetries = 0 ' Track retry attempts for buffering failures
     m.autoQualityStalls = 0
     m.autoQualityLastStepAt = 0
+    m.autoQualityReloading = false
+    m.autoQualityPlaybackStarted = false
     resetSessionAutoQuality()
     m.autoQualityTimer = createObject("roSGNode", "Timer")
     m.autoQualityTimer.duration = 5
@@ -1523,8 +1525,10 @@ sub onState(msg)
 
     ' When buffering, start timer to monitor buffering process
     if isStringEqual(m.top.state, MediaPlaybackState.BUFFERING) and m.bufferCheckTimer <> invalid
-        m.autoQualityStalls++
-        maybeStepDownAutoQuality()
+        if m.autoQualityPlaybackStarted = true
+            m.autoQualityStalls++
+            maybeStepDownAutoQuality()
+        end if
         startSpinnerWithPercent(0)
         ' start timer
         if m.attemptDirectPlaySetting and not m.top.content.live
@@ -1632,6 +1636,8 @@ sub onState(msg)
             ReportPlayback()
         end if
         m.playbackTimer.control = "start"
+        m.autoQualityPlaybackStarted = true
+        m.autoQualityReloading = false
         startAutoQualityMonitor()
         m.osd.isSeeking = false
         ' If this is a LiveTV session and we haven't yet set the Live TV Start Time (to ignore rebuffering/retries) then set the Live TV Start Time
@@ -1655,9 +1661,14 @@ sub onState(msg)
             ReportPlayback("stop")
             m.playReported = false
         end if
-        restoreKeptWatchAnchor()
-        stopAutoQualityMonitor()
-        resetSessionAutoQuality()
+        if m.autoQualityReloading = true
+            stopAutoQualityMonitor()
+        else
+            restoreKeptWatchAnchor()
+            stopAutoQualityMonitor()
+            resetSessionAutoQuality()
+            m.autoQualityPlaybackStarted = false
+        end if
     else if isStringEqual(m.top.state, MediaPlaybackState.FINISHED)
         m.playbackTimer.control = "stop"
         ReportPlayback("stop")
@@ -1725,11 +1736,27 @@ sub maybeStepDownAutoQuality()
     if m.top.content <> invalid and m.top.content.live then return
 
     measured = 0
-    if isValid(m.top.streamInfo) and isValid(m.top.streamInfo.measuredBitrate)
-        measured = m.top.streamInfo.measuredBitrate
+    reportedStreamBitrate = 0
+    if isValid(m.top.streamInfo)
+        if isValid(m.top.streamInfo.measuredBitrate)
+            measured = m.top.streamInfo.measuredBitrate
+        end if
+        if isValid(m.top.streamInfo.streamBitrate)
+            reportedStreamBitrate = m.top.streamInfo.streamBitrate
+        end if
     end if
 
-    streamBitrate = activeMaxStreamingBitrate()
+    mediaBitrate = 0
+    if isValid(m.top.content)
+        mediaBitrate = chainLookupReturn(m.top.content, "Bitrate", 0)
+        if mediaBitrate <= 0
+            mediaBitrate = chainLookupReturn(m.top.content, "json.Bitrate", 0)
+        end if
+    end if
+
+    streamBitrate = currentPlayingBitrate(reportedStreamBitrate, mediaBitrate, m.global.sessionMaxStreamingBitrate)
+    if streamBitrate <= 0 then return
+    if m.autoQualityPlaybackStarted <> true and m.autoQualityStalls < 2 then return
     if not shouldStepDownAutoQuality(measured, streamBitrate, m.autoQualityStalls) then return
 
     nowSeconds = CreateObject("roDateTime").AsSeconds()
@@ -1741,6 +1768,7 @@ sub maybeStepDownAutoQuality()
     m.global.sessionMaxStreamingBitrate = nextBitrate
     m.autoQualityLastStepAt = nowSeconds
     m.autoQualityStalls = 0
+    m.autoQualityReloading = true
     showAutoQualityToast(nextBitrate)
 
     m.global.queueManager.callFunc("setTopStartingPoint", int(m.top.position) * 10000000&)

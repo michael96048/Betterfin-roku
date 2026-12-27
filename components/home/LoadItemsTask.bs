@@ -3,6 +3,8 @@ import "pkg:/source/api/Image.bs"
 import "pkg:/source/api/Items.bs"
 import "pkg:/source/api/sdk.bs"
 import "pkg:/source/constants/HomeRowItemSizes.bs"
+import "pkg:/source/constants/ImageSizes.bs"
+import "pkg:/source/enums/ImageType.bs"
 import "pkg:/source/enums/ItemType.bs"
 import "pkg:/source/enums/String.bs"
 import "pkg:/source/utils/config.bs"
@@ -710,14 +712,45 @@ function loadPinnedShowPlaylists() as object
     pinnedIds = showPlaylists.pinnedPlaylistIds()
 
     for each playlistId in pinnedIds
-        if not showPlaylists.hasShows(playlistId) then continue for
-        meta = api.items.GetByID(playlistId, { userId: m.global.session.user.id })
+        seriesIds = showPlaylists.getSeriesIds(playlistId)
+        if seriesIds.count() = 0 then continue for
+        meta = api.items.GetByID(playlistId, {
+            userId: m.global.session.user.id,
+            enableImageTypes: `${ImageType.PRIMARY}, ${ImageType.BACKDROP}, ${ImageType.THUMB}`,
+            imageTypeLimit: 1
+        })
         if not isValid(meta) then continue for
+
+        meta.ChildCount = seriesIds.count()
+        meta.ShowCount = seriesIds.count()
 
         tmp = CreateObject("roSGNode", "HomeData")
         tmp.json = meta
         tmp.id = playlistId
         tmp.type = ItemType.PLAYLIST
+
+        posterUrl = chainLookupReturn(tmp, "posterURL", "")
+        if posterUrl = ""
+            posterUrl = chainLookupReturn(tmp, "widePosterURL", "")
+        end if
+        if posterUrl = ""
+            firstShow = api.items.GetByID(seriesIds[0], {
+                userId: m.global.session.user.id,
+                enableImageTypes: `${ImageType.PRIMARY}, ${ImageType.BACKDROP}, ${ImageType.THUMB}`,
+                imageTypeLimit: 1
+            })
+            if isValid(firstShow)
+                posterUrl = ItemImageURL(firstShow, ImageType.PRIMARY, imageSizes.HOME_TILE)
+                if not isValidAndNotEmpty(posterUrl)
+                    posterUrl = ItemImageURL(firstShow, ImageType.BACKDROP, imageSizes.HOME_TILE)
+                end if
+            end if
+        end if
+        if isValidAndNotEmpty(posterUrl)
+            tmp.posterURL = posterUrl
+            tmp.widePosterURL = posterUrl
+            tmp.thumbnailURL = posterUrl
+        end if
         results.push(tmp)
     end for
 

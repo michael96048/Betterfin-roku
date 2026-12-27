@@ -53,9 +53,23 @@ function nextAutoQualityBitrate(currentBitrate as integer) as integer
     return ladder[ladder.count() - 1]
 end function
 
+function currentPlayingBitrate(streamBitrate as dynamic, mediaBitrate as dynamic, sessionCap as dynamic) as integer
+    playing = parsePositiveInt(streamBitrate)
+    if playing <= 0 then playing = parsePositiveInt(mediaBitrate)
+
+    cap = parsePositiveInt(sessionCap)
+    if playing > 0 and cap > 0 and cap < playing
+        return cap
+    end if
+    if playing > 0 then return playing
+    if cap > 0 then return cap
+    return 0
+end function
+
 function shouldStepDownAutoQuality(measuredBitrate as integer, streamBitrate as integer, stallCount as integer) as boolean
     if stallCount >= 2 then return true
-    if measuredBitrate > 0 and streamBitrate > 0 and measuredBitrate < streamBitrate
+    if streamBitrate <= 0 then return false
+    if measuredBitrate > 0 and measuredBitrate < Int(streamBitrate * 0.75)
         return true
     end if
     return false

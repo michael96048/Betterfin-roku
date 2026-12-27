@@ -14,14 +14,17 @@ sub shuffleShowPlaylist()
 
     try
         playlistId = m.top.playlistId
+        print "ShuffleShowPlaylistTask starting for playlist "; playlistId
         seriesIds = showPlaylists.getSeriesIds(playlistId)
         seriesCount = seriesIds.count()
+        print "ShuffleShowPlaylistTask found "; seriesCount; " shows"
         grouped = showPlaylists.fetchEpisodesBySeries(seriesIds)
         nowSeconds = CreateObject("roDateTime").AsSeconds()
         builtQueue = showPlaylists.buildFairShowQueue(grouped, nowSeconds)
         if isValid(builtQueue)
             queue = builtQueue
         end if
+        print "ShuffleShowPlaylistTask built queue of "; queue.count(); " episodes"
     catch e
         print "ShuffleShowPlaylistTask failed: "; e.message
         queue = []

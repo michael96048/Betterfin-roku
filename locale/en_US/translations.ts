@@ -2876,8 +2876,8 @@
             <translation>Shuffle Playlist: shuffles all items in this playlist in random order.</translation>
         </message>
         <message>
-            <source>Shuffle Shows: plays random episodes with equal odds per show, skipping Specials and episodes played in the last 30 days.</source>
-            <translation>Shuffle Shows: plays random episodes with equal odds per show, skipping Specials and episodes played in the last 30 days.</translation>
+            <source>Shuffle Shows: random episodes, equal odds per show. Skips Specials and recently played episodes.</source>
+            <translation>Shuffle Shows: random episodes, equal odds per show. Skips Specials and recently played episodes.</translation>
         </message>
         <message>
             <source>Shuffle Playlist randomizes this playlist. Shuffle Shows plays random episodes with equal odds per show.</source>

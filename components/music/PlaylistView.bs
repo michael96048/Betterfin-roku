@@ -264,6 +264,11 @@ function getFirstUnplayedItem(playlistData) as integer
 end function
 
 function onKeyEvent(key as string, press as boolean) as boolean
+    if press and isStringEqual(key, KeyCode.BACK) and m.shuffleInProgress = true
+        cancelShowShuffle()
+        return true
+    end if
+
     if isValid(m.buttonGrp)
         if m.buttonGrp.isInFocusChain()
             if press and isStringEqual(key, KeyCode.PLAY)
@@ -358,13 +363,6 @@ function onKeyEvent(key as string, press as boolean) as boolean
     end if
 
     if not press then return false
-
-    if isStringEqual(key, KeyCode.BACK) and m.shuffleInProgress = true
-        m.shuffleInProgress = false
-        m.top.cancelShuffleShowPlaylist = not m.top.cancelShuffleShowPlaylist
-        stopLoadingSpinner()
-        return true
-    end if
 
     if m.playlist.hasFocus()
         if isStringEqual(key, KeyCode.BACK)
@@ -600,7 +598,48 @@ sub startShowShuffle()
 
     m.shuffleInProgress = true
     startLoadingSpinner(false)
-    m.top.shuffleShowPlaylist = not m.top.shuffleShowPlaylist
+
+    if isValid(m.shuffleShowPlaylistTask)
+        m.shuffleShowPlaylistTask.unobserveFieldScoped("done")
+        m.shuffleShowPlaylistTask.control = "STOP"
+    end if
+
+    m.shuffleShowPlaylistTask = createObject("roSGNode", "ShuffleShowPlaylistTask")
+    m.shuffleShowPlaylistTask.playlistId = playlistId
+    m.shuffleShowPlaylistTask.observeFieldScoped("done", "onShowShuffleTaskDone")
+    m.shuffleShowPlaylistTask.control = "RUN"
+end sub
+
+sub cancelShowShuffle()
+    m.shuffleInProgress = false
+    if isValid(m.shuffleShowPlaylistTask)
+        m.shuffleShowPlaylistTask.unobserveFieldScoped("done")
+        m.shuffleShowPlaylistTask.control = "STOP"
+        m.shuffleShowPlaylistTask = invalid
+    end if
+    stopLoadingSpinner()
+end sub
+
+sub onShowShuffleTaskDone()
+    if not isValid(m.shuffleShowPlaylistTask) then return
+
+    queue = m.shuffleShowPlaylistTask.queue
+    m.shuffleShowPlaylistTask.unobserveFieldScoped("done")
+    m.shuffleShowPlaylistTask = invalid
+    m.shuffleInProgress = false
+    stopLoadingSpinner()
+
+    if not isValidAndNotEmpty(queue)
+        m.global.sceneManager.callFunc("standardDialog", tr("Shuffle Shows"), {
+            data: ["<p>" + tr("No playable episodes were found for the TV shows in this playlist.") + "</p>"]
+        })
+        return
+    end if
+
+    m.global.showShufflePlayback = true
+    m.global.queueManager.callFunc("resetShuffle")
+    m.global.queueManager.callFunc("set", queue)
+    m.global.queueManager.callFunc("playQueue")
 end sub
 
 sub clearShuffleInProgress()
@@ -645,7 +684,7 @@ sub updateShuffleHelpText()
     if isStringEqual(buttonId, "shuffle")
         m.shuffleHelp.text = tr("Shuffle Playlist: shuffles all items in this playlist in random order.")
     else if isStringEqual(buttonId, "shuffleShows")
-        m.shuffleHelp.text = tr("Shuffle Shows: plays random episodes with equal odds per show, skipping Specials and episodes played in the last 30 days.")
+        m.shuffleHelp.text = tr("Shuffle Shows: random episodes, equal odds per show. Skips Specials and recently played episodes.")
     else if isStringEqual(buttonId, "pinPlaylist")
         m.shuffleHelp.text = tr("Pin this playlist to the Home screen.")
     else
