@@ -9,6 +9,7 @@ import "pkg:/source/enums/ResumePopupAction.bs"
 import "pkg:/source/enums/String.bs"
 import "pkg:/source/enums/SubtitleSelection.bs"
 import "pkg:/source/utils/misc.bs"
+import "pkg:/source/utils/showPlaylists.bs"
 
 sub onQuickPlayEvent(msg)
     m.global.queueManager.callFunc("setForceTranscode", PlaybackMethod.PLAYNORMALLY)
@@ -612,7 +613,8 @@ sub onRefreshPlaylistDataEvent()
     startLoadingSpinner()
     currentScene = m.global.sceneManager.callFunc("getActiveScene")
     playlistID = chainLookup(currentScene, "pageContent.id")
-    currentScene.listData = PlaylistItemList(playlistID)
+    currentScene.listData = showPlaylists.appendSeriesToPlaylistRow(PlaylistItemList(playlistID), playlistID)
+    stopLoadingSpinner()
 end sub
 
 sub onRefreshSeasonDetailsDataEvent()
@@ -1292,8 +1294,16 @@ sub onPlaylistItemSelectedEvent(msg)
         return
     end if
 
+    selectedItem = screenContent.listData.getChild(selectedIndex)
+    if showPlaylists.isSeriesItem(selectedItem)
+        CreateSeriesDetailsGroup(selectedItem.id)
+        return
+    end if
+
     startLoadingSpinner()
-    MainAction.playItem(screenContent.listData.getChildren(-1, 0), { method: "set", resetShuffle: true, showAudioPlayerView: true, position: selectedIndex })
+    playableItems = getPlayablePlaylistChildren(screenContent.listData)
+    playableIndex = getPlayablePlaylistIndex(screenContent.listData, selectedIndex)
+    MainAction.playItem(playableItems, { method: "set", resetShuffle: true, showAudioPlayerView: true, position: playableIndex })
 end sub
 
 sub playPlaylistItemInList(screenContent as object, selectedIndex as integer, toggleCurrentPlayback = true as boolean)
@@ -1307,9 +1317,17 @@ sub playPlaylistItemInList(screenContent as object, selectedIndex as integer, to
     selectedItem = screenContent.listData.getChild(selectedIndex)
     if not isValid(selectedItem) then return
 
+    if showPlaylists.isSeriesItem(selectedItem)
+        CreateSeriesDetailsGroup(selectedItem.id)
+        return
+    end if
+
+    playableItems = getPlayablePlaylistChildren(screenContent.listData)
+    playableIndex = getPlayablePlaylistIndex(screenContent.listData, selectedIndex)
+
     m.global.queueManager.callFunc("resetShuffle")
-    m.global.queueManager.callFunc("set", screenContent.listData.getChildren(-1, 0))
-    m.global.queueManager.callFunc("setPosition", selectedIndex)
+    m.global.queueManager.callFunc("set", playableItems)
+    m.global.queueManager.callFunc("setPosition", playableIndex)
     showAudioMiniPlayerForListPlayback()
     m.global.queueManager.callFunc("playQueue")
 end sub
@@ -1451,8 +1469,13 @@ sub onContentEvent(msg)
 
     popupData.push(tr("New Playlist"))
 
+    dialogTitle = tr("Add To Playlist")
+    if showPlaylists.isSeriesId(node.itemId)
+        dialogTitle = tr("Add Show To Playlist")
+    end if
+
     stopLoadingSpinner()
-    m.global.sceneManager.callFunc("optionDialog", "playlist", tr("Add To Playlist"), [], popupData, { id: node.itemId })
+    m.global.sceneManager.callFunc("optionDialog", "playlist", dialogTitle, [], popupData, { id: node.itemId })
 end sub
 
 sub onButtonSelectedEvent(msg)
@@ -1716,6 +1739,37 @@ sub onDataReturnedEvent(msg)
 
         if not isValidAndNotEmpty(newPlaylistName) then return
 
+        if showPlaylists.isSeriesId(itemID)
+            created = api.playlists.Create({
+                name: newPlaylistName,
+                ids: [],
+                users: [
+                    {
+                        userid: m.global.session.user.id,
+                        canedit: true
+                    }
+                ],
+                userId: m.global.session.user.id,
+                IsPublic: false
+            })
+
+            playlistId = chainLookup(created, "Id")
+            if not isValidAndNotEmpty(playlistId)
+                playlistId = chainLookup(created, "id")
+            end if
+
+            if isValidAndNotEmpty(playlistId) and showPlaylists.addSeries(playlistId, itemID)
+                m.global.sceneManager.callFunc("standardDialog", tr("Show Added"), {
+                    data: ["<p>" + tr("The TV show was added to the new playlist. Open the playlist and choose Shuffle Shows to play random episodes.") + "</p>"]
+                })
+            else
+                m.global.sceneManager.callFunc("standardDialog", tr("Unable To Add Show"), {
+                    data: ["<p>" + tr("Betterfin could not create the playlist or save the TV show. Please try again.") + "</p>"]
+                })
+            end if
+            return
+        end if
+
         api.playlists.Create({
             name: newPlaylistName,
             ids: itemID,
@@ -1734,6 +1788,19 @@ sub onDataReturnedEvent(msg)
     if isStringEqual(selectedPopupID, "existingPlaylist")
         ' Check if user pressed back and didn't select anything
         if isStringEqual(selectedPopupButton, string.EMPTY) then return
+
+        if showPlaylists.isSeriesId(itemID)
+            if showPlaylists.addSeries(selectedPopupButton.id, itemID)
+                m.global.sceneManager.callFunc("standardDialog", tr("Show Added"), {
+                    data: ["<p>" + tr("The TV show was added to the playlist. Open the playlist and choose Shuffle Shows to play random episodes.") + "</p>"]
+                })
+            else
+                m.global.sceneManager.callFunc("standardDialog", tr("Unable To Add Show"), {
+                    data: ["<p>" + tr("Betterfin could not add the TV show to that playlist. Please try again.") + "</p>"]
+                })
+            end if
+            return
+        end if
 
         api.playlists.Add(selectedPopupButton.id, {
             ids: itemID,
@@ -1801,6 +1868,11 @@ sub onDataReturnedEvent(msg)
     if isStringEqual(selectedPopupID, "playlist")
         if not isValid(itemID) then return
         processPlaylistPopup(selectedPopupButton, itemID)
+        return
+    end if
+
+    if isStringEqual(selectedPopupID, "showPlaylist")
+        processShowPlaylistPopup(selectedPopupButton, itemID, params)
         return
     end if
 end sub
@@ -2119,7 +2191,7 @@ sub processLibraryItemPopup(selectedPopupButton as string, itemID as string, par
     end if
 
     ' Add item to playlist
-    if isStringEqual(selectedPopupButton, tr("Add To Playlist"))
+    if isStringEqual(selectedPopupButton, tr("Add To Playlist")) or isStringEqual(selectedPopupButton, tr("Add Show To Playlist"))
         activeScene = m.global.sceneManager.callFunc("getActiveScene")
         MainAction.onPlaylistButtonClicked({
             itemContent: {
@@ -2131,7 +2203,7 @@ sub processLibraryItemPopup(selectedPopupButton as string, itemID as string, par
     end if
 
     ' Add item to playlist
-    if isStringEqual(selectedPopupButton, tr("Add To Playlist"))
+    if isStringEqual(selectedPopupButton, tr("Add To Playlist")) or isStringEqual(selectedPopupButton, tr("Add Show To Playlist"))
         activeScene = m.global.sceneManager.callFunc("getActiveScene")
         MainAction.onPlaylistButtonClicked({
             itemContent: {
@@ -2217,5 +2289,100 @@ sub processLibraryItemPopup(selectedPopupButton as string, itemID as string, par
         end if
 
         return
+    end if
+end sub
+
+function getPlayablePlaylistChildren(listData as object) as object
+    playable = []
+    if not isValid(listData) then return playable
+
+    for each item in listData.getChildren(-1, 0)
+        if not showPlaylists.isSeriesItem(item)
+            playable.push(item)
+        end if
+    end for
+
+    return playable
+end function
+
+function getPlayablePlaylistIndex(listData as object, selectedIndex as integer) as integer
+    if not isValid(listData) then return 0
+
+    playableIndex = 0
+    index = 0
+    for each item in listData.getChildren(-1, 0)
+        if index = selectedIndex
+            return playableIndex
+        end if
+        if not showPlaylists.isSeriesItem(item)
+            playableIndex++
+        end if
+        index++
+    end for
+
+    return 0
+end function
+
+sub onAddShowToPlaylistEvent(msg)
+    activeScene = msg.getRoSGNode()
+    seriesId = chainLookup(activeScene, "itemContent.id")
+    if not isValidAndNotEmpty(seriesId) then return
+
+    MainAction.onPlaylistButtonClicked({
+        itemContent: {
+            id: seriesId
+        }
+    })
+end sub
+
+sub onShuffleShowPlaylistEvent(msg)
+    activeScene = msg.getRoSGNode()
+    playlistId = chainLookup(activeScene, "pageContent.id")
+    if not isValidAndNotEmpty(playlistId)
+        stopLoadingSpinner()
+        return
+    end if
+
+    m.shuffleShowPlaylistTask = createObject("roSGNode", "ShuffleShowPlaylistTask")
+    m.shuffleShowPlaylistTask.playlistId = playlistId
+    m.shuffleShowPlaylistTask.observeFieldScoped("done", m.port)
+    m.shuffleShowPlaylistTask.control = "RUN"
+end sub
+
+sub onShuffleShowPlaylistTaskDone()
+    if not isValid(m.shuffleShowPlaylistTask) then return
+
+    m.shuffleShowPlaylistTask.unobserveFieldScoped("done")
+    queue = m.shuffleShowPlaylistTask.queue
+    stopLoadingSpinner()
+
+    if not isValidAndNotEmpty(queue)
+        m.global.sceneManager.callFunc("standardDialog", tr("Shuffle Shows"), {
+            data: ["<p>" + tr("No playable episodes were found for the TV shows in this playlist.") + "</p>"]
+        })
+        return
+    end if
+
+    m.global.queueManager.callFunc("resetShuffle")
+    m.global.queueManager.callFunc("set", queue)
+    m.global.queueManager.callFunc("playQueue")
+end sub
+
+sub processShowPlaylistPopup(selectedPopupButton as string, seriesId as string, params as object)
+    playlistId = chainLookup(params, "playlistId")
+    if not isValidAndNotEmpty(playlistId) or not isValidAndNotEmpty(seriesId) then return
+
+    if isStringEqual(selectedPopupButton, tr("Go To Series"))
+        CreateSeriesDetailsGroup(seriesId)
+        return
+    end if
+
+    if isStringEqual(selectedPopupButton, tr("Remove Show From Playlist"))
+        showPlaylists.removeSeries(playlistId, seriesId)
+
+        activeScene = m.global.sceneManager.callFunc("getActiveScene")
+        if isValid(activeScene)
+            activeScene.refreshPlaylistData = not activeScene.refreshPlaylistData
+        end if
     end if
 end sub

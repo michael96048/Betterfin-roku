@@ -1860,7 +1860,11 @@ sub onMyListLoaded()
     dialogData.push(myListOption)
 
     dialogData.push(m.favoritesOptionText)
-    dialogData.push(tr("Add To Playlist"))
+    if isStringEqual(focusedItem.LookupCI("type"), ItemType.SERIES)
+        dialogData.push(tr("Add Show To Playlist"))
+    else
+        dialogData.push(tr("Add To Playlist"))
+    end if
     paramData = {
         id: focusedItem.LookupCI("id")
     }

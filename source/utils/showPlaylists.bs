@@ -1,0 +1,338 @@
+' Show-shuffle playlist helpers.
+' Jellyfin expands Series items into every episode when they are added through
+' the native Playlists API. Betterfin stores series IDs separately and expands
+' episodes only when Shuffle Shows builds a playback queue.
+
+import "pkg:/source/api/Image.bs"
+import "pkg:/source/api/sdk.bs"
+import "pkg:/source/enums/ImageType.bs"
+import "pkg:/source/enums/ItemType.bs"
+import "pkg:/source/utils/config.bs"
+import "pkg:/source/utils/misc.bs"
+
+namespace showPlaylists
+    const PREFS_ID = "betterfinshowplaylists"
+    const CLIENT_NAME = "Betterfin"
+    const MAX_EPISODES_PER_SHOW = 500
+    const MAX_QUEUE_EPISODES = 2000
+
+    function registryKey(playlistId as string) as string
+        return `showPlaylist.${playlistId}`
+    end function
+
+    function uniqueIds(ids as object) as object
+        unique = []
+        seen = {}
+        if not isValid(ids) then return unique
+
+        for each id in ids
+            if not isValidAndNotEmpty(id) then continue for
+            key = LCase(id)
+            if seen.DoesExist(key) then continue for
+            seen[key] = true
+            unique.push(id)
+        end for
+
+        return unique
+    end function
+
+    function parseIdList(raw as dynamic) as object
+        if not isValidAndNotEmpty(raw) then return []
+
+        if type(raw) = "roArray" or type(raw) = "Array"
+            return uniqueIds(raw)
+        end if
+
+        parsed = ParseJson(raw)
+        if type(parsed) = "roArray" or type(parsed) = "Array"
+            return uniqueIds(parsed)
+        end if
+
+        return []
+    end function
+
+    function readRegistryIds(playlistId as string) as object
+        return parseIdList(get_user_setting(registryKey(playlistId)))
+    end function
+
+    sub writeRegistryIds(playlistId as string, ids as object)
+        set_user_setting(registryKey(playlistId), FormatJson(uniqueIds(ids)))
+    end sub
+
+    function loadDisplayPreferences() as object
+        prefs = api.displayPreferences.Get(PREFS_ID, {
+            userId: m.global.session.user.id,
+            client: CLIENT_NAME
+        })
+
+        if not isValid(prefs)
+            return {
+                CustomPrefs: {},
+                Client: CLIENT_NAME
+            }
+        end if
+
+        if not isValid(prefs.CustomPrefs)
+            prefs.CustomPrefs = {}
+        end if
+
+        return prefs
+    end function
+
+    function readServerIds(playlistId as string) as object
+        prefs = loadDisplayPreferences()
+        customPrefs = prefs.CustomPrefs
+        if not isValid(customPrefs) then return []
+
+        raw = customPrefs.LookupCI(playlistId)
+        return parseIdList(raw)
+    end function
+
+    function saveServerIds(playlistId as string, ids as object) as boolean
+        prefs = loadDisplayPreferences()
+        if not isValid(prefs.CustomPrefs)
+            prefs.CustomPrefs = {}
+        end if
+
+        prefs.CustomPrefs[playlistId] = FormatJson(uniqueIds(ids))
+        prefs.Client = CLIENT_NAME
+
+        return api.displayPreferences.Update(PREFS_ID, {
+            userId: m.global.session.user.id,
+            client: CLIENT_NAME
+        }, prefs)
+    end function
+
+    function getSeriesIds(playlistId as string) as object
+        if not isValidAndNotEmpty(playlistId) then return []
+
+        serverIds = readServerIds(playlistId)
+        registryIds = readRegistryIds(playlistId)
+
+        merged = uniqueIds(serverIds)
+        for each id in registryIds
+            merged = uniqueIds(merged)
+            alreadyPresent = false
+            for each existing in merged
+                if isStringEqual(existing, id)
+                    alreadyPresent = true
+                    exit for
+                end if
+            end for
+            if not alreadyPresent then merged.push(id)
+        end for
+
+        return uniqueIds(merged)
+    end function
+
+    function hasShows(playlistId as string) as boolean
+        return getSeriesIds(playlistId).count() > 0
+    end function
+
+    function addSeries(playlistId as string, seriesId as string) as boolean
+        if not isValidAndNotEmpty(playlistId) or not isValidAndNotEmpty(seriesId) then return false
+
+        ids = getSeriesIds(playlistId)
+        for each existing in ids
+            if isStringEqual(existing, seriesId)
+                writeRegistryIds(playlistId, ids)
+                saveServerIds(playlistId, ids)
+                return true
+            end if
+        end for
+
+        ids.push(seriesId)
+        writeRegistryIds(playlistId, ids)
+        saveServerIds(playlistId, ids)
+        return true
+    end function
+
+    function removeSeries(playlistId as string, seriesId as string) as boolean
+        if not isValidAndNotEmpty(playlistId) or not isValidAndNotEmpty(seriesId) then return false
+
+        remaining = []
+        for each existing in getSeriesIds(playlistId)
+            if not isStringEqual(existing, seriesId)
+                remaining.push(existing)
+            end if
+        end for
+
+        writeRegistryIds(playlistId, remaining)
+        saveServerIds(playlistId, remaining)
+        return true
+    end function
+
+    function isSeriesItem(item as dynamic) as boolean
+        if not isValid(item) then return false
+
+        resolvedType = item.LookupCI("type")
+        if not isValidAndNotEmpty(resolvedType)
+            resolvedType = item.LookupCI("Type")
+        end if
+
+        return isStringEqual(resolvedType, ItemType.SERIES)
+    end function
+
+    function lookupItemType(itemId as string) as string
+        if not isValidAndNotEmpty(itemId) then return ""
+
+        item = api.items.GetByID(itemId, {
+            userId: m.global.session.user.id
+        })
+
+        if not isValid(item) then return ""
+        return LCase(item.LookupCI("Type") ?? "")
+    end function
+
+    function isSeriesId(itemId as string) as boolean
+        return isStringEqual(lookupItemType(itemId), ItemType.SERIES)
+    end function
+
+    function createSeriesPlaylistNode(series as object) as object
+        tmp = CreateObject("roSGNode", "PlaylistItemData")
+        tmp.posterUrl = ItemImageURL(series, ImageType.PRIMARY, { maxWidth: 70, maxHeight: 70 }, false)
+        tmp.id = series.LookupCI("id")
+        tmp.title = series.LookupCI("name")
+        tmp.type = ItemType.SERIES
+        tmp.ProductionYear = series.LookupCI("ProductionYear")
+        tmp.OfficialRating = series.LookupCI("OfficialRating")
+        tmp.played = chainLookupReturn(series, "UserData.Played", false)
+        tmp.startingPoint = 0
+        return tmp
+    end function
+
+    function appendSeriesToPlaylistRow(row as object, playlistId as string) as object
+        if not isValid(row)
+            row = CreateObject("roSGNode", "ContentNode")
+        end if
+
+        seriesNodes = loadSeriesNodes(playlistId)
+        if seriesNodes.count() = 0 then return row
+
+        combined = CreateObject("roSGNode", "ContentNode")
+        combined.appendChildren(seriesNodes)
+        if row.getChildCount() > 0
+            combined.appendChildren(row.getChildren(-1, 0))
+        end if
+        return combined
+    end function
+
+    function loadSeriesNodes(playlistId as string) as object
+        nodes = []
+        for each seriesId in getSeriesIds(playlistId)
+            series = api.items.GetByID(seriesId, {
+                userId: m.global.session.user.id,
+                enableImageTypes: ImageType.PRIMARY,
+                imageTypeLimit: 1
+            })
+            if isValid(series)
+                nodes.push(createSeriesPlaylistNode(series))
+            end if
+        end for
+        return nodes
+    end function
+
+    function episodeKey(episode as object) as string
+        episodeId = episode.LookupCI("id")
+        if isValidAndNotEmpty(episodeId) then return LCase(episodeId)
+        return ""
+    end function
+
+    function seriesKey(episode as object) as string
+        seriesId = episode.LookupCI("SeriesId")
+        if isValidAndNotEmpty(seriesId) then return LCase(seriesId)
+
+        seriesName = episode.LookupCI("SeriesName")
+        if isValidAndNotEmpty(seriesName) then return LCase(seriesName)
+
+        return ""
+    end function
+
+    function dedupeEpisodes(episodes as object) as object
+        unique = []
+        seen = {}
+        if not isValid(episodes) then return unique
+
+        for each episode in episodes
+            if not isValid(episode) then continue for
+            key = episodeKey(episode)
+            if key = "" then continue for
+            if seen.DoesExist(key) then continue for
+            seen[key] = true
+            unique.push(episode)
+        end for
+
+        return unique
+    end function
+
+    ' Spread consecutive episodes from the same series when another series remains.
+    function spreadSeriesEpisodes(episodes as object) as object
+        if not isValid(episodes) or episodes.count() < 3 then return episodes
+
+        result = []
+        remaining = []
+        for each episode in episodes
+            remaining.push(episode)
+        end for
+
+        while remaining.count() > 0
+            pickIndex = 0
+            if result.count() > 0
+                lastSeries = seriesKey(result.peek())
+                if lastSeries <> "" and isStringEqual(seriesKey(remaining[0]), lastSeries)
+                    for i = 1 to remaining.count() - 1
+                        if not isStringEqual(seriesKey(remaining[i]), lastSeries)
+                            pickIndex = i
+                            exit for
+                        end if
+                    end for
+                end if
+            end if
+
+            result.push(remaining[pickIndex])
+            remaining.Delete(pickIndex)
+        end while
+
+        return result
+    end function
+
+    function buildShuffledEpisodeQueue(episodes as object) as object
+        unique = dedupeEpisodes(episodes)
+        if unique.count() = 0 then return unique
+
+        shuffled = shuffleArray(unique)
+        spread = spreadSeriesEpisodes(shuffled)
+
+        queue = []
+        for each episode in spread
+            episode.startingPoint = 0
+            queue.push(episode)
+            if queue.count() >= MAX_QUEUE_EPISODES then exit for
+        end for
+
+        return queue
+    end function
+
+    function fetchEpisodesForSeries(seriesIds as object) as object
+        episodes = []
+        if not isValid(seriesIds) then return episodes
+
+        for each seriesId in seriesIds
+            data = api.shows.GetEpisodes(seriesId, {
+                userId: m.global.session.user.id,
+                isMissing: false,
+                enableTotalRecordCount: false,
+                limit: MAX_EPISODES_PER_SHOW
+            })
+
+            if isValid(data) and isValidAndNotEmpty(data.Items)
+                for each episode in data.Items
+                    episodes.push(episode)
+                    if episodes.count() >= MAX_QUEUE_EPISODES then return episodes
+                end for
+            end if
+        end for
+
+        return episodes
+    end function
+end namespace

@@ -5,14 +5,14 @@
     "children": [
       {
         "title": "Confirm Exit",
-        "description": "Show a confirmation prompt before exiting Jellyfin from the home screen.",
+        "description": "Show a confirmation prompt before exiting Betterfin from the home screen.",
         "settingName": "global.confirmexit",
         "type": "bool",
         "default": "false"
       },
       {
         "title": "Remember Me?",
-        "description": "Remember the currently logged in user and try to log them in again next time you start Jellyfin.",
+        "description": "Remember the currently logged in user and try to log them in again next time you start Betterfin.",
         "settingName": "global.rememberme",
         "type": "bool",
         "default": "true"
@@ -781,7 +781,7 @@
           },
           {
             "title": "Hide Clock",
-            "description": "Hide all clocks in Jellyfin. Jellyfin will need to be closed and reopened for changes to take effect.",
+            "description": "Hide all clocks in Betterfin. Betterfin will need to be closed and reopened for changes to take effect.",
             "settingName": "ui.design.hideclock",
             "type": "bool",
             "default": "false"
@@ -810,7 +810,7 @@
           },
           {
             "title": "Show What's New Popup",
-            "description": "Show What's New popup when Jellyfin is updated to a new version.",
+            "description": "Show What's New popup when Betterfin is updated to a new version.",
             "settingName": "load.allowwhatsnew",
             "type": "bool",
             "default": "true"
@@ -1256,7 +1256,7 @@
         "children": [
           {
             "title": "Forget Filters",
-            "description": "Forget applied library filters when Jellyfin is closed.",
+            "description": "Forget applied library filters when Betterfin is closed.",
             "settingName": "itemgrid.forgetFilters",
             "type": "bool",
             "default": "true"
@@ -1488,6 +1488,12 @@
         ]
       }
     ]
+  },
+  {
+    "title": "About",
+    "description": "Betterfin is an independent, unofficial third-party client for Jellyfin servers. It is not affiliated with, endorsed by, or sponsored by the Jellyfin project. Each user connects to a Jellyfin server they configure. Betterfin is a GPL-2.0 fork of jellyfin/jellyfin-roku.",
+    "type": "about",
+    "settingName": "about"
   },
   {
     "title": "Secret",

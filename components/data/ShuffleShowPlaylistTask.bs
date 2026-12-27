@@ -1,0 +1,20 @@
+import "pkg:/source/api/sdk.bs"
+import "pkg:/source/enums/ItemType.bs"
+import "pkg:/source/utils/config.bs"
+import "pkg:/source/utils/misc.bs"
+import "pkg:/source/utils/showPlaylists.bs"
+
+sub init()
+    m.top.functionName = "shuffleShowPlaylist"
+end sub
+
+sub shuffleShowPlaylist()
+    playlistId = m.top.playlistId
+    seriesIds = showPlaylists.getSeriesIds(playlistId)
+    episodes = showPlaylists.fetchEpisodesForSeries(seriesIds)
+    queue = showPlaylists.buildShuffledEpisodeQueue(episodes)
+
+    m.top.queue = queue
+    m.top.seriesCount = seriesIds.count()
+    m.top.done = true
+end sub

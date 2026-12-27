@@ -1,4 +1,5 @@
 enum SettingType
+    ABOUT = "about"
     BOOL = "bool"
     COLORGRID = "colorgrid"
     integer = "integer"

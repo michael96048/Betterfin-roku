@@ -22,6 +22,7 @@
             <IconButton id="resume" background="#070707" padding="35" icon="pkg:/images/icons/resume.png" text="Resume" height="65" width="140" />
             <IconButton id="play" background="#070707" padding="35" icon="pkg:/images/icons/play.png" text="Play" height="65" width="140" />
             <IconButton id="shuffle" background="#070707" padding="35" icon="pkg:/images/icons/shufflePlay.png" text="Shuffle" height="65" width="140" />
+            <IconButton id="shuffleShows" background="#070707" padding="20" icon="pkg:/images/icons/shufflePlay.png" text="Shuffle Shows" height="65" width="220" />
           </ButtonGroupHoriz>
         </LayoutGroup>
 
@@ -94,5 +95,7 @@
     <field id="listData" type="node" alias="playlist.PlaylistData" />
     <field id="playlistItemSelected" alias="playlist.mediaItemSelected" />
     <field id="selectedButtonIndex" type="integer" value="-1" />
+    <field id="shuffleShowPlaylist" type="bool" alwaysNotify="true" />
+    <field id="emptyPlaylistMessage" type="string" value="" />
   </interface>
 </component>

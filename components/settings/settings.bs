@@ -44,7 +44,7 @@ sub init()
 
     if isValid(m.version)
         m.version.drawingStyles = drawingStyles
-        m.version.text = `jellyfin ${m.global.app.version} - ${tr("What's New")}?`
+        m.version.text = `Betterfin ${m.global.app.version} - ${tr("What's New")}?`
     end if
 
     m.boolSetting = m.top.findNode("boolSetting")
@@ -235,6 +235,10 @@ sub settingFocused()
 
     if not isValid(selectedSetting.type) then return
 
+    if isStringEqual(selectedSetting.type, SettingType.ABOUT)
+        return
+    end if
+
     if isStringEqual(selectedSetting.type, "colorgrid")
         m.colorgrid.setting = selectedSetting
         m.colorgrid.visible = true
@@ -251,6 +255,10 @@ sub settingFocused()
 
         m.slider.options = sliderOptions
         m.slider.visible = true
+        return
+    end if
+
+    if isStringEqual(selectedSetting.type, SettingType.ABOUT)
         return
     end if
 
@@ -330,6 +338,15 @@ sub settingSelected()
         end if
         if isStringEqual(selectedItem.type, SettingType.SLIDER)
             m.slider.setFocus(true)
+        end if
+        if isStringEqual(selectedItem.type, SettingType.ABOUT)
+            m.global.sceneManager.callFunc("standardDialog", tr("About Betterfin"), {
+                data: [
+                    "<p>" + tr("Betterfin is an independent, unofficial third-party client for Jellyfin servers.") + "</p>",
+                    "<p>" + tr("Betterfin is not affiliated with, endorsed by, or sponsored by the Jellyfin project.") + "</p>",
+                    "<p>" + tr("Each user connects to a Jellyfin server they configure. Betterfin is a GPL-2.0 fork of jellyfin/jellyfin-roku.") + "</p>"
+                ]
+            })
         end if
     else if selectedItem.children <> invalid and selectedItem.children.Count() > 0 ' Show sub menu
         LoadMenu(selectedItem)
@@ -483,7 +500,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
         if isStringEqual(key, KeyCode.DOWN)
             if m.settingsMenu.hasFocus()
                 m.version.setfocus(true)
-                m.version.text = `jellyfin ${m.global.app.version} - <b>${tr("What's New")}?</b>`
+                m.version.text = `Betterfin ${m.global.app.version} - <b>${tr("What's New")}?</b>`
                 return true
             end if
         end if
@@ -491,7 +508,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
         if m.version.hasFocus()
             if isStringEqual(key, KeyCode.UP)
                 m.settingsMenu.setfocus(true)
-                m.version.text = `jellyfin ${m.global.app.version} - ${tr("What's New")}?`
+                m.version.text = `Betterfin ${m.global.app.version} - ${tr("What's New")}?`
                 return true
             end if
 

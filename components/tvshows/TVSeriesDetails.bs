@@ -55,6 +55,12 @@ sub init()
     m.shuffle = m.top.findNode("shuffle")
     m.shuffle.focusBackground = chainLookupReturn(m.global.session, "user.settings.colorCursor", ColorPalette.HIGHLIGHT)
 
+    m.playlist = m.top.findNode("playlist")
+    if isValid(m.playlist)
+        m.playlist.focusBackground = chainLookupReturn(m.global.session, "user.settings.colorCursor", ColorPalette.HIGHLIGHT)
+        m.playlist.text = tr("Playlist")
+    end if
+
     m.previouslySelectedButtonIndex = -1
     m.top.observeField("selectedButtonIndex", "onButtonSelectedChange")
     m.top.selectedButtonIndex = 0
@@ -471,6 +477,11 @@ function onKeyEvent(key as string, press as boolean) as boolean
                 return true
             end if
 
+            if isValid(m.playlist) and m.playlist.hasFocus()
+                m.top.addShowToPlaylist = not m.top.addShowToPlaylist
+                return true
+            end if
+
             return false
         end if
 
@@ -512,6 +523,11 @@ function onKeyEvent(key as string, press as boolean) as boolean
     end if
 
     if not press then return false
+
+    if isStringEqual(key, KeyCode.OPTIONS)
+        m.top.addShowToPlaylist = not m.top.addShowToPlaylist
+        return true
+    end if
 
     if m.overview.hasFocus()
         if key = KeyCode.OK

@@ -1,9 +1,11 @@
 import "pkg:/source/enums/AnimationControl.bs"
 import "pkg:/source/enums/ColorPalette.bs"
+import "pkg:/source/enums/ItemType.bs"
 import "pkg:/source/enums/KeyCode.bs"
 import "pkg:/source/enums/TaskControl.bs"
 import "pkg:/source/enums/ViewLoadStatus.bs"
 import "pkg:/source/utils/misc.bs"
+import "pkg:/source/utils/showPlaylists.bs"
 
 sub init()
     m.focuedItem = 0
@@ -51,6 +53,12 @@ sub setupButtons()
 
     shuffle = m.top.findNode("shuffle")
     shuffle.focusBackground = chainLookupReturn(m.global.session, "user.settings.colorCursor", ColorPalette.HIGHLIGHT)
+
+    m.shuffleShows = m.top.findNode("shuffleShows")
+    if isValid(m.shuffleShows)
+        m.shuffleShows.focusBackground = chainLookupReturn(m.global.session, "user.settings.colorCursor", ColorPalette.HIGHLIGHT)
+        m.shuffleShows.text = tr("Shuffle Shows")
+    end if
 
     m.previouslySelectedButtonIndex = -1
 
@@ -136,7 +144,17 @@ end sub
 sub setOnScreenTextValues(json)
     if not isValid(json) then return
 
-    setFieldTextValue("numberofsongs", `${json.ChildCount} items`)
+    showCount = 0
+    if isValid(m.top.pageContent) and isValidAndNotEmpty(m.top.pageContent.id)
+        showCount = showPlaylists.getSeriesIds(m.top.pageContent.id).count()
+    end if
+
+    nativeCount = json.ChildCount ?? 0
+    if showCount > 0
+        setFieldTextValue("numberofsongs", `${showCount} shows`)
+    else
+        setFieldTextValue("numberofsongs", `${nativeCount} items`)
+    end if
 
     if isStringEqual(type(json.ProductionYear), "roInt")
         setFieldTextValue("released", `Released ${json.ProductionYear}`)
@@ -165,6 +183,7 @@ function shouldShowResume(playlistData) as boolean
     if playlistData.getChildCount() = 0 then return false
 
     for each playlistItem in playlistData.getChildren(-1, 0)
+        if showPlaylists.isSeriesItem(playlistItem) then continue for
         if not chainLookupReturn(playlistItem, "played", false)
             return true
         end if
@@ -271,17 +290,36 @@ function onKeyEvent(key as string, press as boolean) as boolean
                 end if
 
                 if isStringEqual(chainLookup(selectedButton, "id"), "play")
-                    firstItem = m.top.listData.getChild(0)
-                    firstItem.startingPoint = 0
+                    playableItems = getPlayablePlaylistItems()
+                    if playableItems.count() = 0
+                        startShowShuffle()
+                        return true
+                    end if
 
-                    m.top.playlistItemSelected = 0
+                    firstPlayableIndex = getFirstPlayableIndex()
+                    firstItem = m.top.listData.getChild(firstPlayableIndex)
+                    if isValid(firstItem)
+                        firstItem.startingPoint = 0
+                    end if
+
+                    m.top.playlistItemSelected = firstPlayableIndex
                     return true
                 end if
 
                 if isStringEqual(chainLookup(selectedButton, "id"), "shuffle")
-                    m.global.queueManager.callFunc("set", m.top.listData.getChildren(-1, 0))
+                    playableItems = getPlayablePlaylistItems()
+                    if playableItems.count() = 0
+                        startShowShuffle()
+                        return true
+                    end if
+                    m.global.queueManager.callFunc("set", playableItems)
                     m.global.queueManager.callFunc("setShuffle", true)
                     m.global.queueManager.callFunc("playQueue", true)
+                    return true
+                end if
+
+                if isStringEqual(chainLookup(selectedButton, "id"), "shuffleShows")
+                    startShowShuffle()
                     return true
                 end if
             end if
@@ -303,6 +341,15 @@ function onKeyEvent(key as string, press as boolean) as boolean
     if key = "options"
         selectedItem = m.playlist.content.getChild(m.playlist.itemFocused)
         if not isValid(selectedItem) then return true
+
+        if showPlaylists.isSeriesItem(selectedItem)
+            popupData = [tr("Remove Show From Playlist"), tr("Go To Series")]
+            m.global.sceneManager.callFunc("optionDialog", "showPlaylist", selectedItem.LookupCI("title") ?? tr("Options"), [], popupData, {
+                id: selectedItem.LookupCI("id"),
+                playlistId: m.top.pageContent.LookupCI("id")
+            })
+            return true
+        end if
 
         confirmPlaylistAccess(m.top.pageContent.LookupCI("id"), selectedItem.LookupCI("id"), selectedItem.LookupCI("title"))
         return true
@@ -340,6 +387,8 @@ end sub
 sub onDoneLoading()
     if not m.playlist.doneLoading then return
 
+    updateShuffleShowsButton()
+
     if isValidAndNotEmpty(m.top.listData)
         if shouldShowResume(m.top.listData)
             addResumeButton()
@@ -350,7 +399,7 @@ sub onDoneLoading()
         noPageContent()
     end if
 
-    if m.top.listData.getChildCount() = 0
+    if not isValid(m.top.listData) or m.top.listData.getChildCount() = 0
         noPageContent()
     end if
 
@@ -386,13 +435,97 @@ sub noPageContent()
         m.buttonGrp.removeChild(shuffle)
     end if
 
+    if isValid(m.shuffleShows)
+        m.buttonGrp.removeChild(m.shuffleShows)
+        m.shuffleShows = invalid
+    end if
+
     if isValid(m.buttonGrp)
         m.top.removeChild(m.buttonGrp)
         m.buttonGrp = invalid
     end if
 
     m.buttonCount = 0
+    m.top.emptyPlaylistMessage = tr("This playlist is empty. Add a movie, episode, or TV show to get started.")
+    if m.loadStatus = ViewLoadStatus.INIT
+        m.global.sceneManager.callFunc("standardDialog", tr("Empty Playlist"), {
+            data: ["<p>" + tr("This playlist is empty. Add a movie, episode, or TV show to get started.") + "</p>"]
+        })
+    end if
     m.top.setfocus(true)
+end sub
+
+function getPlayablePlaylistItems() as object
+    playable = []
+    if not isValid(m.top.listData) then return playable
+
+    for each item in m.top.listData.getChildren(-1, 0)
+        if not showPlaylists.isSeriesItem(item)
+            playable.push(item)
+        end if
+    end for
+
+    return playable
+end function
+
+function getFirstPlayableIndex() as integer
+    if not isValid(m.top.listData) then return 0
+
+    index = 0
+    for each item in m.top.listData.getChildren(-1, 0)
+        if not showPlaylists.isSeriesItem(item)
+            return index
+        end if
+        index++
+    end for
+
+    return 0
+end function
+
+sub updateShuffleShowsButton()
+    playlistId = chainLookupReturn(m.top.pageContent, "id", string.EMPTY)
+    hasShows = isValidAndNotEmpty(playlistId) and showPlaylists.hasShows(playlistId)
+
+    if hasShows
+        if not isValid(m.shuffleShows) and isValid(m.buttonGrp)
+            m.shuffleShows = createObject("roSGNode", "IconButton")
+            m.shuffleShows.id = "shuffleShows"
+            m.shuffleShows.background = "#070707"
+            m.shuffleShows.padding = "20"
+            m.shuffleShows.icon = "pkg:/images/icons/shufflePlay.png"
+            m.shuffleShows.text = tr("Shuffle Shows")
+            m.shuffleShows.height = "65"
+            m.shuffleShows.width = "220"
+            m.shuffleShows.focusBackground = chainLookupReturn(m.global.session, "user.settings.colorCursor", ColorPalette.HIGHLIGHT)
+            m.buttonGrp.appendChild(m.shuffleShows)
+            m.buttonCount = m.buttonGrp.getChildCount()
+        end if
+        return
+    end if
+
+    if isValid(m.shuffleShows) and isValid(m.buttonGrp)
+        m.buttonGrp.removeChild(m.shuffleShows)
+        m.shuffleShows = invalid
+        m.buttonCount = m.buttonGrp.getChildCount()
+        if m.top.selectedButtonIndex >= m.buttonCount
+            m.top.selectedButtonIndex = 0
+        end if
+    end if
+end sub
+
+sub startShowShuffle()
+    playlistId = chainLookupReturn(m.top.pageContent, "id", string.EMPTY)
+    if not isValidAndNotEmpty(playlistId) then return
+
+    if not showPlaylists.hasShows(playlistId)
+        m.global.sceneManager.callFunc("standardDialog", tr("Shuffle Shows"), {
+            data: ["<p>" + tr("Add at least one TV show to this playlist before using Shuffle Shows.") + "</p>"]
+        })
+        return
+    end if
+
+    startLoadingSpinner()
+    m.top.shuffleShowPlaylist = not m.top.shuffleShowPlaylist
 end sub
 
 sub confirmPlaylistAccess(playlistID as string, selectedItemID as string, selectedItemTitle as string)

@@ -1948,12 +1948,12 @@
             <translation>Confirm Exit</translation>
         </message>
         <message>
-            <source>Show a confirmation prompt before exiting Jellyfin from the home screen.</source>
-            <translation>Show a confirmation prompt before exiting Jellyfin from the home screen.</translation>
+            <source>Show a confirmation prompt before exiting Betterfin from the home screen.</source>
+            <translation>Show a confirmation prompt before exiting Betterfin from the home screen.</translation>
         </message>
         <message>
-            <source>Are you sure you want to exit Jellyfin?</source>
-            <translation>Are you sure you want to exit Jellyfin?</translation>
+            <source>Are you sure you want to exit Betterfin?</source>
+            <translation>Are you sure you want to exit Betterfin?</translation>
         </message>
         <message>
             <source>Yes</source>
@@ -2714,6 +2714,90 @@
         <message>
             <source>Go To Soundtrack</source>
             <translation>Go To Soundtrack</translation>
+        </message>
+        <message>
+            <source>Are you sure you want to exit Betterfin?</source>
+            <translation>Are you sure you want to exit Betterfin?</translation>
+        </message>
+        <message>
+            <source>About Betterfin</source>
+            <translation>About Betterfin</translation>
+        </message>
+        <message>
+            <source>Betterfin is an independent, unofficial third-party client for Jellyfin servers.</source>
+            <translation>Betterfin is an independent, unofficial third-party client for Jellyfin servers.</translation>
+        </message>
+        <message>
+            <source>Betterfin is not affiliated with, endorsed by, or sponsored by the Jellyfin project.</source>
+            <translation>Betterfin is not affiliated with, endorsed by, or sponsored by the Jellyfin project.</translation>
+        </message>
+        <message>
+            <source>Each user connects to a Jellyfin server they configure. Betterfin is a GPL-2.0 fork of jellyfin/jellyfin-roku.</source>
+            <translation>Each user connects to a Jellyfin server they configure. Betterfin is a GPL-2.0 fork of jellyfin/jellyfin-roku.</translation>
+        </message>
+        <message>
+            <source>Add Show To Playlist</source>
+            <translation>Add Show To Playlist</translation>
+        </message>
+        <message>
+            <source>Shuffle Shows</source>
+            <translation>Shuffle Shows</translation>
+        </message>
+        <message>
+            <source>Remove Show From Playlist</source>
+            <translation>Remove Show From Playlist</translation>
+        </message>
+        <message>
+            <source>TV Show</source>
+            <translation>TV Show</translation>
+        </message>
+        <message>
+            <source>Playlist</source>
+            <translation>Playlist</translation>
+        </message>
+        <message>
+            <source>Show Added</source>
+            <translation>Show Added</translation>
+        </message>
+        <message>
+            <source>The TV show was added to the new playlist. Open the playlist and choose Shuffle Shows to play random episodes.</source>
+            <translation>The TV show was added to the new playlist. Open the playlist and choose Shuffle Shows to play random episodes.</translation>
+        </message>
+        <message>
+            <source>The TV show was added to the playlist. Open the playlist and choose Shuffle Shows to play random episodes.</source>
+            <translation>The TV show was added to the playlist. Open the playlist and choose Shuffle Shows to play random episodes.</translation>
+        </message>
+        <message>
+            <source>Unable To Add Show</source>
+            <translation>Unable To Add Show</translation>
+        </message>
+        <message>
+            <source>Betterfin could not create the playlist or save the TV show. Please try again.</source>
+            <translation>Betterfin could not create the playlist or save the TV show. Please try again.</translation>
+        </message>
+        <message>
+            <source>Betterfin could not add the TV show to that playlist. Please try again.</source>
+            <translation>Betterfin could not add the TV show to that playlist. Please try again.</translation>
+        </message>
+        <message>
+            <source>Empty Playlist</source>
+            <translation>Empty Playlist</translation>
+        </message>
+        <message>
+            <source>This playlist is empty. Add a movie, episode, or TV show to get started.</source>
+            <translation>This playlist is empty. Add a movie, episode, or TV show to get started.</translation>
+        </message>
+        <message>
+            <source>Add at least one TV show to this playlist before using Shuffle Shows.</source>
+            <translation>Add at least one TV show to this playlist before using Shuffle Shows.</translation>
+        </message>
+        <message>
+            <source>No playable episodes were found for the TV shows in this playlist.</source>
+            <translation>No playable episodes were found for the TV shows in this playlist.</translation>
+        </message>
+        <message>
+            <source>This Roku will stop receiving Betterfin updates on October 1, 2026 due to Roku's new OS 15.1 minimum requirement. You can continue using the installed app, but it will never update unless you update your Roku OS.</source>
+            <translation>This Roku will stop receiving Betterfin updates on October 1, 2026 due to Roku's new OS 15.1 minimum requirement. You can continue using the installed app, but it will never update unless you update your Roku OS.</translation>
         </message>
     </context>
 </TS>

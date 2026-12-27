@@ -1,5 +1,6 @@
 import "pkg:/source/enums/ImageType.bs"
 import "pkg:/source/utils/misc.bs"
+import "pkg:/source/utils/showPlaylists.bs"
 
 const minimumServerVersion = [10, 9, 0]
 const minimumRokuOSVersion = [15, 1, 0]
@@ -250,7 +251,7 @@ sub DeviceOSVersionCheck(OS as object)
     stopLoadingSpinner()
 
     warningContent = [
-        "<p>" + tr("This Roku will stop receiving Jellyfin for Roku updates on October 1, 2026 due to Roku's new OS 15.1 minimum requirement. You can continue using the installed app, but it will never update unless you update your Roku OS.") + "</p>",
+        "<p>" + tr("This Roku will stop receiving Betterfin updates on October 1, 2026 due to Roku's new OS 15.1 minimum requirement. You can continue using the installed app, but it will never update unless you update your Roku OS.") + "</p>",
         "<p>" + tr("All releases will be blocked unless we make this change. We're forced to do this, so if you're affected, contact Roku. Don't yell at us.") + "</p>",
         "<p>" + tr("You can hide this popup by disabling the 'User Interface / General / Show Roku OS Version Popup' setting.") + "</p>"
     ]
@@ -875,6 +876,7 @@ function CreateSeriesDetailsGroup(seriesID as string) as dynamic
 
     ' watch for button presses
     group.observeField("playSeriesFromStart", m.port)
+    group.observeField("addShowToPlaylist", m.port)
     group.observeField("seasonSelected", m.port)
     group.observeField("quickPlayNode", m.port)
     seasonGrid = group.findNode("seasons")
@@ -1038,12 +1040,13 @@ sub CreatePlaylistView(playlist as object)
     m.global.sceneManager.callFunc("pushScene", group)
 
     group.pageContent = ItemMetaData(playlist.id)
-    group.listData = PlaylistItemList(playlist.id)
+    group.listData = showPlaylists.appendSeriesToPlaylistRow(PlaylistItemList(playlist.id), playlist.id)
 
     ' Watch for user clicking on an item
     group.observeField("playlistItemSelected", m.port)
 
     group.observeField("refreshPlaylistData", m.port)
+    group.observeField("shuffleShowPlaylist", m.port)
 end sub
 
 function CreateSeasonDetailsGroup(series as object, season as object) as dynamic

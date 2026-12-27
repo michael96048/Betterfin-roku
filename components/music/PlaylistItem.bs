@@ -97,6 +97,14 @@ function getSubtitleText(itemData as object) as string
         return subtitleText
     end if
 
+    if isStringEqual(playlistItemType, ItemType.SERIES)
+        subtitleText = tr("TV Show")
+        if isValid(itemData.LookupCI("ProductionYear"))
+            subtitleText += ` • ${itemData.LookupCI("ProductionYear")}`
+        end if
+        return subtitleText
+    end if
+
     if isStringEqual(playlistItemType, ItemType.EPISODE)
         subtitleText = string.EMPTY
 

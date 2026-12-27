@@ -1,0 +1,68 @@
+' Unit tests for show-shuffle playlist helpers that do not require a Roku device
+' when executed by the Node test runner in tests/run-show-shuffle-tests.mjs.
+'
+' These tests document the expected queue rules:
+' - duplicate episode IDs are removed
+' - shuffle keeps the same episode set
+' - consecutive episodes from the same series are spread when possible
+
+function assertTrue(condition as boolean, message as string) as void
+    if not condition
+        print "FAIL: "; message
+        STOP
+    end if
+    print "PASS: "; message
+end function
+
+function makeEpisode(id as string, seriesId as string) as object
+    return {
+        id: id,
+        SeriesId: seriesId,
+        Type: "Episode"
+    }
+end function
+
+sub testDedupeRemovesDuplicateIds()
+    episodes = [
+        makeEpisode("e1", "s1"),
+        makeEpisode("e1", "s1"),
+        makeEpisode("e2", "s2")
+    ]
+    unique = showPlaylists.dedupeEpisodes(episodes)
+    assertTrue(unique.count() = 2, "dedupe keeps unique episode IDs")
+end sub
+
+sub testSpreadAvoidsImmediateSeriesRepeats()
+    episodes = [
+        makeEpisode("a1", "s1"),
+        makeEpisode("a2", "s1"),
+        makeEpisode("b1", "s2"),
+        makeEpisode("b2", "s2")
+    ]
+    spread = showPlaylists.spreadSeriesEpisodes(episodes)
+    repeats = 0
+    for i = 1 to spread.count() - 1
+        if spread[i].SeriesId = spread[i - 1].SeriesId
+            repeats = repeats + 1
+        end if
+    end for
+    assertTrue(spread.count() = 4, "spread keeps every episode")
+    assertTrue(repeats = 0, "spread avoids back-to-back episodes from the same series")
+end sub
+
+sub testBuildQueueSetsStartingPoint()
+    episodes = [
+        makeEpisode("a1", "s1"),
+        makeEpisode("b1", "s2")
+    ]
+    queue = showPlaylists.buildShuffledEpisodeQueue(episodes)
+    assertTrue(queue.count() = 2, "queue contains both episodes")
+    assertTrue(queue[0].startingPoint = 0, "shuffled episodes start at the beginning")
+end sub
+
+sub Main()
+    testDedupeRemovesDuplicateIds()
+    testSpreadAvoidsImmediateSeriesRepeats()
+    testBuildQueueSetsStartingPoint()
+    print "All show-shuffle tests passed"
+end sub
