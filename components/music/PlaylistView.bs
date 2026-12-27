@@ -53,12 +53,19 @@ sub setupButtons()
 
     shuffle = m.top.findNode("shuffle")
     shuffle.focusBackground = chainLookupReturn(m.global.session, "user.settings.colorCursor", ColorPalette.HIGHLIGHT)
+    shuffle.text = tr("Shuffle Playlist")
 
     m.shuffleShows = m.top.findNode("shuffleShows")
     if isValid(m.shuffleShows)
         m.shuffleShows.focusBackground = chainLookupReturn(m.global.session, "user.settings.colorCursor", ColorPalette.HIGHLIGHT)
         m.shuffleShows.text = tr("Shuffle Shows")
     end if
+
+    m.pinPlaylist = m.top.findNode("pinPlaylist")
+    if isValid(m.pinPlaylist)
+        m.pinPlaylist.focusBackground = chainLookupReturn(m.global.session, "user.settings.colorCursor", ColorPalette.HIGHLIGHT)
+    end if
+    m.shuffleHelp = m.top.findNode("shuffleHelp")
 
     m.previouslySelectedButtonIndex = -1
 
@@ -75,6 +82,8 @@ sub onButtonSelectedChange()
             previousSelectedButton.focus = false
         end if
     end if
+
+    updateShuffleHelpText()
 
     ' Change selected button image to focus state
     selectedButton = m.buttonGrp.getChild(m.top.selectedButtonIndex)
@@ -131,6 +140,16 @@ sub pageContentChanged()
 
     setPosterImage(item.posterURL)
     setOnScreenTextValues(item.json)
+    updatePinPlaylistButton()
+end sub
+
+sub onPlaylistListDataChanged()
+    if isValid(m.top.pageContent)
+        setOnScreenTextValues(m.top.pageContent.json)
+    end if
+    updateShuffleShowsButton()
+    updatePinPlaylistButton()
+    updateShuffleHelpText()
 end sub
 
 ' Set poster image on screen
@@ -145,10 +164,18 @@ sub setOnScreenTextValues(json)
     if not isValid(json) then return
 
     showCount = countPlaylistShows()
+    itemCount = 0
+    if isValid(m.top.listData)
+        itemCount = m.top.listData.getChildCount()
+    end if
 
     nativeCount = json.ChildCount ?? 0
-    if showCount > 0
+    if itemCount = 0 then itemCount = nativeCount
+
+    if showCount > 0 and showCount = itemCount
         setFieldTextValue("numberofsongs", `${showCount} shows`)
+    else if itemCount > 0
+        setFieldTextValue("numberofsongs", `${itemCount} items`)
     else
         setFieldTextValue("numberofsongs", `${nativeCount} items`)
     end if
@@ -319,6 +346,11 @@ function onKeyEvent(key as string, press as boolean) as boolean
                     startShowShuffle()
                     return true
                 end if
+
+                if isStringEqual(chainLookup(selectedButton, "id"), "pinPlaylist")
+                    m.top.togglePlaylistPin = not m.top.togglePlaylistPin
+                    return true
+                end if
             end if
 
             return false
@@ -326,6 +358,13 @@ function onKeyEvent(key as string, press as boolean) as boolean
     end if
 
     if not press then return false
+
+    if isStringEqual(key, KeyCode.BACK) and m.shuffleInProgress = true
+        m.shuffleInProgress = false
+        m.top.cancelShuffleShowPlaylist = not m.top.cancelShuffleShowPlaylist
+        stopLoadingSpinner()
+        return true
+    end if
 
     if m.playlist.hasFocus()
         if isStringEqual(key, KeyCode.BACK)
@@ -341,9 +380,15 @@ function onKeyEvent(key as string, press as boolean) as boolean
 
         if showPlaylists.isSeriesItem(selectedItem)
             popupData = [tr("Remove Show From Playlist"), tr("Go To Series")]
+            playlistId = m.top.pageContent.LookupCI("id")
+            if showPlaylists.isPlaylistPinnedLocal(playlistId)
+                popupData.unshift(tr("Unpin from Home"))
+            else
+                popupData.unshift(tr("Pin to Home"))
+            end if
             m.global.sceneManager.callFunc("optionDialog", "showPlaylist", selectedItem.LookupCI("title") ?? tr("Options"), [], popupData, {
                 id: selectedItem.LookupCI("id"),
-                playlistId: m.top.pageContent.LookupCI("id")
+                playlistId: playlistId
             })
             return true
         end if
@@ -553,8 +598,59 @@ sub startShowShuffle()
         return
     end if
 
-    startLoadingSpinner()
+    m.shuffleInProgress = true
+    startLoadingSpinner(false)
     m.top.shuffleShowPlaylist = not m.top.shuffleShowPlaylist
+end sub
+
+sub clearShuffleInProgress()
+    m.shuffleInProgress = false
+end sub
+
+sub updatePinPlaylistButton()
+    if not isValid(m.pinPlaylist) then return
+
+    playlistId = chainLookupReturn(m.top.pageContent, "id", string.EMPTY)
+    pinned = m.top.playlistPinned
+    if isValidAndNotEmpty(playlistId)
+        pinned = showPlaylists.isPlaylistPinnedLocal(playlistId)
+    end if
+
+    if pinned
+        m.pinPlaylist.text = tr("Unpin from Home")
+    else
+        m.pinPlaylist.text = tr("Pin to Home")
+    end if
+
+    shouldShow = playlistHasShows() or pinned
+    if shouldShow
+        if m.pinPlaylist.getParent() = invalid and isValid(m.buttonGrp)
+            m.buttonGrp.appendChild(m.pinPlaylist)
+            m.buttonCount = m.buttonGrp.getChildCount()
+        end if
+    else if isValid(m.buttonGrp) and m.pinPlaylist.getParent() <> invalid
+        m.buttonGrp.removeChild(m.pinPlaylist)
+        m.buttonCount = m.buttonGrp.getChildCount()
+        if m.top.selectedButtonIndex >= m.buttonCount
+            m.top.selectedButtonIndex = 0
+        end if
+    end if
+end sub
+
+sub updateShuffleHelpText()
+    if not isValid(m.shuffleHelp) or not isValid(m.buttonGrp) then return
+
+    selectedButton = m.buttonGrp.getChild(m.top.selectedButtonIndex)
+    buttonId = chainLookupReturn(selectedButton, "id", "")
+    if isStringEqual(buttonId, "shuffle")
+        m.shuffleHelp.text = tr("Shuffle Playlist: shuffles all items in this playlist in random order.")
+    else if isStringEqual(buttonId, "shuffleShows")
+        m.shuffleHelp.text = tr("Shuffle Shows: plays random episodes with equal odds per show, skipping Specials and episodes played in the last 30 days.")
+    else if isStringEqual(buttonId, "pinPlaylist")
+        m.shuffleHelp.text = tr("Pin this playlist to the Home screen.")
+    else
+        m.shuffleHelp.text = tr("Shuffle Playlist randomizes this playlist. Shuffle Shows plays random episodes with equal odds per show.")
+    end if
 end sub
 
 sub confirmPlaylistAccess(playlistID as string, selectedItemID as string, selectedItemTitle as string)

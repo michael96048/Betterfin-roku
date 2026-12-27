@@ -2867,5 +2867,33 @@
             <source>Auto Quality Off</source>
             <translation>Auto Quality Off</translation>
         </message>
+        <message>
+            <source>Shuffle Playlist</source>
+            <translation>Shuffle Playlist</translation>
+        </message>
+        <message>
+            <source>Shuffle Playlist: shuffles all items in this playlist in random order.</source>
+            <translation>Shuffle Playlist: shuffles all items in this playlist in random order.</translation>
+        </message>
+        <message>
+            <source>Shuffle Shows: plays random episodes with equal odds per show, skipping Specials and episodes played in the last 30 days.</source>
+            <translation>Shuffle Shows: plays random episodes with equal odds per show, skipping Specials and episodes played in the last 30 days.</translation>
+        </message>
+        <message>
+            <source>Shuffle Playlist randomizes this playlist. Shuffle Shows plays random episodes with equal odds per show.</source>
+            <translation>Shuffle Playlist randomizes this playlist. Shuffle Shows plays random episodes with equal odds per show.</translation>
+        </message>
+        <message>
+            <source>Pin this playlist to the Home screen.</source>
+            <translation>Pin this playlist to the Home screen.</translation>
+        </message>
+        <message>
+            <source>Auto Quality: lowered to </source>
+            <translation>Auto Quality: lowered to </translation>
+        </message>
+        <message>
+            <source> Mbps for smoother playback (this session only)</source>
+            <translation> Mbps for smoother playback (this session only)</translation>
+        </message>
     </context>
 </TS>

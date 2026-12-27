@@ -1,6 +1,7 @@
 import "pkg:/components/manager/ViewCreator.bs"
 import "pkg:/source/enums/CollectionType.bs"
 import "pkg:/source/enums/FavoriteStatus.bs"
+import "pkg:/source/enums/ImageType.bs"
 import "pkg:/source/enums/ItemType.bs"
 import "pkg:/source/enums/KeyCode.bs"
 import "pkg:/source/enums/MediaPlaybackState.bs"
@@ -620,6 +621,7 @@ sub onRefreshPlaylistDataEvent()
     currentScene = m.global.sceneManager.callFunc("getActiveScene")
     playlistID = chainLookup(currentScene, "pageContent.id")
     currentScene.listData = showPlaylists.appendSeriesToPlaylistRow(PlaylistItemList(playlistID), playlistID)
+    currentScene.playlistPinned = showPlaylists.isPlaylistPinnedLocal(playlistID)
     stopLoadingSpinner()
 end sub
 
@@ -632,14 +634,25 @@ sub onRefreshSeasonDetailsDataEvent()
     if currentScene.isSubType("TVSeriesDetails")
         seriesID = chainLookup(currentScene, "itemContent.id")
         if isValid(seriesID)
-            ' Determine if the resume button needs to be shown
-            displayResumeButton = hasResummableEpisode(seriesID)
-            if not displayResumeButton
-                displayResumeButton = hasNextUpEpisode(seriesID)
-            end if
-            currentScene.displayResumeButton = displayResumeButton
+            currentScene.displayResumeButton = hasResummableEpisode(seriesID)
 
             currentScene.itemContent = ItemMetaData(seriesID)
+
+            apiSeasonData = api.shows.GetSeasons(seriesID, {
+                userId: m.global.session.user.id,
+                enableImageTypes: `${ImageType.PRIMARY}, ${ImageType.BACKDROP}, ${ImageType.THUMB}`,
+                imageTypeLimit: 1,
+                enableTotalRecordCount: false
+            })
+            if isChainValid(apiSeasonData, "Items")
+                seasonData = CreateObject("roSGNode", "ContentNode")
+                for each item in apiSeasonData.Items
+                    tmp = seasonData.createChild("TVSeasonData")
+                    tmp.json = item
+                    tmp.posterURL = api.items.GetImageURL(item.id, ImageType.PRIMARY, 0, { "maxHeight": 320, "maxWidth": 180 })
+                end for
+                currentScene.seasonData = seasonData
+            end if
         end if
     else if currentScene.isSubType("TVSeasonDetails")
         seriesID = chainLookupReturn(currentScene, "seasonData.json.SeriesId", invalid)
@@ -2428,6 +2441,34 @@ sub onAddShowToPlaylistEvent(msg)
     })
 end sub
 
+sub cancelShuffleShowPlaylistTask()
+    if isValid(m.shuffleShowPlaylistTask)
+        m.shuffleShowPlaylistTask.unobserveField("done")
+        m.shuffleShowPlaylistTask.control = "STOP"
+        m.shuffleShowPlaylistTask = invalid
+    end if
+    stopLoadingSpinner()
+end sub
+
+sub onTogglePlaylistPinEvent(msg)
+    activeScene = msg.getRoSGNode()
+    playlistId = chainLookupReturn(activeScene, "pageContent.id", "")
+    if not isValidAndNotEmpty(playlistId)
+        playlistId = chainLookupReturn(activeScene, "parentItem.id", "")
+    end if
+    if not isValidAndNotEmpty(playlistId) then return
+
+    if showPlaylists.isPlaylistPinned(playlistId)
+        showPlaylists.unpinPlaylist(playlistId)
+    else
+        showPlaylists.pinPlaylist(playlistId)
+    end if
+    refreshHomeWatchRows()
+    if isValid(activeScene) and activeScene.isSubType("PlaylistView")
+        activeScene.playlistPinned = showPlaylists.isPlaylistPinnedLocal(playlistId)
+    end if
+end sub
+
 sub onShuffleShowPlaylistEvent(msg)
     activeScene = msg.getRoSGNode()
     playlistId = chainLookup(activeScene, "pageContent.id")
@@ -2436,18 +2477,28 @@ sub onShuffleShowPlaylistEvent(msg)
         return
     end if
 
+    cancelShuffleShowPlaylistTask()
+    startLoadingSpinner(false)
     m.shuffleShowPlaylistTask = createObject("roSGNode", "ShuffleShowPlaylistTask")
     m.shuffleShowPlaylistTask.playlistId = playlistId
-    m.shuffleShowPlaylistTask.observeFieldScoped("done", m.port)
+    m.shuffleShowPlaylistTask.observeField("done", m.port)
     m.shuffleShowPlaylistTask.control = "RUN"
 end sub
 
 sub onShuffleShowPlaylistTaskDone()
-    if not isValid(m.shuffleShowPlaylistTask) then return
+    if not isValid(m.shuffleShowPlaylistTask)
+        stopLoadingSpinner()
+        return
+    end if
 
-    m.shuffleShowPlaylistTask.unobserveFieldScoped("done")
+    m.shuffleShowPlaylistTask.unobserveField("done")
     queue = m.shuffleShowPlaylistTask.queue
+    m.shuffleShowPlaylistTask = invalid
     stopLoadingSpinner()
+    activeScene = m.global.sceneManager.callFunc("getActiveScene")
+    if isValid(activeScene) and activeScene.isSubType("PlaylistView")
+        activeScene.callFunc("clearShuffleInProgress")
+    end if
 
     if not isValidAndNotEmpty(queue)
         m.global.sceneManager.callFunc("standardDialog", tr("Shuffle Shows"), {
@@ -2468,6 +2519,26 @@ sub processShowPlaylistPopup(selectedPopupButton as string, seriesId as string, 
 
     if isStringEqual(selectedPopupButton, tr("Go To Series"))
         CreateSeriesDetailsGroup(seriesId)
+        return
+    end if
+
+    if isStringEqual(selectedPopupButton, tr("Pin to Home"))
+        showPlaylists.pinPlaylist(playlistId)
+        refreshHomeWatchRows()
+        activeScene = m.global.sceneManager.callFunc("getActiveScene")
+        if isValid(activeScene) and activeScene.isSubType("PlaylistView")
+            activeScene.playlistPinned = true
+        end if
+        return
+    end if
+
+    if isStringEqual(selectedPopupButton, tr("Unpin from Home"))
+        showPlaylists.unpinPlaylist(playlistId)
+        refreshHomeWatchRows()
+        activeScene = m.global.sceneManager.callFunc("getActiveScene")
+        if isValid(activeScene) and activeScene.isSubType("PlaylistView")
+            activeScene.playlistPinned = false
+        end if
         return
     end if
 

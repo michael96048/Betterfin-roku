@@ -80,7 +80,7 @@
             "description": "Allow Betterfin to step streaming quality down for the current playback session only.",
             "settingName": "playback.autoQuality",
             "type": "bool",
-            "default": "false"
+            "default": "true"
           },
           {
             "title": "Auto Quality Scope",

@@ -9,13 +9,25 @@ sub init()
 end sub
 
 sub shuffleShowPlaylist()
-    playlistId = m.top.playlistId
-    seriesIds = showPlaylists.getSeriesIds(playlistId)
-    grouped = showPlaylists.fetchEpisodesBySeries(seriesIds)
-    nowSeconds = CreateObject("roDateTime").AsSeconds()
-    queue = showPlaylists.buildFairShowQueue(grouped, nowSeconds)
+    queue = []
+    seriesCount = 0
+
+    try
+        playlistId = m.top.playlistId
+        seriesIds = showPlaylists.getSeriesIds(playlistId)
+        seriesCount = seriesIds.count()
+        grouped = showPlaylists.fetchEpisodesBySeries(seriesIds)
+        nowSeconds = CreateObject("roDateTime").AsSeconds()
+        builtQueue = showPlaylists.buildFairShowQueue(grouped, nowSeconds)
+        if isValid(builtQueue)
+            queue = builtQueue
+        end if
+    catch e
+        print "ShuffleShowPlaylistTask failed: "; e.message
+        queue = []
+    end try
 
     m.top.queue = queue
-    m.top.seriesCount = seriesIds.count()
+    m.top.seriesCount = seriesCount
     m.top.done = true
 end sub

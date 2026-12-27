@@ -82,7 +82,7 @@ function isLocalServerUrl(serverUrl as dynamic) as boolean
 end function
 
 function autoQualityAllowedForCurrentServer() as boolean
-    enabled = chainLookupReturn(m.global.session, "user.settings.`playback.autoQuality`", false)
+    enabled = chainLookupReturn(m.global.session, "user.settings.`playback.autoQuality`", true)
     sessionEnabled = m.global.autoQualitySessionEnabled
     if isValid(sessionEnabled) and (sessionEnabled = "true" or sessionEnabled = "false")
         enabled = (sessionEnabled = "true")

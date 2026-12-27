@@ -134,6 +134,12 @@ sub init()
     m.autoQualityTimer.duration = 5
     m.autoQualityTimer.repeat = true
     m.autoQualityTimer.observeField("fire", "onAutoQualityTick")
+    m.autoQualityToast = m.top.findNode("autoQualityToast")
+    m.autoQualityToastLabel = m.top.findNode("autoQualityToastLabel")
+    m.autoQualityToastTimer = createObject("roSGNode", "Timer")
+    m.autoQualityToastTimer.duration = 5
+    m.autoQualityToastTimer.repeat = false
+    m.autoQualityToastTimer.observeField("fire", "hideAutoQualityToast")
     m.lastBufferError = 0 ' Timestamp of last buffering error
 
     if m.global.session.user.settings["ui.design.hideclock"] = true
@@ -1679,7 +1685,7 @@ sub onAutoQualityTick()
 end sub
 
 sub toggleSessionAutoQuality()
-    currentlyEnabled = chainLookupReturn(m.global.session, "user.settings.`playback.autoQuality`", false)
+    currentlyEnabled = chainLookupReturn(m.global.session, "user.settings.`playback.autoQuality`", true)
     if m.global.autoQualitySessionEnabled = "true" or m.global.autoQualitySessionEnabled = "false"
         currentlyEnabled = (m.global.autoQualitySessionEnabled = "true")
     end if
@@ -1694,6 +1700,24 @@ sub toggleSessionAutoQuality()
         resetSessionAutoQuality()
     end if
     m.global.sceneManager.callFunc("standardDialog", tr("Auto Quality"), { data: ["<p>" + status + "</p>"] })
+end sub
+
+sub showAutoQualityToast(bitrate as integer)
+    if not isValid(m.autoQualityToast) or not isValid(m.autoQualityToastLabel) then return
+
+    mbps = Int(bitrate / 1000000)
+    m.autoQualityToastLabel.text = tr("Auto Quality: lowered to ") + StrI(mbps).Trim() + tr(" Mbps for smoother playback (this session only)")
+    m.autoQualityToast.visible = true
+    if isValid(m.autoQualityToastTimer)
+        m.autoQualityToastTimer.control = "stop"
+        m.autoQualityToastTimer.control = "start"
+    end if
+end sub
+
+sub hideAutoQualityToast()
+    if isValid(m.autoQualityToast)
+        m.autoQualityToast.visible = false
+    end if
 end sub
 
 sub maybeStepDownAutoQuality()
@@ -1717,6 +1741,7 @@ sub maybeStepDownAutoQuality()
     m.global.sessionMaxStreamingBitrate = nextBitrate
     m.autoQualityLastStepAt = nowSeconds
     m.autoQualityStalls = 0
+    showAutoQualityToast(nextBitrate)
 
     m.global.queueManager.callFunc("setTopStartingPoint", int(m.top.position) * 10000000&)
     m.top.control = VideoControl.STOP

@@ -1041,12 +1041,15 @@ sub CreatePlaylistView(playlist as object)
 
     group.pageContent = ItemMetaData(playlist.id)
     group.listData = showPlaylists.appendSeriesToPlaylistRow(PlaylistItemList(playlist.id), playlist.id)
+    group.playlistPinned = showPlaylists.isPlaylistPinnedLocal(playlist.id)
 
     ' Watch for user clicking on an item
     group.observeField("playlistItemSelected", m.port)
 
     group.observeField("refreshPlaylistData", m.port)
     group.observeField("shuffleShowPlaylist", m.port)
+    group.observeField("cancelShuffleShowPlaylist", m.port)
+    group.observeField("togglePlaylistPin", m.port)
 end sub
 
 function CreateSeasonDetailsGroup(series as object, season as object) as dynamic

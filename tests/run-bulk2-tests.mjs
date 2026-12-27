@@ -361,4 +361,21 @@ const seriesDetailsSource = read("components/tvshows/TVSeriesDetails.bs");
 assert(!movieDetailsSource.includes("watchState."), "Movie details route watch-state actions through Main");
 assert(!seriesDetailsSource.includes("watchState."), "Series details route watch-state actions through Main");
 
+assert(read("manifest").includes("build_version=4"), "manifest build version is 4");
+assert(read("source/utils/globals.bs").includes('displayVersion: "0.1.0-alpha.4"'), "About screen displays 0.1.0-alpha.4");
+assert(read("settings/settings.json").includes(`"settingName": "playback.autoQuality",
+            "type": "bool",
+            "default": "true"`), "Auto Quality defaults to enabled");
+
+const shuffleTaskSource = read("components/data/ShuffleShowPlaylistTask.bs");
+assert(shuffleTaskSource.includes("catch e"), "Shuffle Shows task always finishes after an error");
+assert(read("source/MainEventHandlers.bs").includes('observeField("done", m.port)'), "Shuffle Shows completion is observed on the Main thread");
+assert(playlistViewSource.includes("startLoadingSpinner(false)"), "Shuffle Shows does not trap the Back button");
+assert(playlistViewSource.includes("Shuffle Playlist"), "Playlist screen labels Shuffle Playlist separately from Shuffle Shows");
+assert(playlistViewSource.includes("pinPlaylist"), "Playlist screen exposes a Pin to Home button");
+assert(read("components/Libraries/OtherLibrary.bs").includes("playlistLibraryOptions"), "Playlists grid options include Pin to Home");
+assert(read("source/MainEventHandlers.bs").includes("currentScene.seasonData = seasonData"), "series rewatch refresh reloads season tiles");
+assert(read("components/Libraries/OtherLibrary.bs").includes('isSubType("HomeData")'), "HomeData library items are handled without an unknown type warning");
+assert(videoPlayerSource.includes("showAutoQualityToast"), "Auto Quality step-down shows a non-blocking toast");
+
 console.log("All bulk build 2 tests passed");

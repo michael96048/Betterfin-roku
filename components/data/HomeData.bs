@@ -12,17 +12,24 @@ sub setData()
 
     m.top.id = datum.LookupCI("Id")
     m.top.name = datum.LookupCI("name")
-    m.top.type = datum.LookupCI("type")
+    resolvedType = datum.LookupCI("type")
+    if not isValidAndNotEmpty(resolvedType)
+        resolvedType = datum.LookupCI("Type")
+    end if
+    if not isValidAndNotEmpty(resolvedType) then resolvedType = ""
+    m.top.type = resolvedType
 
-    if datum.CollectionType = invalid
-        m.top.CollectionType = datum.type
+    collectionType = datum.LookupCI("CollectionType")
+    if not isValidAndNotEmpty(collectionType)
+        m.top.CollectionType = resolvedType
     else
-        m.top.CollectionType = datum.CollectionType
+        m.top.CollectionType = collectionType
     end if
 
     ' Set appropriate Images for Wide and Tall based on type
 
-    if LCase(datum.type) = "collectionfolder" or LCase(datum.type) = "userview"
+    resolvedTypeLower = LCase(resolvedType)
+    if resolvedTypeLower = "collectionfolder" or resolvedTypeLower = "userview"
         m.top.thumbnailURL = ItemImageURL(datum, ImageType.PRIMARY, imageSizes.HOME_TILE, false)
         m.top.widePosterUrl = m.top.thumbnailURL
 
@@ -35,7 +42,7 @@ sub setData()
             m.top.iconUrl = "pkg:/images/icons/star.png"
         end if
 
-    else if datum.type = "Episode" or LCase(datum.type) = "recording" or datum.type = "MusicVideo"
+    else if resolvedType = "Episode" or resolvedTypeLower = "recording" or resolvedType = "MusicVideo"
         m.top.isWatched = datum.UserData.Played
 
         ' Episodes without their own image use the series image
@@ -46,7 +53,7 @@ sub setData()
         if not isValidAndNotEmpty(m.top.widePosterUrl) then m.top.widePosterUrl = InheritedItemImageURL(datum, ImageType.BACKDROP, imageSizes.HOME_TILE)
         if not isValidAndNotEmpty(m.top.widePosterUrl) then m.top.widePosterUrl = m.top.thumbnailURL
 
-    else if datum.type = "Series"
+    else if resolvedType = "Series"
         m.top.isWatched = datum.UserData.Played
 
         m.top.posterURL = ItemImageURL(datum, ImageType.PRIMARY, imageSizes.HOME_TILE)
@@ -55,24 +62,24 @@ sub setData()
         m.top.widePosterUrl = FirstItemImageURL(datum, [ImageType.THUMB, ImageType.BACKDROP], imageSizes.HOME_TILE, false)
         if not isValidAndNotEmpty(m.top.widePosterUrl) then m.top.widePosterUrl = m.top.posterURL
 
-    else if datum.type = "Movie"
+    else if resolvedType = "Movie"
         m.top.isWatched = datum.UserData.Played
 
         m.top.posterURL = ItemImageURL(datum, ImageType.PRIMARY, imageSizes.HOME_TILE)
 
         ' For wide image, use thumb or backdrop
         m.top.thumbnailUrl = FirstItemImageURL(datum, [ImageType.THUMB, ImageType.BACKDROP], imageSizes.HOME_TILE, false)
-    else if datum.type = "Video"
+    else if resolvedType = "Video"
         m.top.isWatched = datum.UserData.Played
 
         m.top.posterURL = ItemImageURL(datum, ImageType.PRIMARY, imageSizes.HOME_TILE)
         m.top.thumbnailUrl = m.top.posterURL
-    else if datum.type = "MusicAlbum"
+    else if resolvedType = "MusicAlbum"
         ' Albums without a cover use the artist's backdrop
         m.top.thumbnailURL = FirstItemImageURL(datum, [ImageType.PRIMARY, ImageType.BACKDROP], imageSizes.HOME_TILE)
         m.top.widePosterUrl = m.top.thumbnailURL
         m.top.posterUrl = m.top.thumbnailURL
-    else if isStringEqual(datum.type, ItemType.AUDIO)
+    else if isStringEqual(resolvedType, ItemType.AUDIO)
         params = { "height": 261, "width": 261, "maxHeight": 261, "maxWidth": 261 }
 
         m.top.posterURL = ItemImageURL(datum, ImageType.PRIMARY, params, false)
@@ -80,15 +87,15 @@ sub setData()
 
         if not isValidAndNotEmpty(m.top.posterURL) then m.top.posterURL = m.top.thumbnailURL
         if not isValidAndNotEmpty(m.top.posterURL) then m.top.posterURL = "pkg:/images/icons/album.png"
-    else if isStringEqual(datum.type, ItemType.PERSON)
+    else if isStringEqual(resolvedType, ItemType.PERSON)
         m.top.posterURL = ItemImageURL(datum, ImageType.PRIMARY, imageSizes.HOME_TILE)
         m.top.thumbnailURL = m.top.posterURL
         m.top.widePosterUrl = m.top.posterURL
-    else if datum.type = "TvChannel" or datum.type = "Channel"
+    else if resolvedType = "TvChannel" or resolvedType = "Channel"
         m.top.thumbnailURL = ItemImageURL(datum, ImageType.PRIMARY, imageSizes.HOME_TILE, false)
         m.top.widePosterUrl = m.top.thumbnailURL
         m.top.iconUrl = "pkg:/images/media_type_icons/live_tv_white.png"
-    else if datum.type = "Photo" or datum.type = "PhotoAlbum"
+    else if resolvedType = "Photo" or resolvedType = "PhotoAlbum" or resolvedTypeLower = "playlist"
         m.top.thumbnailURL = ItemImageURL(datum, ImageType.PRIMARY, imageSizes.HOME_TILE)
         m.top.widePosterUrl = m.top.thumbnailURL
         m.top.posterUrl = m.top.thumbnailURL

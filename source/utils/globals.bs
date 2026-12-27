@@ -38,7 +38,7 @@ sub SaveAppToGlobal()
             id: appInfo.GetID(),
             isDev: appInfo.IsDev(),
             version: appInfo.GetVersion(),
-            displayVersion: "0.1.0-alpha.3",
+            displayVersion: "0.1.0-alpha.4",
             lastRunVersion: lastRunVersion
         }
     })
