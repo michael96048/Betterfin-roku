@@ -200,3 +200,156 @@ function combineRecommendationPools(movieResults as object, seriesResults as obj
     end if
     return interleaveRecommendations(combined)
 end function
+
+function recommendationServerCacheToken(serverUrl as dynamic) as string
+    if not isValidAndNotEmpty(serverUrl) then return "server"
+    hash = 5381
+    urlText = LCase(serverUrl)
+    for i = 1 to Len(urlText)
+        hash = ((hash * 33) + Asc(Mid(urlText, i, 1))) mod 1000000007
+    end for
+    return StrI(hash).Trim()
+end function
+
+function recommendationCacheRegistryKey(serverUrl as dynamic, userId as dynamic) as string
+    userToken = "user"
+    if isValidAndNotEmpty(userId) then userToken = LCase(userId)
+    return "betterfin.recommended." + recommendationServerCacheToken(serverUrl) + "." + userToken
+end function
+
+function compactRecommendationCacheEntry(item as object, reason as string) as object
+    if not isValid(item) then return invalid
+
+    primaryTag = ""
+    imageTags = item.LookupCI("ImageTags")
+    if isValid(imageTags)
+        primaryValue = imageTags.LookupCI("Primary")
+        if isValidAndNotEmpty(primaryValue) then primaryTag = primaryValue
+    end if
+
+    backdropTag = ""
+    backdropTags = item.LookupCI("BackdropImageTags")
+    if isValid(backdropTags) and GetInterface(backdropTags, "ifArray") <> invalid and backdropTags.count() > 0
+        if isValidAndNotEmpty(backdropTags[0]) then backdropTag = backdropTags[0]
+    end if
+
+    aspect = item.LookupCI("PrimaryImageAspectRatio")
+    seriesId = item.LookupCI("SeriesId")
+    yearValue = item.LookupCI("ProductionYear")
+
+    return {
+        id: recommendationItemId(item),
+        name: item.LookupCI("Name"),
+        type: item.LookupCI("Type"),
+        reason: reason,
+        productionYear: yearValue,
+        primaryImageTag: primaryTag,
+        backdropImageTag: backdropTag,
+        primaryImageAspectRatio: aspect,
+        seriesId: seriesId
+    }
+end function
+
+function recommendationItemFromCache(entry as object) as object
+    if not isValid(entry) then return invalid
+
+    itemId = entry.LookupCI("id")
+    itemName = entry.LookupCI("name")
+    itemType = entry.LookupCI("type")
+    if not isValidAndNotEmpty(itemId) or not isValidAndNotEmpty(itemName) or not isValidAndNotEmpty(itemType) then return invalid
+
+    item = {
+        Id: itemId,
+        Name: itemName,
+        Type: itemType,
+        ProductionYear: entry.LookupCI("productionYear"),
+        PrimaryImageAspectRatio: entry.LookupCI("primaryImageAspectRatio"),
+        SeriesId: entry.LookupCI("seriesId"),
+        UserData: {
+            Played: false,
+            PlaybackPositionTicks: 0
+        }
+    }
+
+    primaryTag = entry.LookupCI("primaryImageTag")
+    if isValidAndNotEmpty(primaryTag)
+        item.ImageTags = { Primary: primaryTag }
+    end if
+
+    backdropTag = entry.LookupCI("backdropImageTag")
+    if isValidAndNotEmpty(backdropTag)
+        item.BackdropImageTags = [backdropTag]
+    end if
+
+    return item
+end function
+
+function serializeRecommendationCache(entries as object) as string
+    compact = []
+    if isValid(entries)
+        for each entry in entries
+            if compact.count() >= 18 then exit for
+            cached = compactRecommendationCacheEntry(entry.item, entry.reason)
+            if isValid(cached) and isValidAndNotEmpty(cached.id)
+                compact.push(cached)
+            end if
+        end for
+    end if
+    return FormatJson(compact)
+end function
+
+function parseRecommendationCache(raw as dynamic) as object
+    parsed = []
+    if not isValidAndNotEmpty(raw) then return parsed
+    decoded = ParseJson(raw)
+    if not isValid(decoded) or GetInterface(decoded, "ifArray") = invalid then return parsed
+
+    for each entry in decoded
+        item = recommendationItemFromCache(entry)
+        if isValid(item)
+            parsed.push({
+                item: item,
+                reason: entry.LookupCI("reason"),
+                itemType: recommendationItemType(item)
+            })
+        end if
+    end for
+    return parsed
+end function
+
+function readRecommendationCache(serverUrl as dynamic, userId as dynamic) as object
+    if not isValidAndNotEmpty(userId) then return []
+    raw = registry_read(recommendationCacheRegistryKey(serverUrl, userId), userId)
+    return parseRecommendationCache(raw)
+end function
+
+sub writeRecommendationCache(serverUrl as dynamic, userId as dynamic, entries as object)
+    if not isValidAndNotEmpty(userId) then return
+    registry_write(recommendationCacheRegistryKey(serverUrl, userId), serializeRecommendationCache(entries), userId)
+end sub
+
+function episodeParentSeriesSeed(episode as object) as object
+    if not isValid(episode) then return invalid
+    seriesId = episode.LookupCI("SeriesId")
+    if not isValidAndNotEmpty(seriesId) then return invalid
+
+    seriesName = episode.LookupCI("SeriesName")
+    if not isValidAndNotEmpty(seriesName) then seriesName = episode.LookupCI("Name")
+
+    return {
+        item: {
+            Id: seriesId,
+            Name: seriesName,
+            Type: "Series",
+            RunTimeTicks: episode.LookupCI("RunTimeTicks")
+        },
+        kind: "watched"
+    }
+end function
+
+function seriesIsFullyPlayed(series as object) as boolean
+    if not isValid(series) then return false
+    if chainLookupReturn(series, "UserData.Played", false) = true then return true
+    unplayed = chainLookupReturn(series, "UserData.UnplayedItemCount", -1)
+    return isValid(unplayed) and unplayed = 0
+end function

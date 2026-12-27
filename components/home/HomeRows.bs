@@ -3,7 +3,10 @@ import "pkg:/source/constants/HomeRowItemSizes.bs"
 import "pkg:/source/enums/ItemType.bs"
 import "pkg:/source/enums/KeyCode.bs"
 import "pkg:/source/enums/TaskControl.bs"
+import "pkg:/source/api/Image.bs"
+import "pkg:/source/utils/config.bs"
 import "pkg:/source/utils/misc.bs"
+import "pkg:/source/utils/recommendations.bs"
 
 const LOADING_WAIT_TIME = 2
 
@@ -536,18 +539,37 @@ sub refreshPinnedShowPlaylists()
     createPinnedShowPlaylistsRow()
 end sub
 
-sub createRecommendedRow()
-    m.LoadRecommendedTask.observeField("content", "updateRecommendedItems")
-    m.LoadRecommendedTask.control = "RUN"
-end sub
+function cachedRecommendedHomeData() as object
+    results = []
+    userId = chainLookupReturn(m.global.session, "user.id", "")
+    serverUrl = chainLookupReturn(m.global.session, "server.url", "")
+    cached = readRecommendationCache(serverUrl, userId)
+    for each entry in cached
+        tmp = CreateObject("roSGNode", "HomeData")
+        json = {
+            Id: entry.item.Id,
+            name: entry.item.Name,
+            Type: entry.item.Type,
+            ProductionYear: entry.item.ProductionYear,
+            UserData: entry.item.UserData,
+            RecommendationReason: entry.reason
+        }
+        json.Append(ItemImageFields(entry.item))
+        tmp.json = json
+        tmp.usePoster = true
+        if not isValidAndNotEmpty(tmp.thumbnailURL)
+            if isValidAndNotEmpty(tmp.widePosterURL)
+                tmp.thumbnailURL = tmp.widePosterURL
+            else if isValidAndNotEmpty(tmp.posterURL)
+                tmp.thumbnailURL = tmp.posterURL
+            end if
+        end if
+        results.push(tmp)
+    end for
+    return results
+end function
 
-sub updateRecommendedItems()
-    m.processedRowCount++
-    itemData = m.LoadRecommendedTask.content
-    m.LoadRecommendedTask.unobserveField("content")
-    m.LoadRecommendedTask.content = []
-    m.LoadRecommendedTask.control = "STOP"
-
+sub renderRecommendedRow(itemData as object)
     sectionName = tr("Recommended For You")
     if not isValidAndNotEmpty(itemData)
         removeHomeSection(sectionName)
@@ -580,6 +602,43 @@ sub updateRecommendedItems()
     end if
     m.top.content.insertChild(row, insertIndex)
     setRowItemSize()
+end sub
+
+sub markRecommendedRowProcessed()
+    if m.recommendedRowCounted = true then return
+    m.recommendedRowCounted = true
+    m.processedRowCount++
+end sub
+
+sub createRecommendedRow()
+    m.recommendedRowCounted = false
+    cachedItems = cachedRecommendedHomeData()
+    if cachedItems.count() > 0
+        renderRecommendedRow(cachedItems)
+        markRecommendedRowProcessed()
+    end if
+
+    if isValid(m.LoadRecommendedTask)
+        m.LoadRecommendedTask.unobserveField("content")
+        m.LoadRecommendedTask.control = "STOP"
+    end if
+    m.LoadRecommendedTask.observeField("content", "updateRecommendedItems")
+    m.LoadRecommendedTask.control = "RUN"
+end sub
+
+sub updateRecommendedItems()
+    itemData = m.LoadRecommendedTask.content
+    markRecommendedRowProcessed()
+
+    if isValidAndNotEmpty(itemData)
+        renderRecommendedRow(itemData)
+        return
+    end if
+
+    ' Keep a cached row on screen while Phase 2 is still running.
+    if not sectionExists(tr("Recommended For You"))
+        renderRecommendedRow([])
+    end if
 end sub
 
 sub createPinnedShowPlaylistsRow()

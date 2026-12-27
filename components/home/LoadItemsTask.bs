@@ -747,9 +747,16 @@ function recommendationHomeData(item as object, reason as string) as object
     return tmp
 end function
 
-function loadRecommendedForYou() as object
+function recommendationHomeDataList(entries as object) as object
     results = []
-    userId = m.global.session.user.id
+    if not isValid(entries) then return results
+    for each entry in entries
+        results.push(recommendationHomeData(entry.item, entry.reason))
+    end for
+    return results
+end function
+
+function collectResumeRecommendationIds(userId as string) as object
     resumeIds = {}
     resumeData = api.useritems.GetResumeItems({
         userId: userId,
@@ -765,44 +772,134 @@ function loadRecommendedForYou() as object
             if isValidAndNotEmpty(seriesId) then resumeIds[LCase(seriesId)] = true
         end for
     end if
+    return resumeIds
+end function
 
+function appendUniqueRecommendationSeed(seeds as object, seen as object, seedInfo as object) as object
+    if not isValid(seedInfo) or not isValid(seedInfo.item) then return seeds
+    seedId = seedInfo.item.LookupCI("Id")
+    if not isValidAndNotEmpty(seedId) then return seeds
+    key = LCase(seedId)
+    if seen.DoesExist(key) then return seeds
+    seen[key] = true
+    seeds.push(seedInfo)
+    return seeds
+end function
+
+function loadFastRecommendationSeeds(userId as string) as object
     seeds = []
-    played = api.items.Get({
+    seen = {}
+
+    playedMovies = api.items.Get({
         userId: userId,
-        IncludeItemTypes: "Movie,Series",
+        IncludeItemTypes: "Movie",
+        Recursive: true,
+        Filters: "IsPlayed",
+        SortBy: "DatePlayed",
+        SortOrder: "Descending",
+        Limit: 6,
+        Fields: "RunTimeTicks,ProductionYear",
+        EnableTotalRecordCount: false
+    })
+    if isChainValid(playedMovies, "Items")
+        for each seed in playedMovies.Items
+            seeds = appendUniqueRecommendationSeed(seeds, seen, { item: seed, kind: "watched" })
+        end for
+    end if
+
+    playedEpisodes = api.items.Get({
+        userId: userId,
+        IncludeItemTypes: "Episode",
         Recursive: true,
         Filters: "IsPlayed",
         SortBy: "DatePlayed",
         SortOrder: "Descending",
         Limit: 10,
-        Fields: "RunTimeTicks,ProductionYear",
+        Fields: "SeriesId,SeriesName,RunTimeTicks,ProductionYear",
         EnableTotalRecordCount: false
     })
-    if isChainValid(played, "Items")
-        for each seed in played.Items
-            seeds.push({ item: seed, kind: "watched" })
+
+    seriesIds = []
+    seriesSeen = {}
+    if isChainValid(playedEpisodes, "Items")
+        for each episode in playedEpisodes.Items
+            seriesSeed = episodeParentSeriesSeed(episode)
+            if not isValid(seriesSeed) then continue for
+            seriesId = seriesSeed.item.Id
+            seriesKey = LCase(seriesId)
+            if seriesSeen.DoesExist(seriesKey) then continue for
+            seriesSeen[seriesKey] = true
+            seriesIds.push(seriesId)
+            seeds = appendUniqueRecommendationSeed(seeds, seen, seriesSeed)
         end for
     end if
 
-    favorites = api.items.Get({
+    if seriesIds.count() > 0
+        seriesData = api.items.Get({
+            userId: userId,
+            Ids: seriesIds.Join(","),
+            Fields: "UserData",
+            EnableTotalRecordCount: false
+        })
+        if isChainValid(seriesData, "Items")
+            completed = {}
+            for each series in seriesData.Items
+                if seriesIsFullyPlayed(series)
+                    seriesId = series.LookupCI("Id")
+                    if isValidAndNotEmpty(seriesId) then completed[LCase(seriesId)] = true
+                end if
+            end for
+
+            if completed.count() > 0
+                kept = []
+                for each seedInfo in seeds
+                    seedId = seedInfo.item.LookupCI("Id")
+                    if isValidAndNotEmpty(seedId) and completed.DoesExist(LCase(seedId)) then continue for
+                    kept.push(seedInfo)
+                end for
+                seeds = kept
+            end if
+        end if
+    end if
+
+    return preferFeatureLengthMovieSeeds(seeds)
+end function
+
+function appendSimilarRecommendations(seedInfo as object, userId as string, fields as string, resumeIds as object, movieResults as object, seriesResults as object, seen as object, seedCounts as object) as object
+    seed = seedInfo.item
+    seedId = seed.LookupCI("Id")
+    seedName = seed.LookupCI("Name")
+    if not isValidAndNotEmpty(seedId)
+        return { movieResults: movieResults, seriesResults: seriesResults }
+    end if
+
+    similar = api.items.GetSimilar(seedId, {
         userId: userId,
-        IncludeItemTypes: "Movie,Series",
-        Recursive: true,
-        Filters: "IsFavorite",
-        SortBy: "DatePlayed",
-        SortOrder: "Descending",
-        Limit: 5,
-        Fields: "RunTimeTicks,ProductionYear",
-        EnableTotalRecordCount: false
+        limit: 6,
+        fields: fields,
+        enableImageTypes: "Primary, Backdrop, Thumb",
+        imageTypeLimit: 1
     })
-    if isChainValid(favorites, "Items")
-        for each seed in favorites.Items
-            seeds.push({ item: seed, kind: "liked" })
+    if isChainValid(similar, "Items")
+        reason = recommendationReason(seedInfo.kind, seedName)
+        seedKey = recommendationSeedKey(seedName, seedId)
+        for each item in similar.Items
+            if isStringEqual(recommendationItemType(item), "series")
+                seriesResults = appendRecommendation(seriesResults, seen, item, reason, resumeIds, seedCounts, seedKey, 12)
+            else
+                movieResults = appendRecommendation(movieResults, seen, item, reason, resumeIds, seedCounts, seedKey, 12)
+            end if
         end for
     end if
 
-    seeds = preferFeatureLengthMovieSeeds(seeds)
-    if seeds.count() = 0 then return results
+    return { movieResults: movieResults, seriesResults: seriesResults }
+end function
+
+sub loadRecommendedForYou()
+    userId = m.global.session.user.id
+    serverUrl = chainLookupReturn(m.global.session, "server.url", "")
+    resumeIds = collectResumeRecommendationIds(userId)
+    seeds = loadFastRecommendationSeeds(userId)
 
     movieResults = []
     seriesResults = []
@@ -810,10 +907,26 @@ function loadRecommendedForYou() as object
     seedCounts = {}
     fields = "PrimaryImageAspectRatio,Overview,Genres,CommunityRating,UserData,ProductionYear,RunTimeTicks"
 
+    seedLimit = 4
+    usedSeeds = 0
+    for each seedInfo in seeds
+        if usedSeeds >= seedLimit then exit for
+        pooled = appendSimilarRecommendations(seedInfo, userId, fields, resumeIds, movieResults, seriesResults, seen, seedCounts)
+        movieResults = pooled.movieResults
+        seriesResults = pooled.seriesResults
+        usedSeeds++
+    end for
+
+    phaseOne = combineRecommendationPools(movieResults, seriesResults)
+    if phaseOne.count() > 0
+        writeRecommendationCache(serverUrl, userId, phaseOne)
+        m.top.content = recommendationHomeDataList(phaseOne)
+    end if
+
     recommendations = api.movies.GetRecommendations({
         userId: userId,
-        categoryLimit: 4,
-        itemLimit: 8,
+        categoryLimit: 2,
+        itemLimit: 6,
         fields: fields,
         enableImageTypes: "Primary, Backdrop, Thumb",
         imageTypeLimit: 1
@@ -832,40 +945,14 @@ function loadRecommendedForYou() as object
         end for
     end if
 
-    seedLimit = 5
-    usedSeeds = 0
-    for each seedInfo in seeds
-        if usedSeeds >= seedLimit then exit for
-        seed = seedInfo.item
-        seedId = seed.LookupCI("Id")
-        seedName = seed.LookupCI("Name")
-        if not isValidAndNotEmpty(seedId) then continue for
-        similar = api.items.GetSimilar(seedId, {
-            userId: userId,
-            limit: 6,
-            fields: fields,
-            enableImageTypes: "Primary, Backdrop, Thumb",
-            imageTypeLimit: 1
-        })
-        usedSeeds++
-        if not isChainValid(similar, "Items") then continue for
-        reason = recommendationReason(seedInfo.kind, seedName)
-        seedKey = recommendationSeedKey(seedName, seedId)
-        for each item in similar.Items
-            if isStringEqual(recommendationItemType(item), "series")
-                seriesResults = appendRecommendation(seriesResults, seen, item, reason, resumeIds, seedCounts, seedKey, 12)
-            else
-                movieResults = appendRecommendation(movieResults, seen, item, reason, resumeIds, seedCounts, seedKey, 12)
-            end if
-        end for
-    end for
-
-    for each entry in combineRecommendationPools(movieResults, seriesResults)
-        results.push(recommendationHomeData(entry.item, entry.reason))
-    end for
-
-    return results
-end function
+    finalEntries = combineRecommendationPools(movieResults, seriesResults)
+    if finalEntries.count() > 0
+        writeRecommendationCache(serverUrl, userId, finalEntries)
+        m.top.content = recommendationHomeDataList(finalEntries)
+    else if phaseOne.count() = 0
+        m.top.content = []
+    end if
+end sub
 
 function loadPinnedShowPlaylists() as object
     results = []
@@ -1045,7 +1132,7 @@ sub loadItems()
     end if
 
     if isStringEqual(m.top.itemsToLoad, "recommended")
-        m.top.content = loadRecommendedForYou()
+        loadRecommendedForYou()
         return
     end if
 

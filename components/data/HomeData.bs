@@ -54,7 +54,9 @@ sub setData()
         if not isValidAndNotEmpty(m.top.widePosterUrl) then m.top.widePosterUrl = m.top.thumbnailURL
 
     else if resolvedTypeLower = "series"
-        m.top.isWatched = datum.UserData.Played
+        m.top.isWatched = false
+        seriesUserData = datum.LookupCI("UserData")
+        if isValid(seriesUserData) and seriesUserData.Played = true then m.top.isWatched = true
 
         m.top.posterURL = ItemImageURL(datum, ImageType.PRIMARY, imageSizes.HOME_TILE)
 
@@ -67,7 +69,9 @@ sub setData()
         if not isValidAndNotEmpty(m.top.thumbnailURL) then m.top.thumbnailURL = m.top.widePosterUrl
 
     else if resolvedType = "Movie"
-        m.top.isWatched = datum.UserData.Played
+        m.top.isWatched = false
+        movieUserData = datum.LookupCI("UserData")
+        if isValid(movieUserData) and movieUserData.Played = true then m.top.isWatched = true
 
         m.top.posterURL = ItemImageURL(datum, ImageType.PRIMARY, imageSizes.HOME_TILE)
 

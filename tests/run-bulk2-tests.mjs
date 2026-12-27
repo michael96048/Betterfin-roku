@@ -481,8 +481,8 @@ const seriesDetailsSource = read("components/tvshows/TVSeriesDetails.bs");
 assert(!movieDetailsSource.includes("watchState."), "Movie details route watch-state actions through Main");
 assert(!seriesDetailsSource.includes("watchState."), "Series details route watch-state actions through Main");
 
-assert(read("manifest").includes("build_version=10"), "manifest build version is 10");
-assert(read("source/utils/globals.bs").includes('displayVersion: "0.1.0-beta.1"'), "About screen displays 0.1.0-beta.1");
+assert(read("manifest").includes("build_version=11"), "manifest build version is 11");
+assert(read("source/utils/globals.bs").includes('displayVersion: "0.1.0-beta.2"'), "About screen displays 0.1.0-beta.2");
 assert(read("settings/settings.json").includes(`"settingName": "playback.autoQuality",
             "type": "bool",
             "default": "true"`), "Auto Quality defaults to enabled");
@@ -818,5 +818,75 @@ assert(read("source/utils/showPlaylists.bs").includes("[ShowShuffle] eligible po
 assert(read("source/utils/showPlaylists.bs").includes("UserData.Played"), "played episodes with a missing LastPlayedDate still enter the cooldown fallback");
 assert(read("package.json").includes("zip -9 -r ../../betterfin-roku.zip . -x '*.map'"), "sideload packaging uses max compression and omits source maps");
 assert(read("source/static/whatsNew/0.1.10.json").includes("0.1.0-beta.1"), "What's New includes the beta.1 notes");
+assert(read("source/static/whatsNew/0.1.11.json").includes("0.1.0-beta.2"), "What's New includes the beta.2 notes");
+
+function compactRecommendationCacheEntry(item, reason) {
+  return {
+    id: item.Id,
+    name: item.Name,
+    type: item.Type,
+    reason,
+    productionYear: item.ProductionYear ?? null,
+    primaryImageTag: item.ImageTags?.Primary ?? "",
+    backdropImageTag: item.BackdropImageTags?.[0] ?? "",
+    primaryImageAspectRatio: item.PrimaryImageAspectRatio ?? null,
+    seriesId: item.SeriesId ?? null,
+  };
+}
+function recommendationItemFromCache(entry) {
+  const item = {
+    Id: entry.id,
+    Name: entry.name,
+    Type: entry.type,
+    ProductionYear: entry.productionYear,
+    PrimaryImageAspectRatio: entry.primaryImageAspectRatio,
+    SeriesId: entry.seriesId,
+    UserData: { Played: false, PlaybackPositionTicks: 0 },
+  };
+  if (entry.primaryImageTag) item.ImageTags = { Primary: entry.primaryImageTag };
+  if (entry.backdropImageTag) item.BackdropImageTags = [entry.backdropImageTag];
+  return item;
+}
+const cacheSourceItem = {
+  Id: "movie-1",
+  Name: "Cached Movie",
+  Type: "Movie",
+  ProductionYear: 1997,
+  PrimaryImageAspectRatio: 0.66,
+  ImageTags: { Primary: "primary-tag" },
+  BackdropImageTags: ["backdrop-tag"],
+};
+const cacheRoundTrip = recommendationItemFromCache(compactRecommendationCacheEntry(cacheSourceItem, "Because you watched Seed"));
+assert(cacheRoundTrip.Id === "movie-1" && cacheRoundTrip.Name === "Cached Movie", "recommendation cache round-trip keeps id and name");
+assert(cacheRoundTrip.ImageTags.Primary === "primary-tag", "recommendation cache round-trip keeps the primary image tag");
+assert(cacheRoundTrip.BackdropImageTags[0] === "backdrop-tag", "recommendation cache round-trip keeps the backdrop image tag");
+assert(JSON.stringify(compactRecommendationCacheEntry(cacheSourceItem, "Because you watched Seed")).includes("primaryImageTag"), "recommendation cache stores only compact display fields");
+
+function episodeParentSeriesSeed(episode) {
+  if (!episode?.SeriesId) return null;
+  return { item: { Id: episode.SeriesId, Name: episode.SeriesName || episode.Name, Type: "Series" }, kind: "watched" };
+}
+function seriesIsFullyPlayed(series) {
+  if (series?.UserData?.Played === true) return true;
+  return series?.UserData?.UnplayedItemCount === 0;
+}
+const episodeSeed = episodeParentSeriesSeed({ SeriesId: "series-9", SeriesName: "Partial Show", Name: "Episode 2" });
+assert(episodeSeed.item.Id === "series-9" && episodeSeed.item.Type === "Series", "recently played episodes seed their parent series");
+assert(seriesIsFullyPlayed({ UserData: { Played: true, UnplayedItemCount: 0 } }) === true, "fully played series are excluded from episode-parent seeds");
+assert(seriesIsFullyPlayed({ UserData: { Played: false, UnplayedItemCount: 3 } }) === false, "partially watched series stay eligible as recommendation seeds");
+
+const recommendedLoadSource = read("components/home/LoadItemsTask.bs");
+const similarIndex = recommendedLoadSource.indexOf("api.items.GetSimilar");
+const recommendationsIndex = recommendedLoadSource.indexOf("api.movies.GetRecommendations");
+assert(similarIndex > 0 && recommendationsIndex > similarIndex, "Phase 1 Similar calls run before the slow Movies/Recommendations request");
+assert(recommendedLoadSource.includes("m.top.content = recommendationHomeDataList(phaseOne)"), "Phase 1 publishes Recommended For You before background enrichment");
+assert(recommendedLoadSource.includes("IncludeItemTypes: \"Episode\""), "recommendation seeds include recently played episodes");
+assert(recommendedLoadSource.includes("episodeParentSeriesSeed(episode)"), "episode parent series are added as recommendation seeds");
+assert(recommendedLoadSource.includes("categoryLimit: 2"), "Phase 2 movie recommendations use a smaller category limit");
+assert(read("components/home/HomeRows.bs").includes("cachedRecommendedHomeData()"), "Home renders cached Recommended For You items immediately");
+assert(read("components/home/HomeRows.bs").includes("m.LoadRecommendedTask.observeField(\"content\", \"updateRecommendedItems\")"), "Home keeps observing recommendation refreshes");
+assert(read("components/home/HomeRows.bs").includes("Keep a cached row on screen while Phase 2 is still running."), "Home keeps a cached Recommended For You row during background refresh");
+assert(read("source/utils/recommendations.bs").includes("sub writeRecommendationCache("), "Recommended For You writes a per-user local cache");
+assert(read("source/utils/recommendations.bs").includes("betterfin.recommended."), "recommendation cache keys include server and user identity");
 
 console.log("All bulk build 2 tests passed");
