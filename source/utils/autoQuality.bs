@@ -144,8 +144,25 @@ function isLocalServerUrl(serverUrl as dynamic) as boolean
     return false
 end function
 
+function autoQualitySettingEnabled(value as dynamic, defaultValue as boolean) as boolean
+    if not isValid(value) then return defaultValue
+
+    valueType = type(value)
+    if valueType = "Boolean" or valueType = "roBoolean"
+        return value
+    end if
+
+    if valueType = "String" or valueType = "roString"
+        lowered = LCase(value.Trim())
+        if lowered = "true" then return true
+        if lowered = "false" then return false
+    end if
+
+    return defaultValue
+end function
+
 function autoQualityAllowedForCurrentServer() as boolean
-    enabled = chainLookupReturn(m.global.session, "user.settings.`playback.autoQuality`", true)
+    enabled = autoQualitySettingEnabled(chainLookupReturn(m.global.session, "user.settings.`playback.autoQuality`", true), true)
     sessionEnabled = m.global.autoQualitySessionEnabled
     if isValid(sessionEnabled) and (sessionEnabled = "true" or sessionEnabled = "false")
         enabled = (sessionEnabled = "true")
@@ -162,8 +179,8 @@ end function
 
 function configuredMaxStreamingBitrate() as integer
     settings = m.global.session.user.settings
-    if chainLookupReturn(settings, "playback.bitrate.maxlimited", true)
-        userLimit = chainLookupReturn(settings, "playback.bitrate.limit", 0)
+    if autoQualitySettingEnabled(chainLookupReturn(settings, "`playback.bitrate.maxlimited`", true), true)
+        userLimit = chainLookupReturn(settings, "`playback.bitrate.limit`", 0)
         parsedLimit = parsePositiveInt(userLimit)
         if parsedLimit > 0
             return parsedLimit * 1000000

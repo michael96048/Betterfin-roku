@@ -392,19 +392,40 @@ namespace showPlaylists
         return isValid(seasonNumber) and seasonNumber = 0
     end function
 
-    function lastPlayedSeconds(episode as object) as integer
-        raw = chainLookup(episode, "UserData.LastPlayedDate")
-        if not isValidAndNotEmpty(raw) then return 0
+    function episodeWasPlayed(episode as object) as boolean
+        played = chainLookupReturn(episode, "UserData.Played", false)
+        if played = true then return true
+        if type(played) = "String" or type(played) = "roString"
+            return LCase(played.Trim()) = "true"
+        end if
+        return false
+    end function
 
-        playedAt = CreateObject("roDateTime")
-        playedAt.FromISO8601String(raw)
-        return playedAt.AsSeconds()
+    function lastPlayedSeconds(episode as object, nowSeconds = 0 as integer) as integer
+        raw = chainLookup(episode, "UserData.LastPlayedDate")
+        if isValidAndNotEmpty(raw)
+            playedAt = CreateObject("roDateTime")
+            playedAt.FromISO8601String(raw)
+            parsedSeconds = playedAt.AsSeconds()
+            if parsedSeconds > 0 then return parsedSeconds
+        end if
+
+        ' Played episodes with a missing or unreadable LastPlayedDate still count as
+        ' recently played so a fully watched show stays on the cooldown fallback path.
+        if episodeWasPlayed(episode)
+            if nowSeconds > 0 then return nowSeconds
+            return CreateObject("roDateTime").AsSeconds()
+        end if
+
+        return 0
     end function
 
     function wasPlayedWithinDays(episode as object, days as integer, nowSeconds as integer) as boolean
-        playedSeconds = lastPlayedSeconds(episode)
+        playedSeconds = lastPlayedSeconds(episode, nowSeconds)
         if playedSeconds <= 0 then return false
-        return (nowSeconds - playedSeconds) < (days * 86400)
+        elapsed = nowSeconds - playedSeconds
+        if elapsed < 0 then elapsed = 0
+        return elapsed < (days * 86400)
     end function
 
     function eligibleEpisodesForShow(episodes as object, nowSeconds as integer) as object
@@ -429,7 +450,7 @@ namespace showPlaylists
         for i = 1 to regular.count() - 1
             current = regular[i]
             j = i - 1
-            while j >= 0 and lastPlayedSeconds(regular[j]) > lastPlayedSeconds(current)
+            while j >= 0 and lastPlayedSeconds(regular[j], nowSeconds) > lastPlayedSeconds(current, nowSeconds)
                 regular[j + 1] = regular[j]
                 j = j - 1
             end while
@@ -465,6 +486,7 @@ namespace showPlaylists
         seriesIds = []
         pools = {}
         decks = {}
+        poolSummaries = []
 
         for each seriesId in seriesEpisodes
             eligible = eligibleEpisodesForShow(seriesEpisodes[seriesId], nowSeconds)
@@ -472,9 +494,13 @@ namespace showPlaylists
             seriesIds.push(seriesId)
             pools[seriesId] = copyEpisodeArray(eligible)
             decks[seriesId] = refillShowDeck(pools[seriesId])
+            poolSummaries.push(showPoolLabel(seriesEpisodes[seriesId], seriesId) + "=" + StrI(eligible.count()).Trim())
         end for
 
-        if seriesIds.count() = 0 then return queue
+        if seriesIds.count() = 0
+            print "[ShowShuffle] eligible pools: none; first pick="
+            return queue
+        end if
 
         lastSeries = ""
         emptyPasses = 0
@@ -524,7 +550,32 @@ namespace showPlaylists
             end if
         end while
 
+        firstPick = ""
+        if queue.count() > 0
+            firstPick = chainLookupReturn(queue[0], "SeriesName", "")
+            if not isValidAndNotEmpty(firstPick)
+                firstPick = seriesKey(queue[0])
+            end if
+        end if
+        poolSummary = ""
+        for each summary in poolSummaries
+            if poolSummary <> "" then poolSummary = poolSummary + ", "
+            poolSummary = poolSummary + summary
+        end for
+        print "[ShowShuffle] eligible pools: "; poolSummary; "; first pick="; firstPick
+
         return queue
+    end function
+
+    function showPoolLabel(episodes as object, seriesId as string) as string
+        if isValid(episodes)
+            for each episode in episodes
+                seriesName = chainLookupReturn(episode, "SeriesName", "")
+                if isValidAndNotEmpty(seriesName) then return seriesName
+            end for
+        end if
+        if isValidAndNotEmpty(seriesId) then return seriesId
+        return "show"
     end function
 
     function fetchEpisodesBySeries(seriesIds as object) as object
@@ -537,6 +588,7 @@ namespace showPlaylists
                 isMissing: false,
                 enableTotalRecordCount: false,
                 enableUserData: true,
+                fields: "SeriesName,ParentIndexNumber,UserData",
                 limit: MAX_EPISODES_PER_SHOW
             })
 

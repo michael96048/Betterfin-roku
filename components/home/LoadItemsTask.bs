@@ -752,6 +752,7 @@ function loadRecommendedForYou() as object
         SortBy: "DatePlayed",
         SortOrder: "Descending",
         Limit: 10,
+        Fields: "RunTimeTicks,ProductionYear",
         EnableTotalRecordCount: false
     })
     if isChainValid(played, "Items")
@@ -768,6 +769,7 @@ function loadRecommendedForYou() as object
         SortBy: "DatePlayed",
         SortOrder: "Descending",
         Limit: 5,
+        Fields: "RunTimeTicks,ProductionYear",
         EnableTotalRecordCount: false
     })
     if isChainValid(favorites, "Items")
@@ -776,11 +778,14 @@ function loadRecommendedForYou() as object
         end for
     end if
 
+    seeds = preferFeatureLengthMovieSeeds(seeds)
     if seeds.count() = 0 then return results
 
-    collected = []
+    movieResults = []
+    seriesResults = []
     seen = {}
-    fields = "PrimaryImageAspectRatio,Overview,Genres,CommunityRating,UserData"
+    seedCounts = {}
+    fields = "PrimaryImageAspectRatio,Overview,Genres,CommunityRating,UserData,ProductionYear,RunTimeTicks"
 
     recommendations = api.movies.GetRecommendations({
         userId: userId,
@@ -791,14 +796,12 @@ function loadRecommendedForYou() as object
     if isValid(recommendations)
         for each category in recommendations
             seedName = chainLookupReturn(category, "BaselineItemName", "")
-            reasonKind = "watched"
-            if isStringEqual(chainLookupReturn(category, "RecommendationType", ""), "SimilarToLikedItem")
-                reasonKind = "liked"
-            end if
+            reasonKind = chainLookupReturn(category, "RecommendationType", "SimilarToRecentlyPlayed")
             reason = recommendationReason(reasonKind, seedName)
+            seedKey = "category:" + LCase(reasonKind) + ":" + LCase(seedName)
             items = chainLookupReturn(category, "Items", [])
             for each item in items
-                collected = appendRecommendation(collected, seen, item, reason, resumeIds)
+                movieResults = appendRecommendation(movieResults, seen, item, reason, resumeIds, seedCounts, seedKey, 12)
             end for
         end for
     end if
@@ -819,12 +822,17 @@ function loadRecommendedForYou() as object
         usedSeeds++
         if not isChainValid(similar, "Items") then continue for
         reason = recommendationReason(seedInfo.kind, seedName)
+        seedKey = "seed:" + LCase(seedId)
         for each item in similar.Items
-            collected = appendRecommendation(collected, seen, item, reason, resumeIds)
+            if isStringEqual(recommendationItemType(item), "series")
+                seriesResults = appendRecommendation(seriesResults, seen, item, reason, resumeIds, seedCounts, seedKey, 12)
+            else
+                movieResults = appendRecommendation(movieResults, seen, item, reason, resumeIds, seedCounts, seedKey, 12)
+            end if
         end for
     end for
 
-    for each entry in interleaveRecommendations(collected)
+    for each entry in combineRecommendationPools(movieResults, seriesResults)
         results.push(recommendationHomeData(entry.item, entry.reason))
     end for
 

@@ -133,21 +133,16 @@ sub init()
     m.autoQualityPlaybackStarted = false
     m.autoQualityBufferStartedAt = 0
     m.autoQualityStallTimes = []
-    m.autoQualityBufferTimer = createObject("roSGNode", "Timer")
-    m.autoQualityBufferTimer.duration = 1
-    m.autoQualityBufferTimer.repeat = true
+    m.autoQualityBufferTimer = m.top.findNode("autoQualityBufferTimer")
     m.autoQualityBufferTimer.observeField("fire", "onAutoQualityBufferTick")
     resetSessionAutoQuality()
-    m.autoQualityTimer = createObject("roSGNode", "Timer")
-    m.autoQualityTimer.duration = 5
-    m.autoQualityTimer.repeat = true
+    m.autoQualityTimer = m.top.findNode("autoQualityTimer")
     m.autoQualityTimer.observeField("fire", "onAutoQualityTick")
     m.autoQualityToast = m.top.findNode("autoQualityToast")
     m.autoQualityToastLabel = m.top.findNode("autoQualityToastLabel")
-    m.autoQualityToastTimer = createObject("roSGNode", "Timer")
-    m.autoQualityToastTimer.duration = 5
-    m.autoQualityToastTimer.repeat = false
+    m.autoQualityToastTimer = m.top.findNode("autoQualityToastTimer")
     m.autoQualityToastTimer.observeField("fire", "hideAutoQualityToast")
+    m.autoQualityArmedLogged = false
     m.lastBufferError = 0 ' Timestamp of last buffering error
 
     if m.global.session.user.settings["ui.design.hideclock"] = true
@@ -1683,6 +1678,7 @@ sub onState(msg)
             resetSessionAutoQuality()
             m.autoQualityPlaybackStarted = false
             m.autoQualityStallTimes = []
+            m.autoQualityArmedLogged = false
         end if
     else if isStringEqual(m.top.state, MediaPlaybackState.FINISHED)
         m.playbackTimer.control = "stop"
@@ -1691,6 +1687,7 @@ sub onState(msg)
         restoreKeptWatchAnchor()
         stopAutoQualityMonitor()
         resetSessionAutoQuality()
+        m.autoQualityArmedLogged = false
     end if
 end sub
 
@@ -1709,6 +1706,20 @@ end sub
 sub startAutoQualityBufferWatch()
     if m.autoQualityBufferStartedAt <= 0
         m.autoQualityBufferStartedAt = CreateObject("roDateTime").AsSeconds()
+    end if
+    if m.autoQualityArmedLogged <> true
+        m.autoQualityArmedLogged = true
+        enabled = autoQualitySettingEnabled(chainLookupReturn(m.global.session, "user.settings.`playback.autoQuality`", true), true)
+        if m.global.autoQualitySessionEnabled = "true" or m.global.autoQualitySessionEnabled = "false"
+            enabled = (m.global.autoQualitySessionEnabled = "true")
+        end if
+        scope = chainLookupReturn(m.global.session, "user.settings.`playback.autoQuality.scope`", "lanOriginal")
+        reportedStreamBitrate = 0
+        if isValid(m.top.streamInfo) and isValid(m.top.streamInfo.streamBitrate)
+            reportedStreamBitrate = m.top.streamInfo.streamBitrate
+        end if
+        streamBitrate = currentPlayingBitrateOrFallback(reportedStreamBitrate, mediaSourceBitrate(m.top.content), m.global.sessionMaxStreamingBitrate, true)
+        print "[AutoQuality] armed enabled="; enabled; " scope="; scope; " streamBitrate="; streamBitrate
     end if
     if isValid(m.autoQualityBufferTimer)
         m.autoQualityBufferTimer.control = "start"
@@ -1731,7 +1742,7 @@ sub onAutoQualityTick()
 end sub
 
 sub toggleSessionAutoQuality()
-    currentlyEnabled = chainLookupReturn(m.global.session, "user.settings.`playback.autoQuality`", true)
+    currentlyEnabled = autoQualitySettingEnabled(chainLookupReturn(m.global.session, "user.settings.`playback.autoQuality`", true), true)
     if m.global.autoQualitySessionEnabled = "true" or m.global.autoQualitySessionEnabled = "false"
         currentlyEnabled = (m.global.autoQualitySessionEnabled = "true")
     end if
@@ -1998,6 +2009,9 @@ sub bufferCheck(msg)
 
             ' Attempt to retry playback up to REPLAY_RETRIES times
             if m.playbackRetries < REPLAY_RETRIES
+                maybeStepDownAutoQuality()
+                if m.autoQualityReloading = true then return
+
                 m.playbackRetries = m.playbackRetries + 1
                 m.lastBufferError = currentTime
                 print "Buffering stalled - retry attempt " + m.playbackRetries.ToStr() + " of " + REPLAY_RETRIES.ToStr()

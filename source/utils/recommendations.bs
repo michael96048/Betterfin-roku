@@ -18,6 +18,31 @@ function recommendationItemType(item as object) as string
     return ""
 end function
 
+function recommendationTitleYearKey(item as object) as string
+    if not isValid(item) then return ""
+
+    name = item.LookupCI("Name")
+    if not isValidAndNotEmpty(name) then name = item.LookupCI("name")
+    if not isValidAndNotEmpty(name) then return ""
+
+    yearValue = item.LookupCI("ProductionYear")
+    if not isValid(yearValue) then yearValue = item.LookupCI("productionYear")
+
+    year = ""
+    if isValid(yearValue)
+        yearType = type(yearValue)
+        if yearType = "String" or yearType = "roString"
+            year = yearValue.Trim()
+        else if yearType = "Integer" or yearType = "roInt" or yearType = "roInteger" or yearType = "LongInteger"
+            year = StrI(yearValue).Trim()
+        else if yearType = "Float" or yearType = "Double" or yearType = "roFloat"
+            year = StrI(Int(yearValue)).Trim()
+        end if
+    end if
+
+    return LCase(name.Trim()) + "|" + year
+end function
+
 function isRecommendableItem(item as object, resumeIds as object) as boolean
     itemType = recommendationItemType(item)
     if itemType <> "movie" and itemType <> "series" then return false
@@ -33,22 +58,47 @@ end function
 
 function recommendationReason(kind as string, seedName as string) as string
     if not isValidAndNotEmpty(seedName) then return ""
-    if isStringEqual(kind, "liked")
+    if isStringEqual(kind, "HasDirector") or isStringEqual(kind, "HasLikedDirector")
+        return tr("Directed by") + " " + seedName
+    else if isStringEqual(kind, "HasActor") or isStringEqual(kind, "HasLikedActor")
+        return tr("Starring") + " " + seedName
+    else if isStringEqual(kind, "SimilarToLikedItem") or isStringEqual(kind, "liked")
         return tr("Because you liked") + " " + seedName
-    end if
-    if isStringEqual(kind, "similar")
+    else if isStringEqual(kind, "SimilarToRecentlyPlayed") or isStringEqual(kind, "watched")
+        return tr("Because you watched") + " " + seedName
+    else if isStringEqual(kind, "similar")
         return tr("Similar to") + " " + seedName
     end if
     return tr("Because you watched") + " " + seedName
 end function
 
-function appendRecommendation(results as object, seen as object, item as object, reason as string, resumeIds as object) as object
-    if results.count() >= 18 then return results
+function recommendationSeedCount(seedCounts as object, seedKey as string) as integer
+    if not isValid(seedCounts) or not isValidAndNotEmpty(seedKey) then return 0
+    if not seedCounts.DoesExist(seedKey) then return 0
+    current = seedCounts[seedKey]
+    if not isValid(current) then return 0
+    return current
+end function
+
+function appendRecommendation(results as object, seen as object, item as object, reason as string, resumeIds as object, seedCounts = invalid as object, seedKey = "" as string, poolLimit = 12 as integer) as object
+    if results.count() >= poolLimit then return results
     if not isRecommendableItem(item, resumeIds) then return results
 
     itemId = LCase(recommendationItemId(item))
     if seen.DoesExist(itemId) then return results
+
+    titleKey = recommendationTitleYearKey(item)
+    if titleKey <> "" and seen.DoesExist("title:" + titleKey) then return results
+
+    if isValid(seedCounts) and isValidAndNotEmpty(seedKey)
+        if recommendationSeedCount(seedCounts, seedKey) >= 3 then return results
+    end if
+
     seen[itemId] = true
+    if titleKey <> "" then seen["title:" + titleKey] = true
+    if isValid(seedCounts) and isValidAndNotEmpty(seedKey)
+        seedCounts[seedKey] = recommendationSeedCount(seedCounts, seedKey) + 1
+    end if
 
     entry = {
         item: item,
@@ -57,6 +107,35 @@ function appendRecommendation(results as object, seen as object, item as object,
     }
     results.push(entry)
     return results
+end function
+
+function isFeatureLengthMovieSeed(item as object) as boolean
+    if recommendationItemType(item) <> "movie" then return true
+    runtime = chainLookupReturn(item, "RunTimeTicks", 0)
+    if not isValid(runtime) then return false
+    return runtime >= 12000000000&
+end function
+
+function preferFeatureLengthMovieSeeds(seeds as object) as object
+    ordered = []
+    shorts = []
+    if not isValid(seeds) then return ordered
+
+    for each seedInfo in seeds
+        seedItem = invalid
+        if isValid(seedInfo) then seedItem = seedInfo.item
+        if isFeatureLengthMovieSeed(seedItem)
+            ordered.push(seedInfo)
+        else
+            shorts.push(seedInfo)
+        end if
+    end for
+
+    for each seedInfo in shorts
+        ordered.push(seedInfo)
+    end for
+
+    return ordered
 end function
 
 function interleaveRecommendations(entries as object) as object
@@ -88,4 +167,19 @@ function interleaveRecommendations(entries as object) as object
     end while
 
     return mixed
+end function
+
+function combineRecommendationPools(movieResults as object, seriesResults as object) as object
+    combined = []
+    if isValid(movieResults)
+        for each entry in movieResults
+            combined.push(entry)
+        end for
+    end if
+    if isValid(seriesResults)
+        for each entry in seriesResults
+            combined.push(entry)
+        end for
+    end if
+    return interleaveRecommendations(combined)
 end function

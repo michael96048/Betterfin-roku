@@ -2911,5 +2911,13 @@
             <source>Similar to</source>
             <translation>Similar to</translation>
         </message>
+        <message>
+            <source>Directed by</source>
+            <translation>Directed by</translation>
+        </message>
+        <message>
+            <source>Starring</source>
+            <translation>Starring</translation>
+        </message>
     </context>
 </TS>

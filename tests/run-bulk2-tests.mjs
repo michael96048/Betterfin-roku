@@ -452,8 +452,8 @@ const seriesDetailsSource = read("components/tvshows/TVSeriesDetails.bs");
 assert(!movieDetailsSource.includes("watchState."), "Movie details route watch-state actions through Main");
 assert(!seriesDetailsSource.includes("watchState."), "Series details route watch-state actions through Main");
 
-assert(read("manifest").includes("build_version=8"), "manifest build version is 8");
-assert(read("source/utils/globals.bs").includes('displayVersion: "0.1.0-alpha.8"'), "About screen displays 0.1.0-alpha.8");
+assert(read("manifest").includes("build_version=9"), "manifest build version is 9");
+assert(read("source/utils/globals.bs").includes('displayVersion: "0.1.0-alpha.9"'), "About screen displays 0.1.0-alpha.9");
 assert(read("settings/settings.json").includes(`"settingName": "playback.autoQuality",
             "type": "bool",
             "default": "true"`), "Auto Quality defaults to enabled");
@@ -497,16 +497,29 @@ function isRecommendableItem(item, resumeIds) {
   return true;
 }
 function recommendationReason(kind, seedName) {
-  if (kind === "liked") return `Because you liked ${seedName}`;
+  if (kind === "HasDirector" || kind === "HasLikedDirector") return `Directed by ${seedName}`;
+  if (kind === "HasActor" || kind === "HasLikedActor") return `Starring ${seedName}`;
+  if (kind === "SimilarToLikedItem" || kind === "liked") return `Because you liked ${seedName}`;
+  if (kind === "SimilarToRecentlyPlayed" || kind === "watched") return `Because you watched ${seedName}`;
   if (kind === "similar") return `Similar to ${seedName}`;
   return `Because you watched ${seedName}`;
 }
-function collectRecommendations(items, resumeIds) {
-  const seen = new Set();
+function titleYearKey(item) {
+  const name = String(item.Name ?? "").trim().toLowerCase();
+  if (!name) return "";
+  return `${name}|${item.ProductionYear ?? ""}`;
+}
+function collectRecommendations(items, resumeIds, seedCounts = {}, seedKey = "", poolLimit = 12, seen = new Set()) {
   const collected = [];
   for (const item of items) {
-    if (!isRecommendableItem(item, resumeIds) || seen.has(item.Id)) continue;
-    seen.add(item.Id);
+    if (collected.length >= poolLimit) break;
+    if (!isRecommendableItem(item, resumeIds) || seen.has(String(item.Id).toLowerCase())) continue;
+    const titleKey = titleYearKey(item);
+    if (titleKey && seen.has(`title:${titleKey}`)) continue;
+    if (seedKey && (seedCounts[seedKey] ?? 0) >= 3) continue;
+    seen.add(String(item.Id).toLowerCase());
+    if (titleKey) seen.add(`title:${titleKey}`);
+    if (seedKey) seedCounts[seedKey] = (seedCounts[seedKey] ?? 0) + 1;
     collected.push(item);
   }
   return collected;
@@ -527,17 +540,73 @@ function interleaveRecommendations(items) {
 
 const resumeIds = new Set(["resume-1"]);
 const candidates = collectRecommendations([
-  { Id: "m1", Type: "Movie", UserData: { Played: false, PlaybackPositionTicks: 0 } },
-  { Id: "m1", Type: "Movie", UserData: { Played: false, PlaybackPositionTicks: 0 } },
-  { Id: "s1", Type: "Series", UserData: { Played: false, PlaybackPositionTicks: 0 } },
-  { Id: "played", Type: "Movie", UserData: { Played: true, PlaybackPositionTicks: 0 } },
-  { Id: "resume-1", Type: "Movie", UserData: { Played: false, PlaybackPositionTicks: 0 } },
-  { Id: "ep1", Type: "Episode", UserData: { Played: false, PlaybackPositionTicks: 0 } },
+  { Id: "m1", Name: "Movie One", ProductionYear: 2001, Type: "Movie", UserData: { Played: false, PlaybackPositionTicks: 0 } },
+  { Id: "m1", Name: "Movie One", ProductionYear: 2001, Type: "Movie", UserData: { Played: false, PlaybackPositionTicks: 0 } },
+  { Id: "s1", Name: "Show One", ProductionYear: 2010, Type: "Series", UserData: { Played: false, PlaybackPositionTicks: 0 } },
+  { Id: "played", Name: "Played", ProductionYear: 1999, Type: "Movie", UserData: { Played: true, PlaybackPositionTicks: 0 } },
+  { Id: "resume-1", Name: "Resume", ProductionYear: 1998, Type: "Movie", UserData: { Played: false, PlaybackPositionTicks: 0 } },
+  { Id: "ep1", Name: "Episode", ProductionYear: 1997, Type: "Episode", UserData: { Played: false, PlaybackPositionTicks: 0 } },
 ], resumeIds);
 assert(candidates.map((item) => item.Id).join(",") === "m1,s1", "recommendations keep unwatched movies and series, drop duplicates, played items, and Continue Watching");
 assert(recommendationReason("watched", "3 Body Problem") === "Because you watched 3 Body Problem", "watched seeds produce a because-you-watched reason");
 assert(recommendationReason("liked", "8 Mile") === "Because you liked 8 Mile", "favorite seeds produce a because-you-liked reason");
+assert(recommendationReason("HasDirector", "Curtis Hanson") === "Directed by Curtis Hanson", "director recommendation categories use a directed-by label");
+assert(recommendationReason("HasLikedDirector", "Curtis Hanson") === "Directed by Curtis Hanson", "liked-director recommendation categories use a directed-by label");
+assert(recommendationReason("HasActor", "Kim Basinger") === "Starring Kim Basinger", "actor recommendation categories use a starring label");
+assert(recommendationReason("HasLikedActor", "Kim Basinger") === "Starring Kim Basinger", "liked-actor recommendation categories use a starring label");
+assert(recommendationReason("SimilarToLikedItem", "8 Mile") === "Because you liked 8 Mile", "liked-item recommendation categories keep the because-you-liked label");
+assert(recommendationReason("SimilarToRecentlyPlayed", "3 Body Problem") === "Because you watched 3 Body Problem", "recently played recommendation categories keep the because-you-watched label");
 assert(interleaveRecommendations(candidates).map((item) => item.Type).join(",") === "Movie,Series", "recommendations interleave movies and series");
+
+const editionDupes = collectRecommendations([
+  { Id: "edition-a", Name: " L.A. Confidential ", ProductionYear: 1997, Type: "Movie", UserData: { Played: false, PlaybackPositionTicks: 0 } },
+  { Id: "edition-b", Name: "l.a. confidential", ProductionYear: 1997, Type: "Movie", UserData: { Played: false, PlaybackPositionTicks: 0 } },
+], resumeIds);
+assert(editionDupes.map((item) => item.Id).join(",") === "edition-a", "recommendations dedupe the same title and year across different Jellyfin IDs");
+
+const seedCounts = {};
+const flooded = collectRecommendations([
+  { Id: "short-1", Name: "Short Match 1", ProductionYear: 2020, Type: "Movie", UserData: { Played: false, PlaybackPositionTicks: 0 } },
+  { Id: "short-2", Name: "Short Match 2", ProductionYear: 2020, Type: "Movie", UserData: { Played: false, PlaybackPositionTicks: 0 } },
+  { Id: "short-3", Name: "Short Match 3", ProductionYear: 2020, Type: "Movie", UserData: { Played: false, PlaybackPositionTicks: 0 } },
+  { Id: "short-4", Name: "Short Match 4", ProductionYear: 2020, Type: "Movie", UserData: { Played: false, PlaybackPositionTicks: 0 } },
+], resumeIds, seedCounts, "seed:short-film");
+assert(flooded.length === 3, "a single recommendation seed contributes at most 3 items");
+
+const moviePool = Array.from({ length: 12 }, (_, index) => ({ Id: `movie-${index}`, Type: "Movie" }));
+const seriesPool = Array.from({ length: 12 }, (_, index) => ({ Id: `series-${index}`, Type: "Series" }));
+const balanced = interleaveRecommendations([...moviePool, ...seriesPool]);
+assert(balanced.length === 18, "balanced recommendations fill 18 slots");
+assert(balanced.filter((item) => item.Type === "Movie").length === 9, "movie recommendations cannot starve TV series out of the row");
+assert(balanced.filter((item) => item.Type === "Series").length === 9, "series recommendations keep half the row when both pools are full");
+const movieHeavy = interleaveRecommendations([...moviePool, { Id: "series-only", Type: "Series" }]);
+assert(movieHeavy.filter((item) => item.Type === "Series").length === 1, "unused movie slots fill from the series pool");
+assert(movieHeavy.length === 13, "a short series pool still leaves remaining movie slots available");
+
+function preferFeatureLengthMovieSeeds(seeds) {
+  const feature = [];
+  const shorts = [];
+  for (const seed of seeds) {
+    if (seed.Type === "Movie" && (seed.RunTimeTicks ?? 0) < 12000000000) shorts.push(seed);
+    else feature.push(seed);
+  }
+  return [...feature, ...shorts];
+}
+assert(preferFeatureLengthMovieSeeds([
+  { Id: "short", Type: "Movie", RunTimeTicks: 4800000000 },
+  { Id: "feature", Type: "Movie", RunTimeTicks: 12000000000 },
+  { Id: "series", Type: "Series", RunTimeTicks: 2400000000 },
+]).map((item) => item.Id).join(",") === "feature,series,short", "feature-length movie seeds rank ahead of short films");
+
+const recommendationsSource = read("source/utils/recommendations.bs");
+assert(recommendationsSource.includes('tr("Directed by")'), "recommendation reasons include directed-by labels");
+assert(recommendationsSource.includes('tr("Starring")'), "recommendation reasons include starring labels");
+assert(recommendationsSource.includes("recommendationTitleYearKey"), "recommendations dedupe by normalized title and year");
+assert(recommendationsSource.includes("if recommendationSeedCount(seedCounts, seedKey) >= 3 then return results"), "recommendations cap each seed at 3 items");
+assert(read("components/home/LoadItemsTask.bs").includes("combineRecommendationPools(movieResults, seriesResults)"), "Recommended For You combines separate movie and series pools");
+assert(read("components/home/LoadItemsTask.bs").includes("preferFeatureLengthMovieSeeds(seeds)"), "Recommended For You prefers feature-length movie seeds");
+assert(read("locale/en_US/translations.ts").includes("<source>Directed by</source>"), "Directed by is translated");
+assert(read("locale/en_US/translations.ts").includes("<source>Starring</source>"), "Starring is translated");
 
 function collectSeriesIdsFromPlaylistItems(items) {
   const ids = [];
@@ -591,5 +660,91 @@ assert(read("components/video/VideoPlayerView.bs").includes("m.autoQualityReload
 assert(read("components/settings/settings.xml").includes('itemSize="[1020, 54]"'), "Settings radio options use the full right-panel width");
 assert(read("components/settings/settings.xml").includes('itemSize="[585, 54]"'), "Settings menu labels use a wider left column");
 assert(read("components/video/VideoPlayerView.xml").includes('width="1400"'), "Auto Quality toast is wide enough for the full session-only message");
+
+const videoPlayerXml = read("components/video/VideoPlayerView.xml");
+assert(videoPlayerXml.includes('<timer id="autoQualityBufferTimer" repeat="true" duration="1" />'), "Auto Quality buffer timer is declared in VideoPlayerView XML");
+assert(videoPlayerXml.includes('<timer id="autoQualityTimer" repeat="true" duration="5" />'), "Auto Quality monitor timer is declared in VideoPlayerView XML");
+assert(videoPlayerXml.includes('<timer id="autoQualityToastTimer" repeat="false" duration="5" />'), "Auto Quality toast timer is declared in VideoPlayerView XML");
+assert(videoPlayerSource.includes('m.top.findNode("autoQualityBufferTimer")'), "VideoPlayerView looks up the XML Auto Quality buffer timer");
+assert(!videoPlayerSource.includes('createObject("roSGNode", "Timer")'), "VideoPlayerView does not create unparented Auto Quality timers");
+assert(videoPlayerSource.includes("maybeStepDownAutoQuality()"), "bufferCheck can step Auto Quality down before a same-bitrate retry");
+assert(videoPlayerSource.includes("if m.autoQualityReloading = true then return"), "bufferCheck returns immediately after an Auto Quality reload starts");
+assert(videoPlayerSource.includes("[AutoQuality] armed enabled="), "Auto Quality logs one armed diagnostic line per playback session");
+assert(autoQualitySource.includes('"`playback.bitrate.maxlimited`"'), "configuredMaxStreamingBitrate reads the dotted maxlimited setting with backticks");
+assert(autoQualitySource.includes('"`playback.bitrate.limit`"'), "configuredMaxStreamingBitrate reads the dotted bitrate limit with backticks");
+assert(autoQualitySource.includes('"user.settings.`playback.autoQuality`"'), "Auto Quality enablement reads the dotted autoQuality setting with backticks");
+assert(autoQualitySource.includes('"user.settings.`playback.autoQuality.scope`"'), "Auto Quality scope reads the dotted scope setting with backticks");
+assert(autoQualitySource.includes("function autoQualitySettingEnabled("), "Auto Quality accepts boolean and string setting values");
+
+function autoQualitySettingEnabled(value, defaultValue = true) {
+  if (value === true || value === false) return value;
+  if (typeof value === "string") {
+    const lowered = value.trim().toLowerCase();
+    if (lowered === "true") return true;
+    if (lowered === "false") return false;
+  }
+  return defaultValue;
+}
+assert(autoQualitySettingEnabled(true) === true, "boolean true keeps Auto Quality enabled");
+assert(autoQualitySettingEnabled(false) === false, "boolean false disables Auto Quality");
+assert(autoQualitySettingEnabled("true") === true, "string true keeps Auto Quality enabled");
+assert(autoQualitySettingEnabled("false") === false, "string false disables Auto Quality");
+assert(autoQualitySettingEnabled("TRUE") === true, "uppercase string true keeps Auto Quality enabled");
+
+function playedEpisodeSeconds(episode, nowSeconds) {
+  const raw = episode?.UserData?.LastPlayedDate;
+  if (raw) {
+    const parsed = Date.parse(raw);
+    if (!Number.isNaN(parsed) && parsed > 0) return Math.floor(parsed / 1000);
+  }
+  if (episode?.UserData?.Played === true || episode?.UserData?.Played === "true") return nowSeconds;
+  return episode.lastPlayedSeconds ?? 0;
+}
+function recentlyPlayedEligible(episodes, nowSeconds) {
+  const regular = [];
+  const cooled = [];
+  for (const episode of episodes ?? []) {
+    if (!episode || episode.ParentIndexNumber === 0) continue;
+    regular.push(episode);
+    const played = playedEpisodeSeconds(episode, nowSeconds);
+    if (played <= 0 || nowSeconds - played >= 30 * 86400) cooled.push(episode);
+  }
+  if (cooled.length > 0) return cooled;
+  if (regular.length === 0) return regular;
+  return [...regular].sort((a, b) => playedEpisodeSeconds(a, nowSeconds) - playedEpisodeSeconds(b, nowSeconds)).slice(0, 10);
+}
+function recentlyPlayedFairPools(seriesEpisodes, nowSeconds) {
+  const seriesIds = [];
+  const pools = {};
+  for (const [seriesId, episodes] of Object.entries(seriesEpisodes)) {
+    const eligible = recentlyPlayedEligible(episodes, nowSeconds);
+    if (eligible.length === 0) continue;
+    seriesIds.push(seriesId);
+    pools[seriesId] = eligible;
+  }
+  return { seriesIds, pools };
+}
+
+const nowSeconds = Math.floor(Date.now() / 1000);
+const playedToday = new Date(nowSeconds * 1000).toISOString();
+const fiveShowPlaylist = {
+  showA: [{ id: "a1", SeriesId: "showA", SeriesName: "Show A", ParentIndexNumber: 1, UserData: { Played: false } }],
+  showB: [{ id: "b1", SeriesId: "showB", SeriesName: "Show B", ParentIndexNumber: 1, UserData: { Played: false } }],
+  showC: [{ id: "c1", SeriesId: "showC", SeriesName: "Show C", ParentIndexNumber: 1, UserData: { Played: false } }],
+  showD: [{ id: "d1", SeriesId: "showD", SeriesName: "Show D", ParentIndexNumber: 1, UserData: { Played: true, LastPlayedDate: playedToday } }],
+  showE: [{ id: "e1", SeriesId: "showE", SeriesName: "Show E", ParentIndexNumber: 1, UserData: { Played: true } }],
+};
+const fairPools = recentlyPlayedFairPools(fiveShowPlaylist, nowSeconds);
+assert(fairPools.seriesIds.join(",") === "showA,showB,showC,showD,showE", "a 5-show playlist keeps recently played shows in the fair pool");
+assert(Object.values(fairPools.pools).every((pool) => pool.length > 0), "recently played shows still return fallback episodes");
+
+const firstPickCounts = { showA: 0, showB: 0, showC: 0, showD: 0, showE: 0 };
+for (let i = 0; i < 5000; i += 1) {
+  const pick = fairPools.seriesIds[Math.floor(Math.random() * fairPools.seriesIds.length)];
+  firstPickCounts[pick] += 1;
+}
+assert(Object.values(firstPickCounts).every((count) => count > 700), "each of 5 shows, including recently played ones, keeps roughly equal first-slot odds");
+assert(read("source/utils/showPlaylists.bs").includes("[ShowShuffle] eligible pools:"), "Shuffle Shows logs eligible pool sizes and the first pick");
+assert(read("source/utils/showPlaylists.bs").includes("UserData.Played"), "played episodes with a missing LastPlayedDate still enter the cooldown fallback");
 
 console.log("All bulk build 2 tests passed");
