@@ -481,8 +481,8 @@ const seriesDetailsSource = read("components/tvshows/TVSeriesDetails.bs");
 assert(!movieDetailsSource.includes("watchState."), "Movie details route watch-state actions through Main");
 assert(!seriesDetailsSource.includes("watchState."), "Series details route watch-state actions through Main");
 
-assert(read("manifest").includes("build_version=11"), "manifest build version is 11");
-assert(read("source/utils/globals.bs").includes('displayVersion: "0.1.0-beta.2"'), "About screen displays 0.1.0-beta.2");
+assert(read("manifest").includes("build_version=12"), "manifest build version is 12");
+assert(read("source/utils/globals.bs").includes('displayVersion: "0.1.0-beta.3"'), "About screen displays 0.1.0-beta.3");
 assert(read("settings/settings.json").includes(`"settingName": "playback.autoQuality",
             "type": "bool",
             "default": "true"`), "Auto Quality defaults to enabled");
@@ -819,6 +819,34 @@ assert(read("source/utils/showPlaylists.bs").includes("UserData.Played"), "playe
 assert(read("package.json").includes("zip -9 -r ../../betterfin-roku.zip . -x '*.map'"), "sideload packaging uses max compression and omits source maps");
 assert(read("source/static/whatsNew/0.1.10.json").includes("0.1.0-beta.1"), "What's New includes the beta.1 notes");
 assert(read("source/static/whatsNew/0.1.11.json").includes("0.1.0-beta.2"), "What's New includes the beta.2 notes");
+assert(read("source/static/whatsNew/0.1.12.json").includes("0.1.0-beta.3"), "What's New includes the beta.3 notes");
+
+const keyboardSources = [
+  "components/config/FormList.bs",
+  "components/config/SetServerScreen.bs",
+  "components/ItemGrid/LibraryFilterDialog.bs",
+  "components/data/SceneManager.bs",
+];
+for (const file of keyboardSources) {
+  const source = read(file);
+  assert(source.includes('createObject("roSGNode", "StandardKeyboardDialog")'), `${file} creates StandardKeyboardDialog`);
+  assert(!source.includes('createObject("roSGNode", "KeyboardDialog")'), `${file} does not create legacy KeyboardDialog`);
+  assert(source.includes("keyboardDomain"), `${file} sets a StandardKeyboardDialog keyboardDomain`);
+}
+assert(read("components/SearchBox.bs").includes('voiceEntryType = "generic"'), "Search voice entry uses the generic dictation domain");
+assert(read("components/SearchBox.bs").includes("voiceEnabled = true"), "Search text box stays voice enabled");
+assert(read("bsconfig.json").includes("locale/en_US/**/*.*"), "package includes the supported en_US locale");
+assert(!read("bsconfig.json").includes("locale/**/*.*"), "package no longer copies every locale folder");
+for (const locale of ["ar", "ca", "fr", "ka", "pl", "sv", "th", "tr", "zh_Hans"]) {
+  assert(!read("bsconfig.json").includes(`locale/${locale}/`), `package excludes unsupported locale ${locale}`);
+}
+assert(read("source/Main.bs").includes('CreateObject("roAppMemoryMonitor")'), "Main creates roAppMemoryMonitor");
+assert(read("source/Main.bs").includes("EnableMemoryWarningEvent(true)"), "Main enables memory warning events");
+assert(read("source/Main.bs").includes("m.memoryMonitor.EnableLowGeneralMemoryEvent(true)"), "Main enables app memory monitor low-memory events");
+assert(read("source/MainEventHandlers.bs").includes("GetMemoryLimitPercent()"), "memory reporting reads GetMemoryLimitPercent");
+assert(read("source/MainEventHandlers.bs").includes("GetChannelAvailableMemory()"), "memory reporting reads GetChannelAvailableMemory");
+assert(read("source/MainEventHandlers.bs").includes("GetChannelMemoryLimit()"), "memory reporting reads GetChannelMemoryLimit");
+assert(read("source/MainEventHandlers.bs").includes("trimInMemoryCaches()"), "low memory trims in-memory caches");
 
 function compactRecommendationCacheEntry(item, reason) {
   return {

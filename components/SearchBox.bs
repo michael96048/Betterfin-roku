@@ -13,6 +13,7 @@ sub init()
     m.searchText.textEditBox.hintText = tr("Search")
     m.searchText.keyGrid.keyDefinitionUri = "pkg:/components/data/CustomAddressKDF.json"
     m.searchText.textEditBox.voiceEnabled = true
+    m.searchText.textEditBox.voiceEntryType = "generic"
     m.searchText.textEditBox.active = true
     m.searchText.ObserveField("text", "searchMedias")
     m.searchRow = m.top.findNode("searchRow")

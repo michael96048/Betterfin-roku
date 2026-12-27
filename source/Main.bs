@@ -112,6 +112,14 @@ sub Main (args as dynamic) as void
     device.EnableLowGeneralMemoryEvent(true)
     device.EnableCodecCapChangedEvent(true)
 
+    m.memoryMonitor = CreateObject("roAppMemoryMonitor")
+    if isValid(m.memoryMonitor)
+        m.memoryMonitor.setMessagePort(m.port)
+        m.memoryMonitor.EnableMemoryWarningEvent(true)
+        m.memoryMonitor.EnableLowGeneralMemoryEvent(true)
+        reportAppMemoryStatus("startup")
+    end if
+
     ' Check if we were sent content to play with the startup command (Deep Link)
     onDeepLinkingEvent(args)
 
@@ -220,6 +228,8 @@ sub Main (args as dynamic) as void
             onStateEvent(msg)
         else if type(msg) = "roDeviceInfoEvent"
             onRoDeviceInfoEvent(msg)
+        else if type(msg) = "roAppMemoryMonitorEvent" or type(msg) = "roAppMemoryNotificationEvent"
+            onAppMemoryMonitorEvent(msg)
         else if type(msg) = "roInputEvent"
             if msg.IsInput()
                 info = msg.GetInfo()

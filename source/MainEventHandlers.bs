@@ -1648,6 +1648,7 @@ sub onRoDeviceInfoEvent(msg)
 
     if isValid(event.generalMemoryLevel)
         print "event.generalMemoryLevel = ", event.generalMemoryLevel
+        trimInMemoryCaches()
         return
     end if
 
@@ -1669,6 +1670,47 @@ sub onRoDeviceInfoEvent(msg)
         postTask.apiUrl = "/Sessions/Capabilities/Full"
         postTask.control = "RUN"
         return
+    end if
+end sub
+
+sub onAppMemoryMonitorEvent(msg)
+    info = invalid
+    if isValid(msg) then info = msg.GetInfo()
+    if isValid(info) and isValid(info.LookupCI("memoryUsagePercent"))
+        print "[Memory] event memoryUsagePercent="; info.LookupCI("memoryUsagePercent")
+    end if
+    reportAppMemoryStatus("event")
+    trimInMemoryCaches()
+end sub
+
+sub reportAppMemoryStatus(reason as string)
+    monitor = m.memoryMonitor
+    if not isValid(monitor)
+        monitor = CreateObject("roAppMemoryMonitor")
+    end if
+    if not isValid(monitor) then return
+
+    percent = monitor.GetMemoryLimitPercent()
+    available = monitor.GetChannelAvailableMemory()
+    limits = monitor.GetChannelMemoryLimit()
+
+    percentText = "invalid"
+    if isValid(percent) then percentText = StrI(percent).Trim()
+    availableText = "invalid"
+    if isValid(available) then availableText = StrI(available).Trim()
+
+    limitText = "invalid"
+    if isValid(limits)
+        foreground = limits.LookupCI("maxForegroundMemory")
+        if isValid(foreground) then limitText = StrI(foreground).Trim()
+    end if
+
+    print "[Memory] "; reason; " percent="; percentText; " availableKb="; availableText; " limitKb="; limitText
+end sub
+
+sub trimInMemoryCaches()
+    if isValid(m.global)
+        m.global.searchQueryCache = {}
     end if
 end sub
 
