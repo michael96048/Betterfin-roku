@@ -452,8 +452,8 @@ const seriesDetailsSource = read("components/tvshows/TVSeriesDetails.bs");
 assert(!movieDetailsSource.includes("watchState."), "Movie details route watch-state actions through Main");
 assert(!seriesDetailsSource.includes("watchState."), "Series details route watch-state actions through Main");
 
-assert(read("manifest").includes("build_version=7"), "manifest build version is 7");
-assert(read("source/utils/globals.bs").includes('displayVersion: "0.1.0-alpha.7"'), "About screen displays 0.1.0-alpha.7");
+assert(read("manifest").includes("build_version=8"), "manifest build version is 8");
+assert(read("source/utils/globals.bs").includes('displayVersion: "0.1.0-alpha.8"'), "About screen displays 0.1.0-alpha.8");
 assert(read("settings/settings.json").includes(`"settingName": "playback.autoQuality",
             "type": "bool",
             "default": "true"`), "Auto Quality defaults to enabled");
@@ -538,5 +538,58 @@ assert(candidates.map((item) => item.Id).join(",") === "m1,s1", "recommendations
 assert(recommendationReason("watched", "3 Body Problem") === "Because you watched 3 Body Problem", "watched seeds produce a because-you-watched reason");
 assert(recommendationReason("liked", "8 Mile") === "Because you liked 8 Mile", "favorite seeds produce a because-you-liked reason");
 assert(interleaveRecommendations(candidates).map((item) => item.Type).join(",") === "Movie,Series", "recommendations interleave movies and series");
+
+function collectSeriesIdsFromPlaylistItems(items) {
+  const ids = [];
+  const seen = new Set();
+  for (const item of items) {
+    const type = String(item.Type ?? "").toLowerCase();
+    const seriesId = type === "series" ? item.Id : type === "episode" ? item.SeriesId : "";
+    if (!seriesId) continue;
+    const key = String(seriesId).toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    ids.push(seriesId);
+  }
+  return ids;
+}
+function mergeSeriesIds(primary, extra) {
+  const seen = new Set(primary.map((id) => String(id).toLowerCase()));
+  const merged = [...primary];
+  for (const id of extra) {
+    const key = String(id).toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    merged.push(id);
+  }
+  return merged;
+}
+const nativeItems = [
+  { Type: "Episode", SeriesId: "show-a" },
+  { Type: "Episode", SeriesId: "SHOW-A" },
+  { Type: "Series", Id: "show-b" },
+  { Type: "Movie", Id: "movie-1" },
+  { Type: "Episode", SeriesId: "show-c" },
+];
+assert(collectSeriesIdsFromPlaylistItems(nativeItems).join(",") === "show-a,show-b,show-c", "native playlist episodes and series contribute unique show IDs");
+assert(mergeSeriesIds(["show-a", "show-d"], collectSeriesIdsFromPlaylistItems(nativeItems)).join(",") === "show-a,show-d,show-b,show-c", "native playlist shows merge with Betterfin-managed show IDs");
+assert(read("source/utils/showPlaylists.bs").includes("StartIndex: startIndex"), "native playlist show discovery paginates large playlists");
+assert(read("source/utils/showPlaylists.bs").includes("readNativePlaylistSeriesIds(playlistId)"), "getSeriesIds includes native Jellyfin playlist shows");
+
+function currentPlayingBitrateOrFallback(streamBitrate, mediaBitrate, sessionCap, allowFallback) {
+  let playing = streamBitrate > 0 ? streamBitrate : mediaBitrate;
+  if (playing > 0 && sessionCap > 0 && sessionCap < playing) playing = sessionCap;
+  else if (playing <= 0 && sessionCap > 0) playing = sessionCap;
+  if (playing > 0) return playing;
+  return allowFallback ? 20000000 : 0;
+}
+assert(currentPlayingBitrateOrFallback(0, 0, 0, true) === 20000000, "unknown cold-start bitrate falls back to the top Auto Quality rung");
+assert(nextAutoQualityBitrate(currentPlayingBitrateOrFallback(0, 0, 0, true)) === 10000000, "a zero-bitrate cold start steps down from 20 Mbps to 10 Mbps");
+assert(nextAutoQualityBitrate(10000000) === 6000000, "a reloaded 10 Mbps session can step down again to 6 Mbps");
+assert(read("components/video/VideoPlayerView.bs").includes("mediaSourceBitrate(m.top.content)"), "Auto Quality reads MediaSources bitrate when stream bitrate is still zero");
+assert(read("components/video/VideoPlayerView.bs").includes("m.autoQualityReloading = false"), "Auto Quality clears the reload guard so a later stall can step down again");
+assert(read("components/settings/settings.xml").includes('itemSize="[1020, 54]"'), "Settings radio options use the full right-panel width");
+assert(read("components/settings/settings.xml").includes('itemSize="[585, 54]"'), "Settings menu labels use a wider left column");
+assert(read("components/video/VideoPlayerView.xml").includes('width="1400"'), "Auto Quality toast is wide enough for the full session-only message");
 
 console.log("All bulk build 2 tests passed");

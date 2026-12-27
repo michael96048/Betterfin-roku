@@ -51,8 +51,8 @@
     <timer id="bufferStuckTimer" repeat="true" duration="3" />
     <timer id="bufferCheckTimer" repeat="true" />
     <OSD id="osd" visible="false" />
-    <Rectangle id="autoQualityToast" visible="false" color="0x000000CC" width="980" height="70" translation="[470, 40]">
-      <Label id="autoQualityToastLabel" width="940" height="70" translation="[20, 0]" horizAlign="center" vertAlign="center" font="font:SmallBoldSystemFont" color="0xFFFFFFFF" />
+    <Rectangle id="autoQualityToast" visible="false" color="0x000000CC" width="1400" height="80" translation="[260, 40]">
+      <Label id="autoQualityToastLabel" width="1360" height="80" translation="[20, 0]" horizAlign="center" vertAlign="center" wrap="true" font="font:SmallBoldSystemFont" color="0xFFFFFFFF" />
     </Rectangle>
     <PlaybackCastPopup id="castPopup" visible="false" />
 

@@ -3,6 +3,7 @@
 ' the native Playlists API. Betterfin stores series IDs separately and expands
 ' episodes only when Shuffle Shows builds a playback queue.
 
+import "pkg:/source/api/baserequest.bs"
 import "pkg:/source/api/Image.bs"
 import "pkg:/source/api/sdk.bs"
 import "pkg:/source/enums/ImageType.bs"
@@ -104,15 +105,70 @@ namespace showPlaylists
         }, prefs)
     end function
 
-    function getSeriesIds(playlistId as string) as object
-        if not isValidAndNotEmpty(playlistId) then return []
+    function seriesIdFromPlaylistItem(item as object) as string
+        if not isValid(item) then return ""
 
-        serverIds = readServerIds(playlistId)
-        registryIds = readRegistryIds(playlistId)
+        itemType = LCase(item.LookupCI("Type") ?? "")
+        if itemType = "series"
+            seriesId = item.LookupCI("Id")
+            if isValidAndNotEmpty(seriesId) then return seriesId
+        end if
 
-        merged = uniqueIds(serverIds)
-        for each id in registryIds
-            merged = uniqueIds(merged)
+        if itemType = "episode"
+            seriesId = item.LookupCI("SeriesId")
+            if isValidAndNotEmpty(seriesId) then return seriesId
+        end if
+
+        return ""
+    end function
+
+    function collectSeriesIdsFromPlaylistItems(items as object) as object
+        ids = []
+        if not isValid(items) then return ids
+        for each item in items
+            seriesId = seriesIdFromPlaylistItem(item)
+            if seriesId <> "" then ids.push(seriesId)
+        end for
+        return uniqueIds(ids)
+    end function
+
+    function readNativePlaylistSeriesIds(playlistId as string) as object
+        ids = []
+        if not isValidAndNotEmpty(playlistId) then return ids
+
+        startIndex = 0
+        pageSize = 200
+        pageCount = 0
+        while pageCount < 50
+            resp = APIRequest(Substitute("Playlists/{0}/Items", playlistId), {
+                userId: m.global.session.user.id,
+                Fields: "SeriesId",
+                IncludeItemTypes: "Series,Episode",
+                StartIndex: startIndex,
+                Limit: pageSize,
+                EnableTotalRecordCount: true
+            })
+            data = getJson(resp)
+            pageCount++
+            if not isValid(data) or not isValid(data.Items) or data.Items.Count() = 0 then exit while
+
+            for each seriesId in collectSeriesIdsFromPlaylistItems(data.Items)
+                ids.push(seriesId)
+            end for
+
+            if data.Items.Count() < pageSize then exit while
+            startIndex = startIndex + pageSize
+            total = data.LookupCI("TotalRecordCount")
+            if isValid(total) and startIndex >= total then exit while
+        end while
+
+        return uniqueIds(ids)
+    end function
+
+    function mergeSeriesIds(primary as object, extra as object) as object
+        merged = uniqueIds(primary)
+        if not isValid(extra) then return merged
+        for each id in extra
             alreadyPresent = false
             for each existing in merged
                 if isStringEqual(existing, id)
@@ -122,8 +178,18 @@ namespace showPlaylists
             end for
             if not alreadyPresent then merged.push(id)
         end for
+        return uniqueIds(merged)
+    end function
 
-        merged = uniqueIds(merged)
+    function getSeriesIds(playlistId as string) as object
+        if not isValidAndNotEmpty(playlistId) then return []
+
+        serverIds = readServerIds(playlistId)
+        registryIds = readRegistryIds(playlistId)
+        nativeIds = readNativePlaylistSeriesIds(playlistId)
+
+        merged = mergeSeriesIds(serverIds, registryIds)
+        merged = mergeSeriesIds(merged, nativeIds)
         writeRegistryIds(playlistId, merged)
         return merged
     end function

@@ -1,0 +1,6 @@
+[
+  {
+    "description": "Betterfin 0.1.0-alpha.8 finds every show in a Jellyfin playlist, steps Auto Quality down during cold-start buffering, and stops Settings text from clipping.",
+    "author": "Betterfin"
+  }
+]

@@ -24,7 +24,7 @@
     "description": "Settings relating to playback and supported codec and media types.",
     "children": [
       {
-        "title": "Always Attempt Direct Playing Video Media",
+        "title": "Always Attempt Direct Play",
         "description": "Forces Jellyfin to try direct playing video media, Live TV excluded. Enabling this ignores all other playback support settings and will always first attempt direct playback. It also changes how transcode reason is displayed.",
         "settingName": "attemptDirectPlay",
         "type": "bool",
@@ -38,7 +38,7 @@
         "default": "0"
       },
       {
-        "title": "Attempt Direct Play Anamorphic Video",
+        "title": "Direct Play Anamorphic Video",
         "description": "Newer devices may support direct play of anamorphic video.",
         "settingName": "playback.media.directPlayAnamorphic",
         "type": "bool",
@@ -102,7 +102,7 @@
         ]
       },
       {
-        "title": "Burn in subtitle when transcoding",
+        "title": "Burn In Subtitles",
         "description": "Burn in all subtitles when transcoding is triggered. This ensures subtitle synchronization after transcoding at the cost of reduced transcoding speed.",
         "settingName": "playback.subs.burnin",
         "type": "bool",

@@ -545,8 +545,19 @@ function countPlaylistShows() as integer
     showCount = 0
     if not isValid(m.top.listData) then return showCount
 
+    seen = {}
     for each item in m.top.listData.getChildren(-1, 0)
-        if showPlaylists.isSeriesItem(item) then showCount++
+        seriesId = ""
+        if showPlaylists.isSeriesItem(item)
+            seriesId = item.LookupCI("id")
+        else
+            seriesId = item.LookupCI("SeriesId")
+        end if
+        if not isValidAndNotEmpty(seriesId) then continue for
+        key = LCase(seriesId)
+        if seen.DoesExist(key) then continue for
+        seen[key] = true
+        showCount++
     end for
 
     return showCount

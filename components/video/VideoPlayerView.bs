@@ -1531,6 +1531,10 @@ sub onState(msg)
 
     ' When buffering, start timer to monitor buffering process
     if isStringEqual(m.top.state, MediaPlaybackState.BUFFERING) and m.bufferCheckTimer <> invalid
+        if m.autoQualityReloading = true
+            m.autoQualityReloading = false
+            m.autoQualityBufferStartedAt = 0
+        end if
         startAutoQualityBufferWatch()
         if m.autoQualityPlaybackStarted = true
             m.autoQualityStalls++
@@ -1777,22 +1781,17 @@ sub maybeStepDownAutoQuality()
         end if
     end if
 
-    mediaBitrate = 0
-    if isValid(m.top.content)
-        mediaBitrate = chainLookupReturn(m.top.content, "Bitrate", 0)
-        if mediaBitrate <= 0
-            mediaBitrate = chainLookupReturn(m.top.content, "json.Bitrate", 0)
-        end if
-    end if
-
-    streamBitrate = currentPlayingBitrate(reportedStreamBitrate, mediaBitrate, m.global.sessionMaxStreamingBitrate)
-    if streamBitrate <= 0 then return
+    mediaBitrate = mediaSourceBitrate(m.top.content)
 
     nowSeconds = CreateObject("roDateTime").AsSeconds()
     bufferSeconds = 0
     if m.autoQualityBufferStartedAt > 0
         bufferSeconds = nowSeconds - m.autoQualityBufferStartedAt
     end if
+    allowFallback = bufferSeconds > 0 or m.autoQualityPlaybackStarted <> true
+    streamBitrate = currentPlayingBitrateOrFallback(reportedStreamBitrate, mediaBitrate, m.global.sessionMaxStreamingBitrate, allowFallback)
+    if streamBitrate <= 0 then return
+
     stallsInWindow = countRecentStalls(m.autoQualityStallTimes, nowSeconds, 60)
     bufferingTrigger = shouldStepDownForBuffering(m.autoQualityPlaybackStarted = true, bufferSeconds, stallsInWindow, streamBitrate, m.autoQualityReloading = true)
     measuredTrigger = m.autoQualityPlaybackStarted = true and shouldStepDownAutoQuality(measured, streamBitrate, 0)

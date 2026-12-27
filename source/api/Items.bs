@@ -514,7 +514,8 @@ end function
 function PlaylistItemList(id as string)
     url = Substitute("Playlists/{0}/Items", id)
     resp = APIRequest(url, {
-        "UserId": m.global.session.user.id
+        "UserId": m.global.session.user.id,
+        "Fields": "SeriesId"
     })
 
     results = []
@@ -539,6 +540,7 @@ function PlaylistItemList(id as string)
         tmp.OfficialRating = item.LookupCI("OfficialRating")
         tmp.IndexNumber = item.LookupCI("IndexNumber")
         tmp.seriesname = item.LookupCI("seriesname")
+        tmp.SeriesId = item.LookupCI("SeriesId")
         tmp.SeasonName = item.LookupCI("SeasonName")
         tmp.IndexNumberEnd = item.LookupCI("IndexNumberEnd")
         tmp.ParentIndexNumber = item.LookupCI("ParentIndexNumber")

@@ -66,6 +66,31 @@ function currentPlayingBitrate(streamBitrate as dynamic, mediaBitrate as dynamic
     return 0
 end function
 
+function currentPlayingBitrateOrFallback(streamBitrate as dynamic, mediaBitrate as dynamic, sessionCap as dynamic, allowFallback as boolean) as integer
+    playing = currentPlayingBitrate(streamBitrate, mediaBitrate, sessionCap)
+    if playing > 0 then return playing
+    if allowFallback then return autoQualityLadder()[0]
+    return 0
+end function
+
+function mediaSourceBitrate(content as object) as integer
+    if not isValid(content) then return 0
+
+    bitrate = parsePositiveInt(chainLookupReturn(content, "Bitrate", 0))
+    if bitrate > 0 then return bitrate
+    bitrate = parsePositiveInt(chainLookupReturn(content, "json.Bitrate", 0))
+    if bitrate > 0 then return bitrate
+    sources = chainLookup(content, "json.MediaSources")
+    if not isValid(sources) then sources = chainLookup(content, "mediaSources")
+    if isValid(sources) and GetInterface(sources, "ifArray") <> invalid and sources.count() > 0
+        bitrate = parsePositiveInt(chainLookupReturn(sources[0], "Bitrate", 0))
+        if bitrate > 0 then return bitrate
+    end if
+    bitrate = parsePositiveInt(chainLookupReturn(content, "mediaSource.Bitrate", 0))
+    if bitrate > 0 then return bitrate
+    return 0
+end function
+
 function autoQualityMinimumBitrate() as integer
     return 2000000
 end function

@@ -6,10 +6,10 @@
     <MultiStyleLabel id="version" translation="[95, 1000]" />
 
     <LabelList
-      translation="[120, 250]"
+      translation="[95, 250]"
       id="settingsMenu"
       font="font:SmallSystemFont"
-      itemSize="[510, 54]"
+      itemSize="[585, 54]"
       itemSpacing="[0,10]"
       numRows="11"
       vertFocusAnimationStyle="floatingFocus" />
@@ -18,9 +18,9 @@
 
     <Text id="settingDesc" translation="[730, 270]" width="1065" wrap="true" horizAlign="left" />
 
-    <RadioButtonList id="radioSetting" numRows="6" vertFocusAnimationStyle="floatingFocus" translation="[1034, 510]" />
+    <RadioButtonList id="radioSetting" numRows="6" vertFocusAnimationStyle="floatingFocus" translation="[750, 510]" itemSize="[1020, 54]" />
 
-    <RadioButtonList id="boolSetting" vertFocusAnimationStyle="floatingFocus" translation="[1034, 610]">
+    <RadioButtonList id="boolSetting" vertFocusAnimationStyle="floatingFocus" translation="[750, 610]" itemSize="[1020, 54]">
       <ContentNode role="content">
         <ContentNode title="Disabled" />
         <ContentNode title="Enabled" />

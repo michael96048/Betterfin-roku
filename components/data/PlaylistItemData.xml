@@ -8,6 +8,7 @@
     <field id="IndexNumber" type="integer" />
     <field id="IndexNumberEnd" type="integer" />
     <field id="seriesname" type="string" />
+    <field id="SeriesId" type="string" />
     <field id="SeasonName" type="string" />
     <field id="ParentIndexNumber" type="integer" />
     <field id="ProductionYear" type="integer" />
