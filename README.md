@@ -10,7 +10,7 @@ Betterfin is an independent, unofficial third-party client for Jellyfin servers.
 
 Jellyfin is a trademark of its respective owners. Betterfin uses the Jellyfin name only to describe server compatibility. Each user connects to a Jellyfin server they configure at runtime. This repository does not ship a server URL, credentials, or personal library data.
 
-The Channel Store name and artwork are working placeholders and will be replaced with a distinct, non-infringing identity before store submission.
+The Channel Store name is still a working title. Channel icons, splash screens, and in-app logos now use original Betterfin artwork.
 
 ## Attribution
 
