@@ -4,6 +4,7 @@ import "pkg:/source/enums/MediaStreamType.bs"
 import "pkg:/source/enums/PlaybackMethod.bs"
 import "pkg:/source/utils/config.bs"
 import "pkg:/source/utils/deviceCapabilities.bs"
+import "pkg:/source/utils/autoQuality.bs"
 import "pkg:/source/utils/misc.bs"
 
 sub init()
@@ -26,8 +27,8 @@ function ItemPostPlaybackInfo(id as string)
         "StartTimeTicks": chainLookupReturn(currentItem, "startingPoint", 0),
         "IsPlayback": true,
         "AutoOpenLiveStream": true,
-        "MaxStreamingBitrate": "140000000",
-        "MaxStaticBitrate": "140000000",
+        "MaxStreamingBitrate": activeMaxStreamingBitrate().ToStr(),
+        "MaxStaticBitrate": activeMaxStreamingBitrate().ToStr(),
         "SubtitleStreamIndex": currentView.selectedSubtitle,
         "MediaSourceId": currentItem.id,
         "AudioStreamIndex": currentItem.selectedAudioStreamIndex

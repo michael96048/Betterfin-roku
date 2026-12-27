@@ -11,6 +11,7 @@ import "pkg:/source/enums/String.bs"
 import "pkg:/source/enums/SubtitleSelection.bs"
 import "pkg:/source/enums/TaskControl.bs"
 import "pkg:/source/api/sdk.bs"
+import "pkg:/source/utils/autoQuality.bs"
 import "pkg:/source/utils/watchState.bs"
 import "pkg:/source/enums/TimerControl.bs"
 import "pkg:/source/enums/TransportCommand.bs"
@@ -128,6 +129,13 @@ sub init()
     m.playReported = false
     m.bufferCheckTimer.duration = 30
     m.playbackRetries = 0 ' Track retry attempts for buffering failures
+    m.autoQualityStalls = 0
+    m.autoQualityLastStepAt = 0
+    resetSessionAutoQuality()
+    m.autoQualityTimer = createObject("roSGNode", "Timer")
+    m.autoQualityTimer.duration = 5
+    m.autoQualityTimer.repeat = true
+    m.autoQualityTimer.observeField("fire", "onAutoQualityTick")
     m.lastBufferError = 0 ' Timestamp of last buffering error
 
     if m.global.session.user.settings["ui.design.hideclock"] = true
@@ -525,6 +533,11 @@ end sub
 '
 sub onOSDAction()
     action = LCase(m.osd.action)
+
+    if action = "toggleautoquality"
+        toggleSessionAutoQuality()
+        return
+    end if
 
     if action = "favoritechannel"
         toggleFavoriteChannel()
@@ -1506,6 +1519,8 @@ sub onState(msg)
 
     ' When buffering, start timer to monitor buffering process
     if isStringEqual(m.top.state, MediaPlaybackState.BUFFERING) and m.bufferCheckTimer <> invalid
+        m.autoQualityStalls++
+        maybeStepDownAutoQuality()
         startSpinnerWithPercent(0)
         ' start timer
         if m.attemptDirectPlaySetting and not m.top.content.live
@@ -1613,6 +1628,7 @@ sub onState(msg)
             ReportPlayback()
         end if
         m.playbackTimer.control = "start"
+        startAutoQualityMonitor()
         m.osd.isSeeking = false
         ' If this is a LiveTV session and we haven't yet set the Live TV Start Time (to ignore rebuffering/retries) then set the Live TV Start Time
         if m.top.content.live and m.osd.liveTvStartTime = 0
@@ -1636,12 +1652,77 @@ sub onState(msg)
             m.playReported = false
         end if
         restoreKeptWatchAnchor()
+        stopAutoQualityMonitor()
+        resetSessionAutoQuality()
     else if isStringEqual(m.top.state, MediaPlaybackState.FINISHED)
         m.playbackTimer.control = "stop"
         ReportPlayback("stop")
         m.playReported = false
         restoreKeptWatchAnchor()
+        stopAutoQualityMonitor()
+        resetSessionAutoQuality()
     end if
+end sub
+
+sub startAutoQualityMonitor()
+    if isValid(m.autoQualityTimer)
+        m.autoQualityTimer.control = "start"
+    end if
+end sub
+
+sub stopAutoQualityMonitor()
+    if isValid(m.autoQualityTimer)
+        m.autoQualityTimer.control = "stop"
+    end if
+end sub
+
+sub onAutoQualityTick()
+    maybeStepDownAutoQuality()
+end sub
+
+sub toggleSessionAutoQuality()
+    currentlyEnabled = chainLookupReturn(m.global.session, "user.settings.`playback.autoQuality`", false)
+    if isValid(m.global.autoQualitySessionEnabled)
+        currentlyEnabled = m.global.autoQualitySessionEnabled
+    end if
+    m.global.autoQualitySessionEnabled = not currentlyEnabled
+    status = tr("Auto Quality Off")
+    if m.global.autoQualitySessionEnabled
+        status = tr("Auto Quality On")
+    else
+        resetSessionAutoQuality()
+    end if
+    m.global.sceneManager.callFunc("standardDialog", tr("Auto Quality"), { data: ["<p>" + status + "</p>"] })
+end sub
+
+sub maybeStepDownAutoQuality()
+    if not autoQualityAllowedForCurrentServer() then return
+    if m.top.content <> invalid and m.top.content.live then return
+
+    measured = 0
+    if isValid(m.top.streamInfo) and isValid(m.top.streamInfo.measuredBitrate)
+        measured = m.top.streamInfo.measuredBitrate
+    end if
+
+    streamBitrate = activeMaxStreamingBitrate()
+    if not shouldStepDownAutoQuality(measured, streamBitrate, m.autoQualityStalls) then return
+
+    nowSeconds = CreateObject("roDateTime").AsSeconds()
+    if m.autoQualityLastStepAt > 0 and (nowSeconds - m.autoQualityLastStepAt) < 20 then return
+
+    nextBitrate = nextAutoQualityBitrate(streamBitrate)
+    if nextBitrate >= streamBitrate then return
+
+    m.global.sessionMaxStreamingBitrate = nextBitrate
+    m.autoQualityLastStepAt = nowSeconds
+    m.autoQualityStalls = 0
+
+    m.global.queueManager.callFunc("setTopStartingPoint", int(m.top.position) * 10000000&)
+    m.top.control = VideoControl.STOP
+    m.LoadMetaDataTask.selectedSubtitleIndex = m.top.SelectedSubtitle
+    m.LoadMetaDataTask.itemId = m.top.id
+    m.LoadMetaDataTask.observeField("content", "onVideoContentLoaded")
+    m.LoadMetaDataTask.control = TaskControl.RUN
 end sub
 
 ' setLiveTvValues: Set appropriate values for Live TV sessions, including calculating recording offset and live TV rewind limit for recordings that are in progress.  This is intended to be called at the start of a Live TV session, and will check if the Live TV session is also a recording that is in progress to set additional values.

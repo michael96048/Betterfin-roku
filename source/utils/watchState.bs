@@ -224,13 +224,24 @@ namespace watchState
         return `S${seasonNumber}E${episodeNumber}`
     end function
 
-    sub applyForwardJump(ordered as object, anchorIndex as integer, selectedIndex as integer)
-        if selectedIndex <= anchorIndex then return
-        for i = anchorIndex to selectedIndex - 1
-            episodeId = ordered[i].LookupCI("Id")
-            if isValidAndNotEmpty(episodeId)
-                api.users.MarkPlayed(episodeId, { userId: m.global.session.user.id })
-            end if
+    function episodesNeedingPlayedMark(ordered as object, selectedIndex as integer) as object
+        pending = []
+        if not isValid(ordered) or selectedIndex <= 0 then return pending
+
+        for i = 0 to selectedIndex - 1
+            episode = ordered[i]
+            if chainLookupReturn(episode, "UserData.Played", false) then continue for
+            episodeId = episode.LookupCI("Id")
+            if isValidAndNotEmpty(episodeId) then pending.push(episodeId)
+        end for
+
+        return pending
+    end function
+
+    sub applyForwardJump(ordered as object, selectedIndex as integer)
+        if selectedIndex <= 0 then return
+        for each episodeId in episodesNeedingPlayedMark(ordered, selectedIndex)
+            api.users.MarkPlayed(episodeId, { userId: m.global.session.user.id })
         end for
     end sub
 

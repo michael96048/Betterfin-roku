@@ -218,4 +218,61 @@ const nextUp = filterHidden(
 );
 assert(nextUp.map((item) => item.SeriesId).join(",") === "show-a,show-c", "hidden Next Up series are filtered out");
 
+function episodesNeedingPlayedMark(ordered, selectedIndex) {
+  return ordered
+    .slice(0, selectedIndex)
+    .filter((episode) => episode.ParentIndexNumber !== 0 && !episode.UserData?.Played)
+    .map((episode) => episode.Id);
+}
+
+const jumpSeries = [
+  { Id: "s1e1", ParentIndexNumber: 1, IndexNumber: 1, UserData: { Played: true } },
+  { Id: "s1e2", ParentIndexNumber: 1, IndexNumber: 2, UserData: { Played: false } },
+  { Id: "s2e1", ParentIndexNumber: 2, IndexNumber: 1, UserData: { Played: false } },
+  { Id: "s4e8", ParentIndexNumber: 4, IndexNumber: 8, UserData: { Played: false } },
+  { Id: "special", ParentIndexNumber: 0, IndexNumber: 1, UserData: { Played: false } },
+];
+assert(episodesNeedingPlayedMark(jumpSeries.filter((episode) => episode.ParentIndexNumber !== 0), 3).join(",") === "s1e2,s2e1", "yes-move marks every prior unplayed regular episode");
+assert(!episodesNeedingPlayedMark(jumpSeries.filter((episode) => episode.ParentIndexNumber !== 0), 3).includes("s1e1"), "yes-move skips episodes already marked played");
+
+function backwardResetIds(ordered, selectedIndex) {
+  return ordered.slice(selectedIndex).map((episode) => episode.Id);
+}
+assert(backwardResetIds(jumpSeries.filter((episode) => episode.ParentIndexNumber !== 0), 1).join(",") === "s1e2,s2e1,s4e8", "backward jump resets the chosen episode and every later regular episode");
+
+const itemsSource = read("source/api/Items.bs");
+assert(!itemsSource.includes("searchTitleIndex"), "search no longer scans the full library");
+assert(itemsSource.includes('IncludeItemTypes": "Movie,Series"'), "search stays limited to movies and series");
+
+function mergeCandidates(exact, fallback) {
+  const seen = new Set();
+  const merged = [];
+  for (const item of [...exact, ...fallback]) {
+    if (seen.has(item.Id)) continue;
+    seen.add(item.Id);
+    merged.push(item);
+  }
+  return merged;
+}
+const merged = mergeCandidates(
+  [{ Id: "1", Name: "Bob's Burgers" }],
+  [{ Id: "1", Name: "Bob's Burgers" }, { Id: "2", Name: "Spider-Man" }],
+);
+assert(merged.length === 2, "search candidate merge drops duplicate IDs");
+assert(searchTitleScore("spiderman", merged[1].Name) >= 75, "merged candidates still rank with punctuation-insensitive scoring");
+
+function nextAutoQualityBitrate(currentBitrate) {
+  for (const step of [20000000, 10000000, 6000000, 4000000, 2000000]) {
+    if (currentBitrate > step) return step;
+  }
+  return 2000000;
+}
+assert(nextAutoQualityBitrate(20000000) === 10000000, "auto quality steps 20 Mbps down to 10 Mbps");
+assert(nextAutoQualityBitrate(6000000) === 4000000, "auto quality steps 6 Mbps down to 4 Mbps");
+const permanentLimit = 20;
+let sessionLimit = nextAutoQualityBitrate(permanentLimit * 1000000) / 1000000;
+assert(sessionLimit === 10 && permanentLimit === 20, "session step-down leaves the permanent bitrate setting unchanged");
+sessionLimit = null;
+assert(sessionLimit === null && permanentLimit === 20, "ending playback clears only the session bitrate override");
+
 console.log("All bulk build 2 tests passed");

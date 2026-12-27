@@ -2851,5 +2851,21 @@
             <source>Continue Watching</source>
             <translation>Continue Watching</translation>
         </message>
+        <message>
+            <source>Version</source>
+            <translation>Version</translation>
+        </message>
+        <message>
+            <source>Auto Quality</source>
+            <translation>Auto Quality</translation>
+        </message>
+        <message>
+            <source>Auto Quality On</source>
+            <translation>Auto Quality On</translation>
+        </message>
+        <message>
+            <source>Auto Quality Off</source>
+            <translation>Auto Quality Off</translation>
+        </message>
     </context>
 </TS>

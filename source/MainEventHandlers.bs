@@ -2529,12 +2529,16 @@ end sub
 sub processEpisodeJumpPopup(selectedPopupButton as string)
     pending = m.global.pendingEpisodeJump
     m.global.pendingEpisodeJump = invalid
+
+    if isValid(m.scene) and isValid(m.scene.dialog)
+        m.scene.dialog.close = true
+    end if
+
     if not isValid(pending) then return
 
     if isStringEqual(selectedPopupButton, tr("Yes, move my spot"))
-        if pending.jump.direction = "forward"
-            watchState.applyForwardJump(pending.ordered, pending.jump.anchorIndex, pending.jump.selectedIndex)
-        else if pending.jump.direction = "backward"
+        watchState.applyForwardJump(pending.ordered, pending.jump.selectedIndex)
+        if pending.jump.direction = "backward"
             watchState.applyBackwardJump(pending.ordered, pending.jump.selectedIndex)
         end if
         m.global.keepWatchAnchor = invalid
@@ -2555,6 +2559,7 @@ sub processEpisodeJumpPopup(selectedPopupButton as string)
     end if
 
     playParams = pending.params
+    if not isValid(playParams) then playParams = {}
     playParams.skipJumpPrompt = true
     MainAction.playItem(pending.item, playParams)
 end sub

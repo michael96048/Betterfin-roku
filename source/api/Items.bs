@@ -4,6 +4,7 @@ import "pkg:/source/enums/FavoriteStatus.bs"
 import "pkg:/source/enums/ItemType.bs"
 import "pkg:/source/enums/PlaybackMethod.bs"
 import "pkg:/source/enums/SubtitleSelection.bs"
+import "pkg:/source/utils/autoQuality.bs"
 import "pkg:/source/utils/searchMatch.bs"
 
 function ItemGetPlaybackInfo(id as string, startTimeTicks = 0 as longinteger)
@@ -12,7 +13,7 @@ function ItemGetPlaybackInfo(id as string, startTimeTicks = 0 as longinteger)
         "StartTimeTicks": startTimeTicks,
         "IsPlayback": true,
         "AutoOpenLiveStream": true,
-        "MaxStreamingBitrate": "140000000"
+        "MaxStreamingBitrate": activeMaxStreamingBitrate().ToStr()
     }
     resp = APIRequest(Substitute("Items/{0}/PlaybackInfo", id), params)
     return getJson(resp)
@@ -36,8 +37,8 @@ function ItemPostPlaybackInfo(id as string, mediaSourceId = "" as string, audioT
         "StartTimeTicks": startTimeTicks,
         "IsPlayback": true,
         "AutoOpenLiveStream": true,
-        "MaxStreamingBitrate": "140000000",
-        "MaxStaticBitrate": "140000000"
+        "MaxStreamingBitrate": activeMaxStreamingBitrate().ToStr(),
+        "MaxStaticBitrate": activeMaxStreamingBitrate().ToStr()
     }
 
     if isStringEqual(m.global.queueManager.callFunc("getForceTranscode"), PlaybackMethod.FORCELIVETVREMUX)
@@ -75,32 +76,6 @@ function ItemPostPlaybackInfo(id as string, mediaSourceId = "" as string, audioT
     return postJson(req, FormatJson(body))
 end function
 
-function searchTitleIndex() as object
-    if isValid(m.global.searchTitleIndex) and m.global.searchTitleIndex.count() > 0
-        return m.global.searchTitleIndex
-    end if
-
-    data = api.items.Get({
-        "userid": m.global.session.user.id,
-        "IncludeItemTypes": "Movie,Series",
-        "Recursive": true,
-        "EnableTotalRecordCount": false,
-        "ImageTypeLimit": 1,
-        "fields": "ProductionYear",
-        "limit": 4000
-    })
-
-    index = []
-    if isValid(data) and isValidAndNotEmpty(data.Items)
-        for each item in data.Items
-            index.push(item)
-        end for
-    end if
-
-    m.global.searchTitleIndex = index
-    return index
-end function
-
 function searchItemsToResults(items as object) as object
     results = []
     if not isValid(items) then return results
@@ -122,7 +97,10 @@ function searchMedia(query as string)
     if query = "" then return []
 
     cacheKey = LCase(query.Trim())
-    if isValid(m.global.searchQueryCache) and m.global.searchQueryCache.DoesExist(cacheKey)
+    if not isValid(m.global.searchQueryCache)
+        m.global.searchQueryCache = {}
+    end if
+    if m.global.searchQueryCache.DoesExist(cacheKey)
         return m.global.searchQueryCache[cacheKey]
     end if
 
@@ -173,7 +151,10 @@ function searchMedia(query as string)
             end if
         end if
 
+        tokenCount = 0
         for each token in distinctiveSearchTokens(query)
+            if tokenCount >= 3 then exit for
+            tokenCount++
             tokenHits = api.items.Get({
                 "userid": m.global.session.user.id,
                 "searchTerm": token,
@@ -195,14 +176,13 @@ function searchMedia(query as string)
         end for
     end if
 
-    for each item in searchTitleIndex()
-        itemId = item.LookupCI("Id")
-        if not isValidAndNotEmpty(itemId) or seen.DoesExist(itemId) then continue for
-        if searchTitleMatches(query, item.LookupCI("Name") ?? "")
-            seen[itemId] = true
-            candidates.push(item)
-        end if
-    end for
+    if candidates.count() > 100
+        trimmed = []
+        for i = 0 to 99
+            trimmed.push(candidates[i])
+        end for
+        candidates = trimmed
+    end if
 
     scored = []
     for each item in candidates

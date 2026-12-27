@@ -998,6 +998,16 @@ end function
 
 function GetBitRateLimit(codec as string) as object
     globalUserSettings = m.global.session.user.settings
+    sessionLimit = m.global.sessionMaxStreamingBitrate
+    if isValid(sessionLimit) and sessionLimit > 0
+        return {
+            "Condition": "LessThanEqual",
+            "Property": "VideoBitrate",
+            "Value": sessionLimit.ToStr(),
+            "IsRequired": true
+        }
+    end if
+
     if globalUserSettings["playback.bitrate.maxlimited"]
         userSetLimit = globalUserSettings["playback.bitrate.limit"].ToInt()
         if isValid(userSetLimit) and type(userSetLimit) = "Integer" and userSetLimit > 0

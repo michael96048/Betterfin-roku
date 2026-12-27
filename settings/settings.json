@@ -72,6 +72,36 @@
         ]
       },
       {
+        "title": "Auto Quality",
+        "description": "Temporarily lower streaming bitrate for the current movie or episode when playback stalls or measured bandwidth drops. This never changes the saved Maximum Bitrate setting.",
+        "children": [
+          {
+            "title": "Enable Auto Quality",
+            "description": "Allow Betterfin to step streaming quality down for the current playback session only.",
+            "settingName": "playback.autoQuality",
+            "type": "bool",
+            "default": "false"
+          },
+          {
+            "title": "Auto Quality Scope",
+            "description": "Choose whether local Jellyfin servers stay at the configured quality or auto quality applies everywhere.",
+            "settingName": "playback.autoQuality.scope",
+            "type": "radio",
+            "default": "lanOriginal",
+            "options": [
+              {
+                "title": "Keep local servers at configured quality",
+                "id": "lanOriginal"
+              },
+              {
+                "title": "Enable auto quality everywhere",
+                "id": "everywhere"
+              }
+            ]
+          }
+        ]
+      },
+      {
         "title": "Burn in subtitle when transcoding",
         "description": "Burn in all subtitles when transcoding is triggered. This ensures subtitle synchronization after transcoding at the cost of reduced transcoding speed.",
         "settingName": "playback.subs.burnin",
