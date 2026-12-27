@@ -367,6 +367,10 @@ assert(read("settings/settings.json").includes(`"settingName": "playback.autoQua
             "type": "bool",
             "default": "true"`), "Auto Quality defaults to enabled");
 
+const sessionSource = read("source/utils/session.bs");
+assert(sessionSource.includes('session.user.settings.Save("playback.autoQuality", "true")'), "migrateAutoQualityDefault saves the string true");
+assert(!sessionSource.includes('session.user.settings.Save("playback.autoQuality", true)'), "migrateAutoQualityDefault never passes a boolean into Save");
+
 const shuffleTaskSource = read("components/data/ShuffleShowPlaylistTask.bs");
 assert(shuffleTaskSource.includes("catch e"), "Shuffle Shows task always finishes after an error");
 assert(read("source/MainEventHandlers.bs").includes('observeField("done", m.port)'), "Shuffle Shows completion is observed on the Main thread");
