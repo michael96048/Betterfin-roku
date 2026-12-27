@@ -1058,6 +1058,11 @@ sub onVideoContentLoaded()
     m.osd.live = m.top.content.live
     refreshLiveOSDContent()
 
+    if m.autoQualityReloading = true
+        m.autoQualityReloading = false
+        m.autoQualityBufferStartedAt = 0
+    end if
+
     m.top.control = VideoControl.PLAY
 end sub
 
@@ -1785,7 +1790,7 @@ sub maybeStepDownAutoQuality()
     reportedStreamBitrate = 0
     if isValid(m.top.streamInfo)
         if isValid(m.top.streamInfo.measuredBitrate)
-            measured = m.top.streamInfo.measuredBitrate
+            measured = normalizeMeasuredBitrateBps(m.top.streamInfo.measuredBitrate)
         end if
         if isValid(m.top.streamInfo.streamBitrate)
             reportedStreamBitrate = m.top.streamInfo.streamBitrate
@@ -1810,15 +1815,15 @@ sub maybeStepDownAutoQuality()
 
     if m.autoQualityLastStepAt > 0 and (nowSeconds - m.autoQualityLastStepAt) < 20 then return
 
-    nextBitrate = nextAutoQualityBitrate(streamBitrate)
+    nextBitrate = targetAutoQualityBitrate(streamBitrate, measured)
     if nextBitrate >= streamBitrate then return
 
     if bufferingTrigger and m.autoQualityPlaybackStarted <> true
-        print "[AutoQuality] initial buffering lasted "; bufferSeconds; "s; stepping down to "; nextBitrate
+        print "[AutoQuality] initial buffering lasted "; bufferSeconds; "s; streamBitrate="; streamBitrate; " measuredBps="; measured; " stepping down to "; nextBitrate
     else if bufferingTrigger
-        print "[AutoQuality] mid-play rebuffer trigger after "; bufferSeconds; "s / "; stallsInWindow; " stalls; stepping down to "; nextBitrate
+        print "[AutoQuality] mid-play rebuffer trigger after "; bufferSeconds; "s / "; stallsInWindow; " stalls; streamBitrate="; streamBitrate; " measuredBps="; measured; " stepping down to "; nextBitrate
     else
-        print "[AutoQuality] measured bitrate trigger; stepping down to "; nextBitrate
+        print "[AutoQuality] measured bitrate trigger; streamBitrate="; streamBitrate; " measuredBps="; measured; " stepping down to "; nextBitrate
     end if
 
     m.global.sessionMaxStreamingBitrate = nextBitrate

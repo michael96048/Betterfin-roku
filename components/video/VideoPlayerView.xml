@@ -54,8 +54,8 @@
     <timer id="autoQualityTimer" repeat="true" duration="5" />
     <timer id="autoQualityToastTimer" repeat="false" duration="5" />
     <OSD id="osd" visible="false" />
-    <Rectangle id="autoQualityToast" visible="false" color="0x000000CC" width="1400" height="80" translation="[260, 40]">
-      <Label id="autoQualityToastLabel" width="1360" height="80" translation="[20, 0]" horizAlign="center" vertAlign="center" wrap="true" font="font:SmallBoldSystemFont" color="0xFFFFFFFF" />
+    <Rectangle id="autoQualityToast" visible="false" color="0x000000CC" width="1680" height="96" translation="[120, 40]">
+      <Label id="autoQualityToastLabel" width="1640" height="96" translation="[20, 0]" horizAlign="center" vertAlign="center" wrap="true" maxLines="2" font="font:SmallBoldSystemFont" color="0xFFFFFFFF" />
     </Rectangle>
     <PlaybackCastPopup id="castPopup" visible="false" />
 

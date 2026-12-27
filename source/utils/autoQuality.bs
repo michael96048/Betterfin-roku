@@ -53,8 +53,43 @@ function nextAutoQualityBitrate(currentBitrate as integer) as integer
     return ladder[ladder.count() - 1]
 end function
 
-function currentPlayingBitrate(streamBitrate as dynamic, mediaBitrate as dynamic, sessionCap as dynamic) as integer
+function autoQualityPlaceholderBitrate() as integer
+    return 500000
+end function
+
+function usableStreamBitrate(streamBitrate as dynamic) as integer
     playing = parsePositiveInt(streamBitrate)
+    if playing > 0 and playing < autoQualityPlaceholderBitrate() then return 0
+    return playing
+end function
+
+function normalizeMeasuredBitrateBps(raw as dynamic) as integer
+    val = parsePositiveInt(raw)
+    if val > 0 and val < 100000
+        return val * 1000
+    end if
+    return val
+end function
+
+function targetAutoQualityBitrate(currentBitrate as integer, measuredBitrateBps as integer) as integer
+    nextBitrate = nextAutoQualityBitrate(currentBitrate)
+    if measuredBitrateBps >= autoQualityPlaceholderBitrate() and measuredBitrateBps < nextBitrate
+        ladder = autoQualityLadder()
+        chosen = autoQualityMinimumBitrate()
+        for i = ladder.count() - 1 to 0 step -1
+            if ladder[i] <= measuredBitrateBps
+                chosen = ladder[i]
+                exit for
+            end if
+        end for
+        if chosen < autoQualityMinimumBitrate() then chosen = autoQualityMinimumBitrate()
+        if chosen < currentBitrate then return chosen
+    end if
+    return nextBitrate
+end function
+
+function currentPlayingBitrate(streamBitrate as dynamic, mediaBitrate as dynamic, sessionCap as dynamic) as integer
+    playing = usableStreamBitrate(streamBitrate)
     if playing <= 0 then playing = parsePositiveInt(mediaBitrate)
 
     cap = parsePositiveInt(sessionCap)

@@ -320,12 +320,35 @@ function nextAutoQualityBitrate(currentBitrate) {
   }
   return 2000000;
 }
+function usableStreamBitrate(streamBitrate) {
+  return streamBitrate > 0 && streamBitrate < 500000 ? 0 : streamBitrate;
+}
 function currentPlayingBitrate(streamBitrate, mediaBitrate, sessionCap) {
-  let playing = streamBitrate > 0 ? streamBitrate : mediaBitrate;
+  let playing = usableStreamBitrate(streamBitrate) > 0 ? usableStreamBitrate(streamBitrate) : mediaBitrate;
   if (playing > 0 && sessionCap > 0 && sessionCap < playing) return sessionCap;
   if (playing > 0) return playing;
   if (sessionCap > 0) return sessionCap;
   return 0;
+}
+function normalizeMeasuredBitrateBps(raw) {
+  const val = Number(raw) > 0 ? Math.trunc(Number(raw)) : 0;
+  if (val > 0 && val < 100000) return val * 1000;
+  return val;
+}
+function targetAutoQualityBitrate(currentBitrate, measuredBitrateBps) {
+  const nextBitrate = nextAutoQualityBitrate(currentBitrate);
+  if (measuredBitrateBps >= 500000 && measuredBitrateBps < nextBitrate) {
+    const ladder = [20000000, 10000000, 6000000, 4000000, 2000000];
+    let chosen = 2000000;
+    for (let i = ladder.length - 1; i >= 0; i -= 1) {
+      if (ladder[i] <= measuredBitrateBps) {
+        chosen = ladder[i];
+        break;
+      }
+    }
+    if (chosen < currentBitrate) return chosen;
+  }
+  return nextBitrate;
 }
 function shouldStepDownAutoQuality(measuredBitrate, streamBitrate, stallCount) {
   if (stallCount >= 2) return true;
@@ -335,6 +358,12 @@ function shouldStepDownAutoQuality(measuredBitrate, streamBitrate, stallCount) {
 assert(nextAutoQualityBitrate(20000000) === 10000000, "auto quality steps 20 Mbps down to 10 Mbps");
 assert(nextAutoQualityBitrate(6000000) === 4000000, "auto quality steps 6 Mbps down to 4 Mbps");
 assert(currentPlayingBitrate(10640000, 0, 0) === 10640000, "healthy playback uses the actual stream bitrate");
+assert(currentPlayingBitrate(128000, 19940000, 0) === 19940000, "Roku 128000 bps HLS placeholder falls through to the media bitrate");
+assert(currentPlayingBitrate(128000, 0, 0) === 0, "Roku 128000 bps HLS placeholder is ignored when no media bitrate is known");
+assert(normalizeMeasuredBitrateBps(2468) === 2468000, "measured bitrate reported in kbps is normalized to bps");
+assert(normalizeMeasuredBitrateBps(2468312) === 2468312, "measured bitrate already reported in bps is left unchanged");
+assert(targetAutoQualityBitrate(20000000, 2468312) === 2000000, "a 2.47 Mbps measured pipe jumps straight from 20 Mbps to 2 Mbps");
+assert(targetAutoQualityBitrate(20000000, 0) === 10000000, "unknown measured bandwidth still steps down one ladder rung");
 assert(currentPlayingBitrate(10640000, 0, 0) !== 120000000, "auto quality never treats the 120 Mbps default cap as the playing stream bitrate");
 assert(shouldStepDownAutoQuality(80000000, currentPlayingBitrate(10640000, 0, 0), 0) === false, "an 80 Mbps connection does not step down a healthy 10.64 Mbps stream");
 assert(nextAutoQualityBitrate(10640000) === 10000000, "a 10.64 Mbps stream steps down from the actual stream bitrate");
@@ -680,20 +709,27 @@ assert(read("source/utils/showPlaylists.bs").includes("StartIndex: startIndex"),
 assert(read("source/utils/showPlaylists.bs").includes("readNativePlaylistSeriesIds(playlistId)"), "getSeriesIds includes native Jellyfin playlist shows");
 
 function currentPlayingBitrateOrFallback(streamBitrate, mediaBitrate, sessionCap, allowFallback) {
-  let playing = streamBitrate > 0 ? streamBitrate : mediaBitrate;
-  if (playing > 0 && sessionCap > 0 && sessionCap < playing) playing = sessionCap;
-  else if (playing <= 0 && sessionCap > 0) playing = sessionCap;
+  let playing = currentPlayingBitrate(streamBitrate, mediaBitrate, sessionCap);
   if (playing > 0) return playing;
   return allowFallback ? 20000000 : 0;
 }
 assert(currentPlayingBitrateOrFallback(0, 0, 0, true) === 20000000, "unknown cold-start bitrate falls back to the top Auto Quality rung");
+assert(currentPlayingBitrateOrFallback(128000, 0, 0, true) === 20000000, "a 128000 bps HLS placeholder falls back to the top Auto Quality rung");
+assert(targetAutoQualityBitrate(currentPlayingBitrateOrFallback(128000, 0, 0, true), 2468312) === 2000000, "placeholder bitrate plus a 2.47 Mbps pipe jumps to 2 Mbps");
 assert(nextAutoQualityBitrate(currentPlayingBitrateOrFallback(0, 0, 0, true)) === 10000000, "a zero-bitrate cold start steps down from 20 Mbps to 10 Mbps");
 assert(nextAutoQualityBitrate(10000000) === 6000000, "a reloaded 10 Mbps session can step down again to 6 Mbps");
 assert(read("components/video/VideoPlayerView.bs").includes("mediaSourceBitrate(m.top.content)"), "Auto Quality reads MediaSources bitrate when stream bitrate is still zero");
 assert(read("components/video/VideoPlayerView.bs").includes("m.autoQualityReloading = false"), "Auto Quality clears the reload guard so a later stall can step down again");
 assert(read("components/settings/settings.xml").includes('itemSize="[1020, 54]"'), "Settings radio options use the full right-panel width");
 assert(read("components/settings/settings.xml").includes('itemSize="[585, 54]"'), "Settings menu labels use a wider left column");
-assert(read("components/video/VideoPlayerView.xml").includes('width="1400"'), "Auto Quality toast is wide enough for the full session-only message");
+assert(read("components/video/VideoPlayerView.xml").includes('id="autoQualityToast"') && read("components/video/VideoPlayerView.xml").includes('width="1680"'), "Auto Quality toast is wide enough for the full session-only message");
+assert(read("components/video/VideoPlayerView.xml").includes('id="autoQualityToastLabel"') && read("components/video/VideoPlayerView.xml").includes('wrap="true"'), "Auto Quality toast label wraps instead of clipping");
+assert(read("source/utils/autoQuality.bs").includes("function usableStreamBitrate("), "Auto Quality ignores placeholder stream bitrates below 500 kbps");
+assert(read("source/utils/autoQuality.bs").includes("function normalizeMeasuredBitrateBps("), "Auto Quality normalizes measured bitrate to bps");
+assert(read("source/utils/autoQuality.bs").includes("function targetAutoQualityBitrate("), "Auto Quality can jump to the measured-bandwidth ladder rung");
+assert(read("components/video/VideoPlayerView.bs").includes("targetAutoQualityBitrate(streamBitrate, measured)"), "maybeStepDownAutoQuality uses the measured-bandwidth target");
+assert(read("components/video/VideoPlayerView.bs").includes("normalizeMeasuredBitrateBps(m.top.streamInfo.measuredBitrate)"), "VideoPlayerView normalizes measuredBitrate before stepping down");
+assert(read("components/video/VideoPlayerView.bs").includes("measuredBps="), "Auto Quality logs streamBitrate and measuredBps on step-down");
 
 const videoPlayerXml = read("components/video/VideoPlayerView.xml");
 assert(videoPlayerXml.includes('<timer id="autoQualityBufferTimer" repeat="true" duration="1" />'), "Auto Quality buffer timer is declared in VideoPlayerView XML");
