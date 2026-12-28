@@ -1,0 +1,156 @@
+import "pkg:/source/utils/config.bs"
+import "pkg:/source/utils/misc.bs"
+import "pkg:/source/utils/camQuality.bs"
+
+namespace qualityWatch
+    const REGISTRY_KEY = "betterfin_quality_watch"
+
+    function currentServerId() as string
+        serverId = chainLookupReturn(m.global, "session.server.id", "")
+        if isValidAndNotEmpty(serverId) then return serverId
+        return "server"
+    end function
+
+    function emptyStore() as object
+        return {}
+    end function
+
+    function loadStore() as object
+        raw = get_user_setting(REGISTRY_KEY)
+        if not isValidAndNotEmpty(raw) then return emptyStore()
+
+        parsed = ParseJson(raw)
+        if type(parsed) = "roAssociativeArray" or type(parsed) = "AssociativeArray"
+            return parsed
+        end if
+        return emptyStore()
+    end function
+
+    sub saveStore(store as object)
+        if not isValid(store) then store = emptyStore()
+        set_user_setting(REGISTRY_KEY, FormatJson(store))
+    end sub
+
+    function serverEntries(store as object) as object
+        if not isValid(store) then return []
+        entries = store.LookupCI(currentServerId())
+        if type(entries) = "roArray" or type(entries) = "Array"
+            return entries
+        end if
+        return []
+    end function
+
+    function lastPlayedDateFromItem(item as object) as string
+        lastPlayed = chainLookupReturn(item, "UserData.LastPlayedDate", "")
+        if isValidAndNotEmpty(lastPlayed) then return lastPlayed
+        return ""
+    end function
+
+    function playedFromItem(item as object) as boolean
+        return chainLookupReturn(item, "UserData.Played", false) = true
+    end function
+
+    function findEntryIndex(entries as object, itemId as string) as integer
+        if not isValid(entries) or not isValidAndNotEmpty(itemId) then return -1
+        for i = 0 to entries.count() - 1
+            entry = entries[i]
+            if isValid(entry) and isStringEqual(entry.LookupCI("id"), itemId)
+                return i
+            end if
+        end for
+        return -1
+    end function
+
+    sub addMovie(item as object)
+        if not isValid(item) then return
+        itemId = item.LookupCI("Id")
+        if not isValidAndNotEmpty(itemId) then itemId = item.LookupCI("id")
+        if not isValidAndNotEmpty(itemId) then return
+
+        store = loadStore()
+        entries = serverEntries(store)
+        if findEntryIndex(entries, itemId) >= 0 then return
+
+        entries.push({
+            id: itemId,
+            lastPlayedDate: lastPlayedDateFromItem(item),
+            played: playedFromItem(item)
+        })
+        store[currentServerId()] = entries
+        saveStore(store)
+    end sub
+
+    function watchIds() as object
+        ids = []
+        for each entry in serverEntries(loadStore())
+            if isValid(entry) and isValidAndNotEmpty(entry.LookupCI("id"))
+                ids.push(entry.LookupCI("id"))
+            end if
+        end for
+        return ids
+    end function
+
+    function upgradedPlayHappened(entry as object, item as object) as boolean
+        if not isValid(entry) or not isValid(item) then return false
+        if isLowQualityCamMovie(item) then return false
+
+        currentPlayed = playedFromItem(item)
+        currentLastPlayed = lastPlayedDateFromItem(item)
+        previousPlayed = entry.LookupCI("played") = true
+        previousLastPlayed = entry.LookupCI("lastPlayedDate")
+        if not isValidAndNotEmpty(previousLastPlayed) then previousLastPlayed = ""
+
+        if currentPlayed and not previousPlayed then return true
+        if currentLastPlayed <> "" and currentLastPlayed <> previousLastPlayed then return true
+        return false
+    end function
+
+    function applyFetchedMovies(items as object) as object
+        pinned = []
+        store = loadStore()
+        entries = serverEntries(store)
+        remaining = []
+        itemsById = {}
+
+        if isValid(items)
+            for each item in items
+                if not isValid(item) then continue for
+                itemId = item.LookupCI("Id")
+                if not isValidAndNotEmpty(itemId) then itemId = item.LookupCI("id")
+                if isValidAndNotEmpty(itemId)
+                    itemsById[LCase(itemId)] = item
+                end if
+            end for
+        end if
+
+        for each entry in entries
+            if not isValid(entry) then continue for
+            itemId = entry.LookupCI("id")
+            if not isValidAndNotEmpty(itemId)
+                continue for
+            end if
+
+            item = itemsById.LookupCI(itemId)
+            if not isValid(item)
+                remaining.push(entry)
+                continue for
+            end if
+
+            if isLowQualityCamMovie(item)
+                remaining.push(entry)
+                continue for
+            end if
+
+            if upgradedPlayHappened(entry, item)
+                continue for
+            end if
+
+            pinned.push(item)
+            remaining.push(entry)
+        end for
+
+        store[currentServerId()] = remaining
+        saveStore(store)
+        return pinned
+    end function
+end namespace

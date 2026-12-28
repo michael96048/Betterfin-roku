@@ -14,6 +14,7 @@ import "pkg:/source/enums/String.bs"
 import "pkg:/source/enums/TaskControl.bs"
 import "pkg:/source/utils/config.bs"
 import "pkg:/source/utils/deviceCapabilities.bs"
+import "pkg:/source/utils/genreFilters.bs"
 import "pkg:/source/utils/misc.bs"
 
 const ASPECT_RATIO_PORTRAIT_NO_TITLE = 1.52173
@@ -944,7 +945,9 @@ sub FilterDataLoaded(msg)
         options.filter.push({ "Title": tr("Features"), "Name": "Features", "Options": ["Subtitles", "Special Features", "Theme Song", "Theme Video"], "Delimiter": "|", "CheckedState": [] })
 
         if isValidAndNotEmpty(data.genres)
-            options.filter.push({ "Title": tr("Genres"), "Name": "Genres", "Options": data.genres, "Delimiter": "|", "CheckedState": [] })
+            options.filter.push({ "Title": tr("Genres"), "Name": "Genres", "Options": ensureAnimeGenreOption(data.genres), "Delimiter": "|", "CheckedState": [] })
+        else
+            options.filter.push({ "Title": tr("Genres"), "Name": "Genres", "Options": ensureAnimeGenreOption([]), "Delimiter": "|", "CheckedState": [] })
         end if
 
         if isValidAndNotEmpty(data.OfficialRatings)

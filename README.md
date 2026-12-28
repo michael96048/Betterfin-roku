@@ -3,6 +3,7 @@
 <h1 align="center">Betterfin</h1>
 <p align="center">An independent Roku client for <strong>Jellyfin</strong> servers.</p>
 <p align="center">Connect to your own Jellyfin server, browse your library, and play movies, shows, and music on Roku.</p>
+<p align="center">Current version: <strong>v0.1.0-beta.7</strong></p>
 
 ## Unofficial client disclaimer
 

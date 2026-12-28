@@ -14,6 +14,8 @@ import "pkg:/source/utils/watchState.bs"
 import "pkg:/source/utils/autoQuality.bs"
 import "pkg:/source/utils/showPlaylists.bs"
 import "pkg:/source/utils/recommendations.bs"
+import "pkg:/source/utils/camQuality.bs"
+import "pkg:/source/utils/qualityWatch.bs"
 
 sub init()
     m.top.itemsToLoad = "libraries"
@@ -895,11 +897,59 @@ function appendSimilarRecommendations(seedInfo as object, userId as string, fiel
     return { movieResults: movieResults, seriesResults: seriesResults }
 end function
 
+function loadQualityWatchUpgrades(userId as string) as object
+    ids = qualityWatch.watchIds()
+    if ids.count() = 0 then return []
+
+    data = api.items.Get({
+        userId: userId,
+        ids: ids.Join(","),
+        Fields: "MediaSources,Path,UserData",
+        enableImageTypes: "Primary, Backdrop, Thumb",
+        imageTypeLimit: 1
+    })
+    items = []
+    if isChainValid(data, "Items") then items = data.Items
+    return qualityWatch.applyFetchedMovies(items)
+end function
+
+function prependQualityWatchRecommendations(entries as object, pinnedItems as object) as object
+    result = []
+    seen = {}
+    if isValid(pinnedItems)
+        for each item in pinnedItems
+            itemId = recommendationItemId(item)
+            if itemId = "" then continue for
+            key = LCase(itemId)
+            if seen.DoesExist(key) then continue for
+            seen[key] = true
+            result.push({
+                item: item,
+                reason: tr("Full quality now available"),
+                itemType: "movie"
+            })
+        end for
+    end if
+
+    if isValid(entries)
+        for each entry in entries
+            itemId = recommendationItemId(entry.item)
+            key = LCase(itemId)
+            if itemId <> "" and seen.DoesExist(key) then continue for
+            if itemId <> "" then seen[key] = true
+            result.push(entry)
+        end for
+    end if
+
+    return result
+end function
+
 sub loadRecommendedForYou()
     userId = m.global.session.user.id
     serverUrl = chainLookupReturn(m.global.session, "server.url", "")
     resumeIds = collectResumeRecommendationIds(userId)
     seeds = loadFastRecommendationSeeds(userId)
+    pinnedUpgrades = loadQualityWatchUpgrades(userId)
 
     movieResults = []
     seriesResults = []
@@ -917,7 +967,7 @@ sub loadRecommendedForYou()
         usedSeeds++
     end for
 
-    phaseOne = combineRecommendationPools(movieResults, seriesResults)
+    phaseOne = prependQualityWatchRecommendations(combineRecommendationPools(movieResults, seriesResults), pinnedUpgrades)
     if phaseOne.count() > 0
         writeRecommendationCache(serverUrl, userId, phaseOne)
         m.top.content = recommendationHomeDataList(phaseOne)
@@ -945,7 +995,7 @@ sub loadRecommendedForYou()
         end for
     end if
 
-    finalEntries = combineRecommendationPools(movieResults, seriesResults)
+    finalEntries = prependQualityWatchRecommendations(combineRecommendationPools(movieResults, seriesResults), pinnedUpgrades)
     if finalEntries.count() > 0
         writeRecommendationCache(serverUrl, userId, finalEntries)
         m.top.content = recommendationHomeDataList(finalEntries)

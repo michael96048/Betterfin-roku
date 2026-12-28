@@ -2,6 +2,8 @@
 <component name="MovieDetails" extends="JFScreen">
   <children>
     <LayoutGroup id="container" layoutDirection="vert" itemSpacings="[30]" translation="[100, 320]">
+      <Label id="camWarningBanner" visible="false" width="1700" height="40" horizAlign="left" vertAlign="center" color="#ffcc66" text="Low Quality (CAM) Release — Full quality not yet available" />
+
       <LayoutGroup id="infoGroup" layoutDirection="horiz" horizAlignment="left" itemSpacings="[20]">
         <Text id="releaseYear" font="font:SmallestSystemFont" />
         <Text id="aired" font="font:SmallestSystemFont" />
@@ -118,5 +120,6 @@
     <field id="selectedVideoStreamId" type="string" />
     <field id="quickPlayNode" type="node" alwaysNotify="true" />
     <field id="refreshMovieDetailsData" type="bool" alwaysNotify="true" />
+    <field id="promptCamQuality" type="bool" alwaysNotify="true" />
   </interface>
 </component>

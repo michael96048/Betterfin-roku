@@ -495,8 +495,8 @@ const seriesDetailsSource = read("components/tvshows/TVSeriesDetails.bs");
 assert(!movieDetailsSource.includes("watchState."), "Movie details route watch-state actions through Main");
 assert(!seriesDetailsSource.includes("watchState."), "Series details route watch-state actions through Main");
 
-assert(read("manifest").includes("build_version=15"), "manifest build version is 15");
-assert(read("source/utils/globals.bs").includes('displayVersion: "0.1.0-beta.6"'), "About screen displays 0.1.0-beta.6");
+assert(read("manifest").includes("build_version=16"), "manifest build version is 16");
+assert(read("source/utils/globals.bs").includes('displayVersion: "v0.1.0-beta.7"'), "About screen displays v0.1.0-beta.7");
 assert(read("settings/settings.json").includes(`"settingName": "playback.autoQuality",
             "type": "bool",
             "default": "true"`), "Auto Quality defaults to enabled");
@@ -837,6 +837,7 @@ assert(read("source/static/whatsNew/0.1.12.json").includes("0.1.0-beta.3"), "Wha
 assert(read("source/static/whatsNew/0.1.13.json").includes("0.1.0-beta.4"), "What's New includes the beta.4 notes");
 assert(read("source/static/whatsNew/0.1.14.json").includes("0.1.0-beta.5"), "What's New includes the beta.5 notes");
 assert(read("source/static/whatsNew/0.1.15.json").includes("0.1.0-beta.6"), "What's New includes the beta.6 notes");
+assert(read("source/static/whatsNew/0.1.16.json").includes("0.1.0-beta.7"), "What's New includes the beta.7 notes");
 assert(read("components/movies/MovieDetails.xml").includes('id="trailer-button"'), "Movie details includes a Play Trailer button");
 assert(read("source/api/Items.bs").includes("RemoteTrailers,LocalTrailerCount"), "movie metadata requests RemoteTrailers and LocalTrailerCount");
 assert(read("source/api/sdk.bs").includes("/Users/{0}/Items/{1}/LocalTrailers"), "local trailers load from the user items LocalTrailers endpoint");
@@ -908,7 +909,7 @@ function imdbParentalGuideUrl(imdbId) {
   return `imdb.com/title/${String(imdbId).trim()}/parentalguide`;
 }
 assert(imdbParentalGuideUrl("tt1234567") === "imdb.com/title/tt1234567/parentalguide", "Parents Guide builds the IMDb parentalguide URL");
-assert(read("source/utils/betterfinTrial.bs").includes('appVersion: "v0.1.0-beta.6"'), "trial status reports v0.1.0-beta.6");
+assert(read("source/utils/betterfinTrial.bs").includes('appVersion: "v0.1.0-beta.7"'), "trial status reports v0.1.0-beta.7");
 assert(read("components/SearchBox.xml").includes("VoiceTextEditBox"), "Search uses a native VoiceTextEditBox");
 assert(read("components/SearchBox.xml").includes('voiceEnabled="true"'), "Search VoiceTextEditBox is voice enabled");
 assert(read("components/search/SearchResults.bs").includes("focusVoiceSearch"), "Search focuses the voice text box on launch");
@@ -1031,5 +1032,101 @@ assert(read("components/home/HomeRows.bs").includes("m.LoadRecommendedTask.obser
 assert(read("components/home/HomeRows.bs").includes("Keep a cached row on screen while Phase 2 is still running."), "Home keeps a cached Recommended For You row during background refresh");
 assert(read("source/utils/recommendations.bs").includes("sub writeRecommendationCache("), "Recommended For You writes a per-user local cache");
 assert(read("source/utils/recommendations.bs").includes("betterfin.recommended."), "recommendation cache keys include server and user identity");
+
+function normalizeGenreToken(value) {
+  return String(value ?? "").trim().toLowerCase();
+}
+function listContainsToken(values, token) {
+  return Array.isArray(values) && values.some((value) => normalizeGenreToken(value) === token);
+}
+function itemIsAnime(item) {
+  return listContainsToken(item?.Genres, "anime") || listContainsToken(item?.Tags, "anime");
+}
+function applyAnimeAnimationItemFilter(items, selectedGenres) {
+  const selected = (selectedGenres ?? []).map(normalizeGenreToken);
+  const wantsAnime = selected.includes("anime");
+  const wantsAnimation = selected.includes("animation");
+  return (items ?? []).filter((item) => {
+    if (wantsAnimation && !wantsAnime) return !itemIsAnime(item);
+    if (wantsAnime && selected.length === 1) return itemIsAnime(item);
+    return true;
+  });
+}
+const mixedLibrary = [
+  { Id: "anim-1", Name: "Western Cartoon", Genres: ["Animation"], Tags: [] },
+  { Id: "anime-1", Name: "Tagged Anime", Genres: ["Animation"], Tags: ["anime"] },
+  { Id: "anime-2", Name: "Genre Anime", Genres: ["Anime", "Animation"], Tags: [] },
+  { Id: "action-1", Name: "Action Flick", Genres: ["Action"], Tags: [] },
+];
+assert(applyAnimeAnimationItemFilter(mixedLibrary.filter((item) => (item.Genres ?? []).includes("Animation")), ["Animation"]).map((item) => item.Id).join(",") === "anim-1", "Animation filter excludes Anime genre and anime tags");
+assert(applyAnimeAnimationItemFilter(mixedLibrary, ["Anime"]).map((item) => item.Id).sort().join(",") === "anime-1,anime-2", "Anime filter returns Anime genres and anime tags");
+assert(applyAnimeAnimationItemFilter(mixedLibrary, ["Animation", "Anime"]).length === 4, "selecting Animation and Anime together keeps both groups");
+assert(read("source/utils/genreFilters.bs").includes('options.push("Anime")'), "genre filters expose Anime as its own option");
+assert(read("components/ItemGrid/LoadItemsTask2.bs").includes("applyAnimeAnimationItemFilter"), "library loads apply the Anime versus Animation filter");
+
+function textHasQualityToken(text, token) {
+  const escaped = token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(^|[^A-Za-z0-9])${escaped}([^A-Za-z0-9]|$)`, "i").test(text);
+}
+function isLowQualityCamMovie(item) {
+  if (String(item?.Type ?? item?.type ?? "").toLowerCase() !== "movie") return false;
+  const tokens = ["HDCAM", "HD-CAM", "CAMRIP", "HDTS", "HD-TS", "TELESYNC", "TELECINE", "SCREENER", "DVDSCR", "BDSCR", "WEB-SCR", "WORKPRINT", "CAM", "TS", "TC", "WP", "R5"];
+  const parts = [item.Path];
+  for (const source of item.MediaSources ?? []) {
+    parts.push(source.Name, source.Path);
+    for (const stream of source.MediaStreams ?? []) {
+      if (String(stream.Type ?? "").toLowerCase() === "video") parts.push(stream.DisplayTitle);
+    }
+  }
+  return parts.filter(Boolean).some((part) => tokens.some((token) => textHasQualityToken(part, token)));
+}
+assert(isLowQualityCamMovie({ Type: "Movie", Name: "Camp Rock", Path: "/movies/Camp Rock (2008)/Camp Rock.mkv" }) === false, "Camp Rock is not treated as a CAM release");
+assert(isLowQualityCamMovie({ Type: "Movie", Name: "Camera", Path: "/movies/Camera/Camera.mkv" }) === false, "Camera is not treated as a CAM release");
+assert(isLowQualityCamMovie({ Type: "Movie", Name: "Cats", Path: "/movies/Cats/Cats.mkv" }) === false, "Cats is not treated as a CAM release");
+assert(isLowQualityCamMovie({ Type: "Movie", Name: "The Catch", Path: "/movies/The Catch/The Catch.mkv" }) === false, "The Catch is not treated as a CAM release");
+assert(isLowQualityCamMovie({ Type: "Movie", Name: "Camp Rock", Path: "/movies/Camp Rock/Camp.Rock.CAM.mkv" }) === true, "a CAM token in the media path is detected");
+assert(isLowQualityCamMovie({ Type: "Movie", MediaSources: [{ Name: "Movie.HDCAM.x264", Path: "/tmp/file.mkv" }] }) === true, "HDCAM in a media source name is detected");
+assert(isLowQualityCamMovie({ Type: "Series", Path: "/shows/Example.CAM.mkv" }) === false, "CAM detection applies only to movies");
+assert(read("source/utils/camQuality.bs").includes("function isLowQualityCamMovie("), "CAM detector is implemented in BrightScript");
+assert(read("source/utils/qualityWatch.bs").includes('REGISTRY_KEY = "betterfin_quality_watch"'), "quality watch list is stored under betterfin_quality_watch");
+assert(read("components/movies/MovieDetails.xml").includes("camWarningBanner"), "Movie details shows a CAM warning banner");
+assert(read("source/MainEventHandlers.bs").includes("Remind When Full Quality"), "CAM popup offers Remind When Full Quality");
+assert(read("components/home/LoadItemsTask.bs").includes("prependQualityWatchRecommendations"), "Recommended For You pins upgraded watch-list movies to the front");
+
+function applyFetchedMovies(entries, items) {
+  const itemsById = Object.fromEntries(items.map((item) => [item.Id, item]));
+  const pinned = [];
+  const remaining = [];
+  for (const entry of entries) {
+    const item = itemsById[entry.id];
+    if (!item || isLowQualityCamMovie(item)) {
+      remaining.push(entry);
+      continue;
+    }
+    const playedNow = item.UserData?.Played === true;
+    const lastPlayedNow = item.UserData?.LastPlayedDate ?? "";
+    const upgradedPlay = (playedNow && !entry.played) || (lastPlayedNow && lastPlayedNow !== (entry.lastPlayedDate ?? ""));
+    if (upgradedPlay) continue;
+    pinned.push(item);
+    remaining.push(entry);
+  }
+  return { pinned, remaining };
+}
+const watchResult = applyFetchedMovies(
+  [{ id: "cam-1", played: true, lastPlayedDate: "2026-01-01" }, { id: "cam-2", played: false, lastPlayedDate: "" }],
+  [
+    { Id: "cam-1", Type: "Movie", Path: "/movies/Upgraded/Upgraded.1080p.mkv", UserData: { Played: true, LastPlayedDate: "2026-01-01" } },
+    { Id: "cam-2", Type: "Movie", Path: "/movies/StillCam/Still.CAM.mkv", UserData: { Played: false } },
+  ]
+);
+assert(watchResult.pinned.map((item) => item.Id).join(",") === "cam-1", "upgraded watch-list movies are pinned for Recommended For You");
+assert(watchResult.remaining.map((entry) => entry.id).join(",") === "cam-1,cam-2", "still-CAM movies stay on the quality watch list");
+const playedUpgrade = applyFetchedMovies(
+  [{ id: "cam-1", played: true, lastPlayedDate: "2026-01-01" }],
+  [{ Id: "cam-1", Type: "Movie", Path: "/movies/Upgraded/Upgraded.1080p.mkv", UserData: { Played: true, LastPlayedDate: "2026-02-01" } }]
+);
+assert(playedUpgrade.pinned.length === 0 && playedUpgrade.remaining.length === 0, "a newly played upgraded movie is removed from the watch list");
+assert(read("README.md").includes("v0.1.0-beta.7"), "README displays v0.1.0-beta.7");
+assert(read("package.json").includes('"version": "0.1.0-beta.7"'), "package version is 0.1.0-beta.7");
 
 console.log("All bulk build 2 tests passed");

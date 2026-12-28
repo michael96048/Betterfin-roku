@@ -1,4 +1,5 @@
 import "pkg:/source/api/Image.bs"
+import "pkg:/source/utils/camQuality.bs"
 import "pkg:/source/utils/config.bs"
 import "pkg:/source/utils/criticRating.bs"
 import "pkg:/source/utils/misc.bs"
@@ -37,6 +38,8 @@ sub init()
     m.extrasGrp = m.top.findnode("extrasGrp")
     m.extrasGrid = m.top.findNode("extrasGrid")
     m.top.optionsAvailable = false
+    m.camPromptedId = ""
+    m.top.promptCamQuality = false
 
     m.movieExtras = m.top.findnode("movieExtras")
     m.movieExtras.observeField("hasItems", "onMovieExtrasHasItems")
@@ -372,6 +375,8 @@ sub itemContentChanged()
 
     itemData = item.json
     m.top.id = itemData.id
+    updateCamWarningBanner(itemData)
+    maybePromptCamQuality(itemData)
 
     m.loadItemsTask.itemId = m.top.id
     m.loadItemsTask.control = TaskControl.RUN
@@ -1136,4 +1141,28 @@ sub updatePlayButtons(itemData as object)
             end for
         end if
     end if
+end sub
+
+sub updateCamWarningBanner(itemData as object)
+    banner = m.top.findNode("camWarningBanner")
+    if not isValid(banner) then return
+
+    if isLowQualityCamMovie(itemData)
+        banner.text = tr(camQualityBannerText())
+        banner.visible = true
+    else
+        banner.visible = false
+    end if
+end sub
+
+sub maybePromptCamQuality(itemData as object)
+    if not isLowQualityCamMovie(itemData) then return
+
+    itemId = itemData.LookupCI("Id")
+    if not isValidAndNotEmpty(itemId) then itemId = itemData.LookupCI("id")
+    if not isValidAndNotEmpty(itemId) then return
+    if isStringEqual(m.camPromptedId, itemId) then return
+
+    m.camPromptedId = itemId
+    m.top.promptCamQuality = true
 end sub

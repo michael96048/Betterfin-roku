@@ -10,6 +10,8 @@ import "pkg:/source/utils/showPlaylists.bs"
 import "pkg:/source/api/Items.bs"
 import "pkg:/source/utils/trailers.bs"
 import "pkg:/source/utils/parentsGuide.bs"
+import "pkg:/source/utils/camQuality.bs"
+import "pkg:/source/utils/qualityWatch.bs"
 
 namespace MainAction
     sub onPlayButtonClicked(activeScene as object)
@@ -140,6 +142,25 @@ namespace MainAction
         if isChainValid(activeScene, "lastFocus")
             activeScene.lastFocus.setFocus(true)
         end if
+    end sub
+
+    sub onCamQualityWatchNow(activeScene as object)
+        if not isValid(activeScene) then return
+        playbackTicks = chainLookup(activeScene, "itemContent.json.UserData.PlaybackPositionTicks") ?? 0
+        if playbackTicks > 0
+            onResumeButtonClicked(activeScene)
+        else
+            onPlayButtonClicked(activeScene)
+        end if
+    end sub
+
+    sub onCamQualityRemindLater(activeScene as object)
+        itemJson = chainLookup(activeScene, "itemContent.json")
+        qualityWatch.addMovie(itemJson)
+        m.global.sceneManager.callFunc("standardDialog", tr("Remind When Full Quality"), {
+            data: ["<p>" + tr("This movie will be added to Recommended For You once full quality is available.") + "</p>"]
+        })
+        restoreTrailerButtonFocus(activeScene)
     end sub
 
     sub onParentsGuideButtonClicked(activeScene as object)

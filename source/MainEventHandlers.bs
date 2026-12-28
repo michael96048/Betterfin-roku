@@ -13,6 +13,8 @@ import "pkg:/source/utils/misc.bs"
 import "pkg:/source/utils/showPlaylists.bs"
 import "pkg:/source/utils/watchState.bs"
 import "pkg:/source/utils/trailers.bs"
+import "pkg:/source/utils/camQuality.bs"
+import "pkg:/source/utils/qualityWatch.bs"
 
 sub onQuickPlayEvent(msg)
     m.global.queueManager.callFunc("setForceTranscode", PlaybackMethod.PLAYNORMALLY)
@@ -1797,6 +1799,16 @@ sub onDataReturnedEvent(msg)
     selectedPopupAction = chainLookup(popupNode, "returndata.indexselected")
     selectedPopupButton = chainLookup(popupNode, "returndata.buttonselected")
 
+    if isStringEqual(selectedPopupID, "camQualityWarning")
+        activeScene = m.global.sceneManager.callFunc("getActiveScene")
+        if isStringEqual(selectedPopupButton, tr("Watch Now"))
+            MainAction.onCamQualityWatchNow(activeScene)
+        else if isStringEqual(selectedPopupButton, tr("Remind When Full Quality"))
+            MainAction.onCamQualityRemindLater(activeScene)
+        end if
+        return
+    end if
+
     if isStringEqual(selectedPopupID, "confirmSeriesReset")
         if isStringEqual(selectedPopupButton, tr("Reset"))
             seriesId = itemID
@@ -2518,6 +2530,18 @@ end function
 sub onOpenParentsGuideEvent(msg)
     activeScene = msg.getRoSGNode()
     MainAction.onParentsGuideButtonClicked(activeScene)
+end sub
+
+sub onPromptCamQualityEvent(msg)
+    activeScene = msg.getRoSGNode()
+    if not isValid(activeScene) then return
+    if msg.getData() <> true then return
+
+    itemJson = chainLookup(activeScene, "itemContent.json")
+    if not isLowQualityCamMovie(itemJson) then return
+
+    movieId = chainLookup(activeScene, "itemContent.id")
+    m.global.sceneManager.callFunc("optionDialog", "camQualityWarning", tr("Low Quality Release"), [tr(camQualityBannerText())], [tr("Watch Now"), tr("Remind When Full Quality")], { id: movieId })
 end sub
 
 sub onAddShowToPlaylistEvent(msg)

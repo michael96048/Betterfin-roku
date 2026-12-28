@@ -1,0 +1,70 @@
+import "pkg:/source/utils/misc.bs"
+
+function camQualityTokens() as object
+    return ["HDCAM", "HD-CAM", "CAMRIP", "HDTS", "HD-TS", "TELESYNC", "TELECINE", "SCREENER", "DVDSCR", "BDSCR", "WEB-SCR", "WORKPRINT", "CAM", "TS", "TC", "WP", "R5"]
+end function
+
+function camQualityHaystackParts(item as object) as object
+    parts = []
+    if not isValid(item) then return parts
+
+    itemPath = item.LookupCI("Path")
+    if isValidAndNotEmpty(itemPath) then parts.push(itemPath)
+
+    sources = item.LookupCI("MediaSources")
+    if isValid(sources)
+        for each source in sources
+            if not isValid(source) then continue for
+            sourceName = source.LookupCI("Name")
+            if isValidAndNotEmpty(sourceName) then parts.push(sourceName)
+            sourcePath = source.LookupCI("Path")
+            if isValidAndNotEmpty(sourcePath) then parts.push(sourcePath)
+
+            streams = source.LookupCI("MediaStreams")
+            if not isValid(streams) then continue for
+            for each stream in streams
+                if not isValid(stream) then continue for
+                streamType = stream.LookupCI("Type")
+                if not isValidAndNotEmpty(streamType) or LCase(streamType) <> "video" then continue for
+                displayTitle = stream.LookupCI("DisplayTitle")
+                if isValidAndNotEmpty(displayTitle) then parts.push(displayTitle)
+            end for
+        end for
+    end if
+
+    return parts
+end function
+
+function textHasQualityToken(text as string, token as string) as boolean
+    if not isValidAndNotEmpty(text) or not isValidAndNotEmpty(token) then return false
+    escaped = token.Replace("-", "\-")
+    pattern = "(^|[^A-Za-z0-9])" + escaped + "([^A-Za-z0-9]|$)"
+    matcher = CreateObject("roRegex", pattern, "i")
+    return matcher.IsMatch(text)
+end function
+
+function haystackHasCamToken(text as string) as boolean
+    if not isValidAndNotEmpty(text) then return false
+    for each token in camQualityTokens()
+        if textHasQualityToken(text, token) then return true
+    end for
+    return false
+end function
+
+function isLowQualityCamMovie(item as object) as boolean
+    if not isValid(item) then return false
+
+    itemType = item.LookupCI("Type")
+    if not isValidAndNotEmpty(itemType) then itemType = item.LookupCI("type")
+    if not isValidAndNotEmpty(itemType) or LCase(itemType) <> "movie" then return false
+
+    for each part in camQualityHaystackParts(item)
+        if haystackHasCamToken(part) then return true
+    end for
+
+    return false
+end function
+
+function camQualityBannerText() as string
+    return "Low Quality (CAM) Release — Full quality not yet available"
+end function
