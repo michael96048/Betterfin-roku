@@ -837,6 +837,13 @@ assert(read("source/static/whatsNew/0.1.12.json").includes("0.1.0-beta.3"), "Wha
 assert(read("source/static/whatsNew/0.1.13.json").includes("0.1.0-beta.4"), "What's New includes the beta.4 notes");
 assert(read("source/static/whatsNew/0.1.14.json").includes("0.1.0-beta.5"), "What's New includes the beta.5 notes");
 assert(read("source/static/whatsNew/0.1.15.json").includes("0.1.0-beta.6"), "What's New includes the beta.6 notes");
+assert(read("components/movies/MovieDetails.xml").includes('id="trailer-button"'), "Movie details includes a Play Trailer button");
+assert(read("source/api/Items.bs").includes("RemoteTrailers,LocalTrailerCount"), "movie metadata requests RemoteTrailers and LocalTrailerCount");
+assert(read("source/api/sdk.bs").includes("/Users/{0}/Items/{1}/LocalTrailers"), "local trailers load from the user items LocalTrailers endpoint");
+assert(read("source/MainActions.bs").includes("playLocalTrailer"), "Play Trailer plays a local trailer in Betterfin");
+assert(read("source/MainActions.bs").includes("isYouTubeTrailerUrl"), "YouTube remote trailers are handled without launching another channel");
+assert(!read("source/MainActions.bs").includes("localhost:8060"), "trailer playback never uses localhost ECP");
+assert(read("components/movies/RemoteTrailerPlayer.bs").includes("trailerUrl"), "direct remote trailer URLs can play in Betterfin");
 assert(read("source/utils/betterfinTrial.bs").includes('appVersion: "v0.1.0-beta.6"'), "trial status reports v0.1.0-beta.6");
 assert(read("components/SearchBox.xml").includes("VoiceTextEditBox"), "Search uses a native VoiceTextEditBox");
 assert(read("components/SearchBox.xml").includes('voiceEnabled="true"'), "Search VoiceTextEditBox is voice enabled");

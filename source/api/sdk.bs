@@ -445,7 +445,16 @@ namespace api
 
         ' Gets local trailers for an item.
         function GetLocalTrailers(itemid as string, params = {} as object)
-            resp = APIRequest(Substitute("/items/{0}/localtrailers", itemid), params)
+            userId = m.global.session.user.id
+            if isValid(params) and isValid(params.userId)
+                userId = params.userId
+            end if
+
+            resp = APIRequest(Substitute("/Users/{0}/Items/{1}/LocalTrailers", userId, itemid))
+            data = getJson(resp)
+            if isValidAndNotEmpty(data) then return data
+
+            resp = APIRequest(Substitute("/Items/{0}/LocalTrailers", itemid), { userId: userId })
             return getJson(resp)
         end function
 

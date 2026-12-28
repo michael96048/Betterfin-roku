@@ -1,0 +1,71 @@
+import "pkg:/source/api/sdk.bs"
+import "pkg:/source/utils/misc.bs"
+
+function loadLocalTrailers(itemId as string) as object
+    if not isValidAndNotEmpty(itemId) then return []
+
+    userId = m.global.session.user.id
+    trailerData = api.items.GetLocalTrailers(itemId, { userId: userId })
+    if isValidAndNotEmpty(trailerData) then return trailerData
+    return []
+end function
+
+function remoteTrailersFromItem(itemJson as object) as object
+    trailers = []
+    if not isValid(itemJson) then return trailers
+
+    remote = itemJson.LookupCI("RemoteTrailers")
+    if not isValid(remote) then return trailers
+
+    for each trailer in remote
+        url = trailer.LookupCI("Url")
+        if isValidAndNotEmpty(url)
+            trailers.push({
+                name: trailer.LookupCI("Name") ?? "Trailer",
+                url: url
+            })
+        end if
+    end for
+
+    return trailers
+end function
+
+function movieHasTrailer(itemId as string, itemJson as object) as boolean
+    localCount = 0
+    if isValid(itemJson)
+        localCount = itemJson.LookupCI("LocalTrailerCount") ?? 0
+    end if
+    if localCount > 0 then return true
+    if loadLocalTrailers(itemId).count() > 0 then return true
+    return remoteTrailersFromItem(itemJson).count() > 0
+end function
+
+function isYouTubeTrailerUrl(url as string) as boolean
+    if not isValidAndNotEmpty(url) then return false
+    lowered = LCase(url)
+    return Instr(1, lowered, "youtube.com/") > 0 or Instr(1, lowered, "youtu.be/") > 0
+end function
+
+function isDirectPlayableTrailerUrl(url as string) as boolean
+    if not isValidAndNotEmpty(url) then return false
+    if isYouTubeTrailerUrl(url) then return false
+
+    lowered = LCase(url)
+    if Left(lowered, 7) <> "http://" and Left(lowered, 8) <> "https://"
+        return false
+    end if
+
+    return Instr(1, lowered, ".mp4") > 0 or Instr(1, lowered, ".m3u8") > 0 or Instr(1, lowered, ".mkv") > 0 or Instr(1, lowered, ".mov") > 0 or Instr(1, lowered, "/videos/") > 0
+end function
+
+function localTrailerToVideoNode(trailer as object) as object
+    if not isValid(trailer) then return invalid
+
+    node = CreateObject("roSGNode", "MovieData")
+    node.json = trailer
+    node.id = trailer.LookupCI("Id")
+    node.title = trailer.LookupCI("Name")
+    node.type = trailer.LookupCI("Type") ?? "Trailer"
+    node.startingPoint = 0
+    return node
+end function

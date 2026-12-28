@@ -839,6 +839,22 @@
             <translation>Play Trailer</translation>
         </message>
         <message>
+            <source>No trailer is available for this movie.</source>
+            <translation>No trailer is available for this movie.</translation>
+        </message>
+        <message>
+            <source>Betterfin could not start that trailer.</source>
+            <translation>Betterfin could not start that trailer.</translation>
+        </message>
+        <message>
+            <source>This remote trailer cannot be played in Betterfin.</source>
+            <translation>This remote trailer cannot be played in Betterfin.</translation>
+        </message>
+        <message>
+            <source>This trailer is hosted on YouTube. Betterfin can play local trailers on this Roku, but it cannot open YouTube trailers.</source>
+            <translation>This trailer is hosted on YouTube. Betterfin can play local trailers on this Roku, but it cannot open YouTube trailers.</translation>
+        </message>
+        <message>
             <source>H.264</source>
             <translation>H.264</translation>
             <extracomment>Name of codec used in settings menu</extracomment>

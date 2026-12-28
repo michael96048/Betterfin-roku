@@ -12,6 +12,7 @@ import "pkg:/source/enums/SubtitleSelection.bs"
 import "pkg:/source/utils/misc.bs"
 import "pkg:/source/utils/showPlaylists.bs"
 import "pkg:/source/utils/watchState.bs"
+import "pkg:/source/utils/trailers.bs"
 
 sub onQuickPlayEvent(msg)
     m.global.queueManager.callFunc("setForceTranscode", PlaybackMethod.PLAYNORMALLY)
@@ -776,6 +777,9 @@ sub onRefreshMovieDetailsDataEvent()
             end if
 
             currentScene.itemContent = itemData
+            if currentScene.isSubType("MovieDetails")
+                currentScene.trailerAvailable = movieHasTrailer(currentItemID, itemData.json)
+            end if
 
             ' Set updated starting point for the queue item
             m.global.queueManager.callFunc("setTopStartingPoint", itemData.json.UserData.PlaybackPositionTicks)
@@ -1970,6 +1974,20 @@ sub onDataReturnedEvent(msg)
         if isStringEqual(selectedPopupButton, tr("Redeem Unlock Code"))
             group = CreateObject("roSGNode", "UnlockScreen")
             m.global.sceneManager.callFunc("pushScene", group)
+        end if
+        return
+    end if
+
+    if isStringEqual(selectedPopupID, "remoteTrailerPicker")
+        remoteTrailers = m.pendingRemoteTrailers
+        m.pendingRemoteTrailers = invalid
+        if isValid(remoteTrailers)
+            for each trailer in remoteTrailers
+                if isStringEqual(selectedPopupButton, trailer.name)
+                    MainAction.playRemoteTrailer(trailer)
+                    return
+                end if
+            end for
         end if
         return
     end if

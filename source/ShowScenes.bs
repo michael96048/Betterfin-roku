@@ -2,6 +2,7 @@ import "pkg:/source/enums/ImageType.bs"
 import "pkg:/source/utils/deviceProfiles.bs"
 import "pkg:/source/utils/misc.bs"
 import "pkg:/source/utils/showPlaylists.bs"
+import "pkg:/source/utils/trailers.bs"
 
 const minimumServerVersion = [10, 9, 0]
 const minimumRokuOSVersion = [15, 1, 0]
@@ -759,12 +760,12 @@ function CreateMovieDetailsGroup(movie as object) as dynamic
         searchTerm: movie.title
     })
 
-    trailerData = api.items.GetLocalTrailers(movie.id, { userId: m.global.session.user.id })
+    trailerData = loadLocalTrailers(movie.id)
     partsData = api.videos.GetAdditionalParts(movie.id)
     m.global.sceneManager.callFunc("pushScene", group)
     group.itemContent = movieMetaData
     group.observeField("refreshMovieDetailsData", m.port)
-    group.trailerAvailable = isValidAndNotEmpty(trailerData)
+    group.trailerAvailable = movieHasTrailer(movie.id, movieMetaData.json) or isValidAndNotEmpty(trailerData)
     soundtrackAlbumData = chainLookup(soundtrackData, "Items")
     group.soundtrackAvailable = isValidAndNotEmpty(soundtrackAlbumData)
     if isValidAndNotEmpty(soundtrackAlbumData)
