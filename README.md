@@ -1,32 +1,31 @@
 <p align="center"><img src="images/channel-poster_fhd.png" style="border: 1px solid #eee; border-radius: 4px" /></p>
 
-<h1 align="center">Betterfin</h1>
-<p align="center">An independent Roku client for <strong>Jellyfin</strong> servers.</p>
-<p align="center">Connect to your own Jellyfin server, browse your library, and play movies, shows, and music on Roku.</p>
+<h1 align="center">Betterfin for Roku</h1>
+<p align="center">A polished, independent Roku streaming app for self-hosted media servers compatible with Jellyfin.</p>
 <p align="center">Current version: <strong>v0.1.0-beta.7</strong></p>
 
-## Unofficial client disclaimer
+Betterfin for Roku is a living-room client for libraries you already host. Connect the app to your own media server, browse movies and TV, and play them on Roku with Betterfin’s watch-state, playlist, and home-screen tools.
 
-Betterfin is an independent, unofficial third-party client for Jellyfin servers. It is **not** affiliated with, endorsed by, or sponsored by the Jellyfin project.
+## Features
 
-Jellyfin is a trademark of its respective owners. Betterfin uses the Jellyfin name only to describe server compatibility. Each user connects to a Jellyfin server they configure at runtime. This repository does not ship a server URL, credentials, or personal library data.
+- **Show-Shuffle playlists:** add TV series without expanding every episode, then shuffle-play with equal odds per show. Playback skips Season 0, applies a 30-day recently-played cooldown, and keeps its own watch state so regular Continue Watching stays untouched. Show membership syncs across Betterfin clients, including Fire TV and Android.
+- **Smart Continue Watching and Next Up:** remove items without marking them watched. Jumping forward or backward by two or more episodes prompts you to move the watch point and can mark prior episodes played.
+- **One-click Series Rewatch Reset:** mark a series unwatched and clear resume progress from series Options.
+- **Who's watching?:** a per-device profile switcher with optional 4-digit PINs, plus customizable Home rows for each signed-in user.
+- **Recommended For You:** a per-user Home row built from stock server recommendation and similar-item endpoints. No custom server plugin is required.
+- **Fast Movies and TV Shows search:** typo- and punctuation-tolerant matching, with Roku voice remote input.
+- **Separate Anime and Animation genre filters:** Anime is its own filter. Animation excludes Anime titles unless Anime is also selected.
+- **Skip Intro and Skip Credits:** playback uses the server Media Segments API to offer Skip Intro, Skip Recap, and Skip Credits.
+- **Session-only Auto Quality:** steps the current playback session down the bandwidth ladder when the connection stalls, shows an on-screen notice, and can be toggled without changing the saved bitrate.
+- **Movie and TV details:** Play Trailer, Parents Guide, Rotten Tomatoes critic scores, and CAM/low-quality warnings with **Remind When Upgraded to Full Quality**.
+- **In-app Feedback and Crash Reports:** send a problem report or feature idea. No personal information, server details, or watch history is transmitted.
+- **7-day free trial:** Friends and Family unlock codes can unlock Betterfin after the trial.
 
-The Channel Store name is still a working title. Channel icons, splash screens, and in-app logos now use original Betterfin artwork.
+Show-Shuffle playlist design is documented in [docs/SHOW_SHUFFLE_PLAYLISTS.md](docs/SHOW_SHUFFLE_PLAYLISTS.md).
 
-## Attribution
+## Privacy and Terms
 
-Betterfin is a GPL-2.0 fork of [jellyfin/jellyfin-roku](https://github.com/jellyfin/jellyfin-roku). The upstream client and its contributors retain copyright in the original work. See [NOTICE.md](NOTICE.md) and [LICENSE](LICENSE).
-
-## Features in this fork
-
-- Existing Jellyfin Roku library browsing and playback, now identifying to servers as **Betterfin**
-- **Show-shuffle playlists**: add TV series to a playlist without expanding every episode, then shuffle-play random episodes from those shows
-
-See [docs/SHOW_SHUFFLE_PLAYLISTS.md](docs/SHOW_SHUFFLE_PLAYLISTS.md) for the playlist design.
-
-## Privacy
-
-Betterfin has no telemetry and no third-party tracking. See [PRIVACY.md](PRIVACY.md).
+Betterfin has no telemetry and no third-party tracking. Optional feedback and anonymous trial or unlock checks are described in [PRIVACY.md](PRIVACY.md). Usage terms are in [TERMS.md](TERMS.md).
 
 ## Development
 
@@ -42,13 +41,8 @@ npm run package
 
 Roku Channel Store readiness is tracked in [ROKU_STORE_CHECKLIST.md](ROKU_STORE_CHECKLIST.md).
 
-## Screenshots
+## Attribution and disclaimer
 
-The images below are from the upstream Jellyfin Roku client and will be replaced with Betterfin screenshots before store submission.
+Betterfin is a GPL-2.0 fork of [jellyfin/jellyfin-roku](https://github.com/jellyfin/jellyfin-roku). Upstream copyright remains with that project and its contributors. See [NOTICE.md](NOTICE.md) and [LICENSE](LICENSE).
 
-<p align="center">
-<a href="screenshots/home.jpg" title="Home Screen"><img src="screenshots/home.jpg" style="border: 1px solid #eee;" width="300" alt="Home Screen" /></a>
-<a href="screenshots/movieDetails.jpg" title="Movie Details"><img src="screenshots/movieDetails.jpg" style="border: 1px solid #eee;" width="300" alt="Movie Details" /></a>
-<a href="screenshots/musicPlayback.jpg" title="Music Playback"><img src="screenshots/musicPlayback.jpg" style="border: 1px solid #eee;" width="300" alt="Music Playback" /></a>
-<a href="screenshots/tvLibrary.jpg" title="TV Show Library"><img src="screenshots/tvLibrary.jpg" style="border: 1px solid #eee;" width="300" alt="TV Show Library" /></a>
-</p>
+Betterfin is an independent, unofficial third-party app. It is not affiliated with, endorsed by, or sponsored by the Jellyfin project. Jellyfin is used only to describe server compatibility. Each user connects to a media server they configure at runtime. This repository does not ship a server URL, credentials, or personal library data.
