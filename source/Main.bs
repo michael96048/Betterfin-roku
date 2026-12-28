@@ -1,6 +1,7 @@
 import "pkg:/components/manager/ViewCreator.bs"
 import "pkg:/source/enums/ItemType.bs"
 import "pkg:/source/enums/String.bs"
+import "pkg:/source/utils/betterfinTrial.bs"
 
 sub Main (args as dynamic) as void
     ' The main function that runs when the application is launched.
@@ -39,6 +40,18 @@ sub Main (args as dynamic) as void
     m.global.addFields({ audioPlayer: CreateObject("roSGNode", "AudioPlayer") })
     m.global.addFields({ jumpTo: {} })
     m.global.addFields({ fallbackFont: {} })
+    m.global.addField("pendingEpisodeJump", "assocarray", false)
+    m.global.pendingEpisodeJump = {}
+    m.global.addField("keepWatchAnchor", "assocarray", false)
+    m.global.keepWatchAnchor = {}
+    m.global.addField("searchQueryCache", "assocarray", false)
+    m.global.searchQueryCache = {}
+    m.global.addField("showShufflePlayback", "boolean", false)
+    m.global.showShufflePlayback = false
+    m.global.addField("sessionMaxStreamingBitrate", "integer", false)
+    m.global.sessionMaxStreamingBitrate = 0
+    m.global.addField("autoQualitySessionEnabled", "string", false)
+    m.global.autoQualitySessionEnabled = ""
 
     m.global.observeField("jumpTo", m.port)
 
@@ -48,6 +61,8 @@ sub Main (args as dynamic) as void
     end if
 
     app_start:
+    if not betterfinTrial.ensureAccess() then return
+
     ' First thing to do is validate the ability to use the API
     if not LoginFlow() then return
 
@@ -100,6 +115,13 @@ sub Main (args as dynamic) as void
     device.EnableLowGeneralMemoryEvent(true)
     device.EnableCodecCapChangedEvent(true)
 
+    m.memoryMonitor = CreateObject("roAppMemoryMonitor")
+    if isValid(m.memoryMonitor)
+        m.memoryMonitor.setMessagePort(m.port)
+        m.memoryMonitor.EnableMemoryWarningEvent(true)
+        reportAppMemoryStatus("startup")
+    end if
+
     ' Check if we were sent content to play with the startup command (Deep Link)
     onDeepLinkingEvent(args)
 
@@ -138,6 +160,20 @@ sub Main (args as dynamic) as void
             onSeasonSelectedEvent(msg)
         else if isNodeEvent(msg, "playSeriesFromStart")
             onPlaySeriesFromStartEvent(msg)
+        else if isNodeEvent(msg, "addShowToPlaylist")
+            onAddShowToPlaylistEvent(msg)
+        else if isNodeEvent(msg, "openParentsGuide")
+            onOpenParentsGuideEvent(msg)
+        else if isNodeEvent(msg, "promptCamQuality")
+            onPromptCamQualityEvent(msg)
+        else if isNodeEvent(msg, "shuffleShowPlaylist")
+            onShuffleShowPlaylistEvent(msg)
+        else if isNodeEvent(msg, "cancelShuffleShowPlaylist")
+            cancelShuffleShowPlaylistTask()
+        else if isNodeEvent(msg, "togglePlaylistPin")
+            onTogglePlaylistPinEvent(msg)
+        else if isNodeEvent(msg, "done") and isValid(m.shuffleShowPlaylistTask) and msg.getRoSGNode().isSameNode(m.shuffleShowPlaylistTask)
+            onShuffleShowPlaylistTaskDone()
         else if isNodeEvent(msg, "playSeasonFromStart")
             onPlaySeasonFromStartEvent(msg)
         else if isNodeEvent(msg, "musicAlbumSelected")
@@ -182,6 +218,12 @@ sub Main (args as dynamic) as void
                 setUserColors()
                 sceneManager.callFunc("clearScenes")
                 goto app_start
+            else if isStringEqual(button.id, "whos_watching")
+                SignOut(false)
+                setUserColors()
+                sceneManager.callFunc("clearScenes")
+                m.whosWatchingHandled = false
+                goto app_start
             else if isStringEqual(button.id, "change_user")
                 SignOut(false)
                 ' Reset colors to defaults
@@ -198,6 +240,8 @@ sub Main (args as dynamic) as void
             onStateEvent(msg)
         else if type(msg) = "roDeviceInfoEvent"
             onRoDeviceInfoEvent(msg)
+        else if type(msg) = "roAppMemoryMonitorEvent" or type(msg) = "roAppMemoryNotificationEvent"
+            onAppMemoryMonitorEvent(msg)
         else if type(msg) = "roInputEvent"
             if msg.IsInput()
                 info = msg.GetInfo()

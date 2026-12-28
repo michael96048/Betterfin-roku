@@ -1,4 +1,4 @@
-# Dev Guide For The Jellyfin Roku App
+# Dev Guide For Betterfin
 
 Follow the steps below to install the app on your personal Roku device for developing, testing and troubleshooting.
 
@@ -30,13 +30,13 @@ Put your Roku device in [developer mode](https://blog.roku.com/developer/2016/02
 Navigate to where you'd like to install the app then copy the application files:
 
 ```bash
-git clone https://github.com/jellyfin/jellyfin-roku.git
+git clone https://github.com/michael96048/Betterfin-roku.git
 ```
 
 Open up the new folder:
 
 ```bash
-cd jellyfin-roku
+cd Betterfin-roku
 ```
 
 ## Install Dependencies

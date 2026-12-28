@@ -50,7 +50,13 @@
     <timer id="playbackCheckTimer" repeat="false" duration="1" />
     <timer id="bufferStuckTimer" repeat="true" duration="3" />
     <timer id="bufferCheckTimer" repeat="true" />
+    <timer id="autoQualityBufferTimer" repeat="true" duration="1" />
+    <timer id="autoQualityTimer" repeat="true" duration="5" />
+    <timer id="autoQualityToastTimer" repeat="false" duration="5" />
     <OSD id="osd" visible="false" />
+    <Rectangle id="autoQualityToast" visible="false" color="0x000000CC" width="1680" height="96" translation="[120, 40]">
+      <Label id="autoQualityToastLabel" width="1640" height="96" translation="[20, 0]" horizAlign="center" vertAlign="center" wrap="true" maxLines="2" font="font:SmallBoldSystemFont" color="0xFFFFFFFF" />
+    </Rectangle>
     <PlaybackCastPopup id="castPopup" visible="false" />
 
     <Rectangle id="chapterList" visible="false" color="0x00000098" width="400" height="380" translation="[103,210]">
@@ -70,7 +76,7 @@
       </LayoutGroup>
     </Rectangle>
 
-    <StandardButton id="skipSegment" visible="false" height="85" width="275" translation="[1500, 950]" />
+    <StandardButton id="skipSegment" visible="false" height="72" width="280" translation="[1540, 960]" />
 
     <Rectangle id="subtitleTimingButtons" height="120" width="560" translation="[100, 900]" visible="false">
       <Text id="subtitleSyncValue" translation="[10, 20]" />

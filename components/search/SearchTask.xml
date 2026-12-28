@@ -3,6 +3,7 @@
 <component name="SearchTask" extends="Task">
   <interface>
     <field id="query" type="string" />
+    <field id="requestId" type="integer" value="0" />
     <field id="results" type="assocarray" />
   </interface>
 </component>

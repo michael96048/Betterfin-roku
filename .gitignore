@@ -7,6 +7,7 @@ build/
 roku_modules
 source/globals.brs
 jellyfin-roku.zip
+betterfin-roku.zip
 # NPM 
 node_modules/
 # Eclipse

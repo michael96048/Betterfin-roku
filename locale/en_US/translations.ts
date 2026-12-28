@@ -839,6 +839,22 @@
             <translation>Play Trailer</translation>
         </message>
         <message>
+            <source>No trailer is available for this movie.</source>
+            <translation>No trailer is available for this movie.</translation>
+        </message>
+        <message>
+            <source>Betterfin could not start that trailer.</source>
+            <translation>Betterfin could not start that trailer.</translation>
+        </message>
+        <message>
+            <source>This remote trailer cannot be played in Betterfin.</source>
+            <translation>This remote trailer cannot be played in Betterfin.</translation>
+        </message>
+        <message>
+            <source>This trailer is hosted on YouTube. Betterfin can play local trailers on this Roku, but it cannot open YouTube trailers.</source>
+            <translation>This trailer is hosted on YouTube. Betterfin can play local trailers on this Roku, but it cannot open YouTube trailers.</translation>
+        </message>
+        <message>
             <source>H.264</source>
             <translation>H.264</translation>
             <extracomment>Name of codec used in settings menu</extracomment>
@@ -1948,12 +1964,12 @@
             <translation>Confirm Exit</translation>
         </message>
         <message>
-            <source>Show a confirmation prompt before exiting Jellyfin from the home screen.</source>
-            <translation>Show a confirmation prompt before exiting Jellyfin from the home screen.</translation>
+            <source>Show a confirmation prompt before exiting Betterfin from the home screen.</source>
+            <translation>Show a confirmation prompt before exiting Betterfin from the home screen.</translation>
         </message>
         <message>
-            <source>Are you sure you want to exit Jellyfin?</source>
-            <translation>Are you sure you want to exit Jellyfin?</translation>
+            <source>Are you sure you want to exit Betterfin?</source>
+            <translation>Are you sure you want to exit Betterfin?</translation>
         </message>
         <message>
             <source>Yes</source>
@@ -2714,6 +2730,254 @@
         <message>
             <source>Go To Soundtrack</source>
             <translation>Go To Soundtrack</translation>
+        </message>
+        <message>
+            <source>Are you sure you want to exit Betterfin?</source>
+            <translation>Are you sure you want to exit Betterfin?</translation>
+        </message>
+        <message>
+            <source>About Betterfin</source>
+            <translation>About Betterfin</translation>
+        </message>
+        <message>
+            <source>Betterfin is an independent, unofficial third-party client for Jellyfin servers.</source>
+            <translation>Betterfin is an independent, unofficial third-party client for Jellyfin servers.</translation>
+        </message>
+        <message>
+            <source>Betterfin is not affiliated with, endorsed by, or sponsored by the Jellyfin project.</source>
+            <translation>Betterfin is not affiliated with, endorsed by, or sponsored by the Jellyfin project.</translation>
+        </message>
+        <message>
+            <source>Each user connects to a Jellyfin server they configure. Betterfin is a GPL-2.0 fork of jellyfin/jellyfin-roku.</source>
+            <translation>Each user connects to a Jellyfin server they configure. Betterfin is a GPL-2.0 fork of jellyfin/jellyfin-roku.</translation>
+        </message>
+        <message>
+            <source>Add Show To Playlist</source>
+            <translation>Add Show To Playlist</translation>
+        </message>
+        <message>
+            <source>Shuffle Shows</source>
+            <translation>Shuffle Shows</translation>
+        </message>
+        <message>
+            <source>Remove Show From Playlist</source>
+            <translation>Remove Show From Playlist</translation>
+        </message>
+        <message>
+            <source>TV Show</source>
+            <translation>TV Show</translation>
+        </message>
+        <message>
+            <source>Playlist</source>
+            <translation>Playlist</translation>
+        </message>
+        <message>
+            <source>Show Added</source>
+            <translation>Show Added</translation>
+        </message>
+        <message>
+            <source>The TV show was added to the new playlist. Open the playlist and choose Shuffle Shows to play random episodes.</source>
+            <translation>The TV show was added to the new playlist. Open the playlist and choose Shuffle Shows to play random episodes.</translation>
+        </message>
+        <message>
+            <source>The TV show was added to the playlist. Open the playlist and choose Shuffle Shows to play random episodes.</source>
+            <translation>The TV show was added to the playlist. Open the playlist and choose Shuffle Shows to play random episodes.</translation>
+        </message>
+        <message>
+            <source>Unable To Add Show</source>
+            <translation>Unable To Add Show</translation>
+        </message>
+        <message>
+            <source>Unable To Remove From Playlist</source>
+            <translation>Unable To Remove From Playlist</translation>
+        </message>
+        <message>
+            <source>Betterfin could not remove that item from the playlist. Please try again.</source>
+            <translation>Betterfin could not remove that item from the playlist. Please try again.</translation>
+        </message>
+        <message>
+            <source>Remove From Playlist</source>
+            <translation>Remove From Playlist</translation>
+        </message>
+        <message>
+            <source>Betterfin could not create the playlist or save the TV show. Please try again.</source>
+            <translation>Betterfin could not create the playlist or save the TV show. Please try again.</translation>
+        </message>
+        <message>
+            <source>Betterfin could not add the TV show to that playlist. Please try again.</source>
+            <translation>Betterfin could not add the TV show to that playlist. Please try again.</translation>
+        </message>
+        <message>
+            <source>Empty Playlist</source>
+            <translation>Empty Playlist</translation>
+        </message>
+        <message>
+            <source>This playlist is empty. Add a movie, episode, or TV show to get started.</source>
+            <translation>This playlist is empty. Add a movie, episode, or TV show to get started.</translation>
+        </message>
+        <message>
+            <source>Add at least one TV show to this playlist before using Shuffle Shows.</source>
+            <translation>Add at least one TV show to this playlist before using Shuffle Shows.</translation>
+        </message>
+        <message>
+            <source>No playable episodes were found for the TV shows in this playlist.</source>
+            <translation>No playable episodes were found for the TV shows in this playlist.</translation>
+        </message>
+        <message>
+            <source>This Roku will stop receiving Betterfin updates on October 1, 2026 due to Roku's new OS 15.1 minimum requirement. You can continue using the installed app, but it will never update unless you update your Roku OS.</source>
+            <translation>This Roku will stop receiving Betterfin updates on October 1, 2026 due to Roku's new OS 15.1 minimum requirement. You can continue using the installed app, but it will never update unless you update your Roku OS.</translation>
+        </message>
+        <message>
+            <source>Remove from Continue Watching</source>
+            <translation>Remove from Continue Watching</translation>
+        </message>
+        <message>
+            <source>Remove from Next Up</source>
+            <translation>Remove from Next Up</translation>
+        </message>
+        <message>
+            <source>Pin to Home</source>
+            <translation>Pin to Home</translation>
+        </message>
+        <message>
+            <source>Unpin from Home</source>
+            <translation>Unpin from Home</translation>
+        </message>
+        <message>
+            <source>Pinned Show Playlists</source>
+            <translation>Pinned Show Playlists</translation>
+        </message>
+        <message>
+            <source>Reset Series for Rewatch</source>
+            <translation>Reset Series for Rewatch</translation>
+        </message>
+        <message>
+            <source>Reset entire series to unwatched?</source>
+            <translation>Reset entire series to unwatched?</translation>
+        </message>
+        <message>
+            <source>Reset</source>
+            <translation>Reset</translation>
+        </message>
+        <message>
+            <source>Series Options</source>
+            <translation>Series Options</translation>
+        </message>
+        <message>
+            <source>Yes, move my spot</source>
+            <translation>Yes, move my spot</translation>
+        </message>
+        <message>
+            <source>Playback Options</source>
+            <translation>Playback Options</translation>
+        </message>
+        <message>
+            <source>Search for movies and TV shows</source>
+            <translation>Search for movies and TV shows</translation>
+        </message>
+        <message>
+            <source>Continue Watching</source>
+            <translation>Continue Watching</translation>
+        </message>
+        <message>
+            <source>Version</source>
+            <translation>Version</translation>
+        </message>
+        <message>
+            <source>Auto Quality</source>
+            <translation>Auto Quality</translation>
+        </message>
+        <message>
+            <source>Auto Quality On</source>
+            <translation>Auto Quality On</translation>
+        </message>
+        <message>
+            <source>Auto Quality Off</source>
+            <translation>Auto Quality Off</translation>
+        </message>
+        <message>
+            <source>Shuffle Playlist</source>
+            <translation>Shuffle Playlist</translation>
+        </message>
+        <message>
+            <source>Shuffle Playlist: shuffles all items in this playlist in random order.</source>
+            <translation>Shuffle Playlist: shuffles all items in this playlist in random order.</translation>
+        </message>
+        <message>
+            <source>Shuffle Shows: random episodes, equal odds per show. Skips Specials and recently played episodes.</source>
+            <translation>Shuffle Shows: random episodes, equal odds per show. Skips Specials and recently played episodes.</translation>
+        </message>
+        <message>
+            <source>Shuffle Playlist randomizes this playlist. Shuffle Shows plays random episodes with equal odds per show.</source>
+            <translation>Shuffle Playlist randomizes this playlist. Shuffle Shows plays random episodes with equal odds per show.</translation>
+        </message>
+        <message>
+            <source>Pin this playlist to the Home screen.</source>
+            <translation>Pin this playlist to the Home screen.</translation>
+        </message>
+        <message>
+            <source>Auto Quality: lowered to </source>
+            <translation>Auto Quality: lowered to </translation>
+        </message>
+        <message>
+            <source> Mbps for smoother playback (this session only)</source>
+            <translation> Mbps for smoother playback (this session only)</translation>
+        </message>
+        <message>
+            <source>Recommended For You</source>
+            <translation>Recommended For You</translation>
+        </message>
+        <message>
+            <source>Because you watched</source>
+            <translation>Because you watched</translation>
+        </message>
+        <message>
+            <source>Because you liked</source>
+            <translation>Because you liked</translation>
+        </message>
+        <message>
+            <source>Similar to</source>
+            <translation>Similar to</translation>
+        </message>
+        <message>
+            <source>Directed by</source>
+            <translation>Directed by</translation>
+        </message>
+        <message>
+            <source>Starring</source>
+            <translation>Starring</translation>
+        </message>
+        <message>
+            <source>Skip Recap</source>
+            <translation>Skip Recap</translation>
+        </message>
+        <message>
+            <source>Next Episode</source>
+            <translation>Next Episode</translation>
+        </message>
+        <message>
+            <source>Who's watching?</source>
+            <translation>Who's watching?</translation>
+        </message>
+        <message>
+            <source>Add Profile / Sign In</source>
+            <translation>Add Profile / Sign In</translation>
+        </message>
+        <message>
+            <source>Remove from Who's watching</source>
+            <translation>Remove from Who's watching</translation>
+        </message>
+        <message>
+            <source>Redeem Unlock Code</source>
+            <translation>Redeem Unlock Code</translation>
+        </message>
+        <message>
+            <source>Report a Problem</source>
+            <translation>Report a Problem</translation>
+        </message>
+        <message>
+            <source>No personal information, server details, or watch history will ever be transmitted.</source>
+            <translation>No personal information, server details, or watch history will ever be transmitted.</translation>
         </message>
     </context>
 </TS>

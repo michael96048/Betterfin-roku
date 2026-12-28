@@ -4,6 +4,8 @@ import "pkg:/source/enums/FavoriteStatus.bs"
 import "pkg:/source/enums/ItemType.bs"
 import "pkg:/source/enums/PlaybackMethod.bs"
 import "pkg:/source/enums/SubtitleSelection.bs"
+import "pkg:/source/utils/autoQuality.bs"
+import "pkg:/source/utils/searchMatch.bs"
 
 function ItemGetPlaybackInfo(id as string, startTimeTicks = 0 as longinteger)
     params = {
@@ -11,7 +13,7 @@ function ItemGetPlaybackInfo(id as string, startTimeTicks = 0 as longinteger)
         "StartTimeTicks": startTimeTicks,
         "IsPlayback": true,
         "AutoOpenLiveStream": true,
-        "MaxStreamingBitrate": "140000000"
+        "MaxStreamingBitrate": integerToString(activeMaxStreamingBitrate())
     }
     resp = APIRequest(Substitute("Items/{0}/PlaybackInfo", id), params)
     return getJson(resp)
@@ -35,8 +37,8 @@ function ItemPostPlaybackInfo(id as string, mediaSourceId = "" as string, audioT
         "StartTimeTicks": startTimeTicks,
         "IsPlayback": true,
         "AutoOpenLiveStream": true,
-        "MaxStreamingBitrate": "140000000",
-        "MaxStaticBitrate": "140000000"
+        "MaxStreamingBitrate": integerToString(activeMaxStreamingBitrate()),
+        "MaxStaticBitrate": integerToString(activeMaxStreamingBitrate())
     }
 
     if isStringEqual(m.global.queueManager.callFunc("getForceTranscode"), PlaybackMethod.FORCELIVETVREMUX)
@@ -74,88 +76,141 @@ function ItemPostPlaybackInfo(id as string, mediaSourceId = "" as string, audioT
     return postJson(req, FormatJson(body))
 end function
 
+function searchItemsToResults(items as object) as object
+    results = []
+    if not isValid(items) then return results
+
+    for each item in items
+        tmp = CreateObject("roSGNode", "SearchData")
+        tmp.id = item.LookupCI("id")
+        tmp.title = item.LookupCI("name")
+        tmp.type = item.LookupCI("type")
+        tmp.ProductionYear = item.LookupCI("ProductionYear")
+        tmp.json = item
+        results.push(tmp)
+    end for
+
+    return results
+end function
+
+function searchItemsByType(query as string, itemType as string, limit as integer) as object
+    return api.items.Get({
+        "userid": m.global.session.user.id,
+        "searchTerm": query,
+        "fields": "ProductionYear",
+        "IncludeItemTypes": itemType,
+        "EnableTotalRecordCount": false,
+        "ImageTypeLimit": 1,
+        "Recursive": true,
+        "limit": limit
+    })
+end function
+
+sub appendSearchCandidates(candidates as object, seen as object, data as object)
+    if not isValid(data) or not isValidAndNotEmpty(data.Items) then return
+
+    for each item in data.Items
+        itemType = LCase(item.LookupCI("Type") ?? "")
+        if itemType <> "movie" and itemType <> "series" then continue for
+        itemId = item.LookupCI("Id")
+        if not isValidAndNotEmpty(itemId) or seen.DoesExist(itemId) then continue for
+        seen[itemId] = true
+        candidates.push(item)
+    end for
+end sub
+
+function countSearchCandidatesOfType(candidates as object, itemType as string) as integer
+    matched = 0
+    wanted = LCase(itemType)
+    for each item in candidates
+        if LCase(item.LookupCI("Type") ?? "") = wanted then matched++
+    end for
+    return matched
+end function
+
+sub appendTypedSearchResults(candidates as object, seen as object, query as string, limit as integer)
+    ' Query Series and Movie separately so a large movie library cannot fill the
+    ' 50-item page before TV shows such as Gilmore Girls are returned.
+    appendSearchCandidates(candidates, seen, searchItemsByType(query, "Series", limit))
+    appendSearchCandidates(candidates, seen, searchItemsByType(query, "Movie", limit))
+end sub
+
 function searchMedia(query as string)
-    if query <> ""
-        ' Everything except Live TV shows (but including TV Channels)
-        data = api.items.Get({
-            "userid": m.global.session.user.id,
-            "searchTerm": query,
-            "fields": "RecursiveItemCount",
-            "IncludeItemTypes": "LiveTvChannel,Movie,BoxSet,Series,Episode,Video,Audio,MusicAlbum,MusicArtist,Playlist",
-            "EnableTotalRecordCount": false,
-            "ImageTypeLimit": 1,
-            "Recursive": true,
-            "limit": 100
-        })
+    if query = "" then return []
 
-        people = api.persons.Get({
-            "userid": m.global.session.user.id,
-            "searchTerm": query,
-            "EnableTotalRecordCount": false,
-            "ImageTypeLimit": 1,
-            "limit": 100
-        })
-
-        if isValid(data) and isValid(people)
-            ' we've got both regular stuff and people
-            data.Items.Append(people.Items)
-        else if isValid(people)
-            ' we only have people
-            data = people
-        end if
-
-        ' Separate query so that we can get all programs just like the Web Client
-        liveTv = api.items.Get({
-            "userid": m.global.session.user.id,
-            "searchTerm": query,
-            "IncludeItemTypes": "LiveTvProgram",
-            "EnableTotalRecordCount": false,
-            "ImageTypeLimit": 1,
-            "Recursive": true,
-            "limit": 100,
-            "IsMovie": false,
-            "IsSeries": false,
-            "IsSports": false,
-            "IsNews": false,
-            "IsKids": false
-        })
-
-        if isValid(data) and isValid(liveTv)
-            ' we've got both regular stuff and live tv
-            data.Items.Append(liveTv.Items)
-        else if isValid(liveTv)
-            ' we only have live tv
-            data = liveTv
-        else if not isValid(data)
-            ' we have neither
-            return []
-        end if
-
-        results = []
-        for each item in data.Items
-            tmp = CreateObject("roSGNode", "SearchData")
-            tmp.id = item.LookupCI("id")
-            tmp.title = item.LookupCI("name")
-            tmp.AlbumArtist = item.LookupCI("AlbumArtist")
-            tmp.album = item.LookupCI("album")
-            tmp.type = item.LookupCI("type")
-            tmp.RunTimeTicks = item.LookupCI("RunTimeTicks")
-            tmp.ProductionYear = item.LookupCI("ProductionYear")
-            tmp.EndDate = item.LookupCI("EndDate")
-            tmp.OfficialRating = item.LookupCI("OfficialRating")
-            tmp.IndexNumber = item.LookupCI("IndexNumber")
-            tmp.seriesname = item.LookupCI("seriesname")
-            tmp.SeasonName = item.LookupCI("SeasonName")
-            tmp.IndexNumberEnd = item.LookupCI("IndexNumberEnd")
-            tmp.ParentIndexNumber = item.LookupCI("ParentIndexNumber")
-            tmp.json = item
-
-            results.push(tmp)
-        end for
-        data.Items = results
-        return data
+    cacheKey = LCase(query.Trim())
+    if not isValid(m.global.searchQueryCache)
+        m.global.searchQueryCache = {}
     end if
-    return []
+    if m.global.searchQueryCache.DoesExist(cacheKey)
+        return m.global.searchQueryCache[cacheKey]
+    end if
+
+    candidates = []
+    seen = {}
+    appendTypedSearchResults(candidates, seen, query, 50)
+
+    seriesCount = countSearchCandidatesOfType(candidates, "series")
+    movieCount = countSearchCandidatesOfType(candidates, "movie")
+    if seriesCount < 8 or movieCount < 8
+        normalized = normalizeSearchText(query)
+        if normalized <> "" and normalized <> LCase(query)
+            appendTypedSearchResults(candidates, seen, normalized, 50)
+        end if
+
+        tokenCount = 0
+        for each token in distinctiveSearchTokens(query)
+            if tokenCount >= 3 then exit for
+            tokenCount++
+            appendTypedSearchResults(candidates, seen, token, 25)
+        end for
+    end if
+
+    if candidates.count() > 100
+        trimmed = []
+        for i = 0 to 99
+            trimmed.push(candidates[i])
+        end for
+        candidates = trimmed
+    end if
+
+    scored = []
+    for each item in candidates
+        score = searchTitleScore(query, item.LookupCI("Name") ?? "")
+        if score <= 0 then continue for
+        scored.push({ item: item, score: score })
+    end for
+
+    for i = 1 to scored.count() - 1
+        current = scored[i]
+        j = i - 1
+        while j >= 0 and scored[j].score < current.score
+            scored[j + 1] = scored[j]
+            j = j - 1
+        end while
+        scored[j + 1] = current
+    end for
+
+    ranked = []
+    for each entry in scored
+        ranked.push(entry.item)
+        if ranked.count() >= 50 then exit for
+    end for
+
+    result = {
+        Items: searchItemsToResults(ranked),
+        TotalRecordCount: ranked.count()
+    }
+
+    ' Do not cache empty pages. A transient miss would hide shows such as
+    ' Gilmore Girls for the rest of the session.
+    if ranked.count() > 0
+        if not isValid(m.global.searchQueryCache)
+            m.global.searchQueryCache = {}
+        end if
+        m.global.searchQueryCache[cacheKey] = result
+    end if
+    return result
 end function
 
 ' MetaData about an item
@@ -163,7 +218,7 @@ function ItemMetaData(id as string)
     url = Substitute("Items/{0}", id)
     resp = APIRequest(url, {
         userid: m.global.session.user.id,
-        fields: "Chapters,Trickplay"
+        fields: "Chapters,Trickplay,RemoteTrailers,LocalTrailerCount,Tags,Genres,OfficialRating,CustomRating,ProviderIds,MediaSources,Path"
     })
     data = getJson(resp)
     if not isValidAndNotEmpty(data) then return invalid
@@ -453,7 +508,8 @@ end function
 function PlaylistItemList(id as string)
     url = Substitute("Playlists/{0}/Items", id)
     resp = APIRequest(url, {
-        "UserId": m.global.session.user.id
+        "UserId": m.global.session.user.id,
+        "Fields": "SeriesId"
     })
 
     results = []
@@ -469,6 +525,7 @@ function PlaylistItemList(id as string)
 
         tmp.posterUrl = ItemImageURL(item, ImageType.PRIMARY, { maxWidth: 70, maxHeight: 70 }, false)
         tmp.id = item.LookupCI("id")
+        tmp.PlaylistItemId = item.LookupCI("PlaylistItemId")
         tmp.title = item.LookupCI("name")
         tmp.artists = item.LookupCI("artists")
         tmp.album = item.LookupCI("album")
@@ -478,6 +535,7 @@ function PlaylistItemList(id as string)
         tmp.OfficialRating = item.LookupCI("OfficialRating")
         tmp.IndexNumber = item.LookupCI("IndexNumber")
         tmp.seriesname = item.LookupCI("seriesname")
+        tmp.SeriesId = item.LookupCI("SeriesId")
         tmp.SeasonName = item.LookupCI("SeasonName")
         tmp.IndexNumberEnd = item.LookupCI("IndexNumberEnd")
         tmp.ParentIndexNumber = item.LookupCI("ParentIndexNumber")
@@ -489,6 +547,57 @@ function PlaylistItemList(id as string)
     row.appendChildren(results)
 
     return row
+end function
+
+' Collect Jellyfin PlaylistItemId values for a playlist removal.
+' Movies and episodes remove the focused entry. TV shows remove every matching
+' series or episode entry in the playlist.
+function playlistEntryIdsForRemoval(playlistId as string, itemId as string, playlistItemId as string, seriesId as string, removeWholeSeries as boolean) as string
+    if not isValidAndNotEmpty(playlistId) then return ""
+
+    if not removeWholeSeries and isValidAndNotEmpty(playlistItemId)
+        return playlistItemId
+    end if
+
+    resp = APIRequest(Substitute("Playlists/{0}/Items", playlistId), {
+        "UserId": m.global.session.user.id,
+        "Fields": "SeriesId"
+    })
+    data = getJson(resp)
+    if not isValid(data) or not isValidAndNotEmpty(data.Items) then return ""
+
+    entryIds = []
+    seen = {}
+    wantedItemId = LCase(itemId ?? "")
+    wantedSeriesId = LCase(seriesId ?? "")
+    if wantedSeriesId = "" then wantedSeriesId = wantedItemId
+
+    for each item in data.Items
+        entryId = item.LookupCI("PlaylistItemId")
+        if not isValidAndNotEmpty(entryId) then continue for
+
+        mediaId = LCase(item.LookupCI("Id") ?? "")
+        itemSeriesId = LCase(item.LookupCI("SeriesId") ?? "")
+        matched = false
+
+        if removeWholeSeries
+            if wantedSeriesId <> "" and (mediaId = wantedSeriesId or itemSeriesId = wantedSeriesId)
+                matched = true
+            end if
+        else if isValidAndNotEmpty(playlistItemId)
+            matched = isStringEqual(entryId, playlistItemId)
+        else if wantedItemId <> "" and mediaId = wantedItemId
+            matched = true
+        end if
+
+        if not matched then continue for
+        key = LCase(entryId)
+        if seen.DoesExist(key) then continue for
+        seen[key] = true
+        entryIds.push(entryId)
+    end for
+
+    return entryIds.join(",")
 end function
 
 ' Get Songs that are on an Album

@@ -5,17 +5,36 @@
     "children": [
       {
         "title": "Confirm Exit",
-        "description": "Show a confirmation prompt before exiting Jellyfin from the home screen.",
+        "description": "Show a confirmation prompt before exiting Betterfin from the home screen.",
         "settingName": "global.confirmexit",
         "type": "bool",
         "default": "false"
       },
       {
         "title": "Remember Me?",
-        "description": "Remember the currently logged in user and try to log them in again next time you start Jellyfin.",
+        "description": "Remember the currently logged in user and try to log them in again next time you start Betterfin.",
         "settingName": "global.rememberme",
         "type": "bool",
         "default": "true"
+      },
+      {
+        "title": "Who's watching?",
+        "description": "Show a profile picker on launch when two or more accounts have signed in on this Roku. Only profiles saved on this device are listed.",
+        "settingName": "global.whosWatching",
+        "type": "bool",
+        "default": "true"
+      },
+      {
+        "title": "Set Profile PIN",
+        "description": "Set an optional 4-digit PIN for the signed-in profile on this Roku.",
+        "settingName": "setProfilePin",
+        "type": "action"
+      },
+      {
+        "title": "Clear Profile PIN",
+        "description": "Remove the PIN lock for the signed-in profile on this Roku.",
+        "settingName": "clearProfilePin",
+        "type": "action"
       }
     ]
   },
@@ -24,7 +43,7 @@
     "description": "Settings relating to playback and supported codec and media types.",
     "children": [
       {
-        "title": "Always Attempt Direct Playing Video Media",
+        "title": "Always Attempt Direct Play",
         "description": "Forces Jellyfin to try direct playing video media, Live TV excluded. Enabling this ignores all other playback support settings and will always first attempt direct playback. It also changes how transcode reason is displayed.",
         "settingName": "attemptDirectPlay",
         "type": "bool",
@@ -38,7 +57,7 @@
         "default": "0"
       },
       {
-        "title": "Attempt Direct Play Anamorphic Video",
+        "title": "Direct Play Anamorphic Video",
         "description": "Newer devices may support direct play of anamorphic video.",
         "settingName": "playback.media.directPlayAnamorphic",
         "type": "bool",
@@ -72,7 +91,37 @@
         ]
       },
       {
-        "title": "Burn in subtitle when transcoding",
+        "title": "Auto Quality",
+        "description": "Temporarily lower streaming bitrate for the current movie or episode when playback stalls or measured bandwidth drops. This never changes the saved Maximum Bitrate setting.",
+        "children": [
+          {
+            "title": "Enable Auto Quality",
+            "description": "Allow Betterfin to step streaming quality down for the current playback session only.",
+            "settingName": "playback.autoQuality",
+            "type": "bool",
+            "default": "true"
+          },
+          {
+            "title": "Auto Quality Scope",
+            "description": "Choose whether local Jellyfin servers stay at the configured quality or auto quality applies everywhere.",
+            "settingName": "playback.autoQuality.scope",
+            "type": "radio",
+            "default": "lanOriginal",
+            "options": [
+              {
+                "title": "Keep local servers at configured quality",
+                "id": "lanOriginal"
+              },
+              {
+                "title": "Enable auto quality everywhere",
+                "id": "everywhere"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Burn In Subtitles",
         "description": "Burn in all subtitles when transcoding is triggered. This ensures subtitle synchronization after transcoding at the cost of reduced transcoding speed.",
         "settingName": "playback.subs.burnin",
         "type": "bool",
@@ -781,7 +830,7 @@
           },
           {
             "title": "Hide Clock",
-            "description": "Hide all clocks in Jellyfin. Jellyfin will need to be closed and reopened for changes to take effect.",
+            "description": "Hide all clocks in Betterfin. Betterfin will need to be closed and reopened for changes to take effect.",
             "settingName": "ui.design.hideclock",
             "type": "bool",
             "default": "false"
@@ -810,7 +859,7 @@
           },
           {
             "title": "Show What's New Popup",
-            "description": "Show What's New popup when Jellyfin is updated to a new version.",
+            "description": "Show What's New popup when Betterfin is updated to a new version.",
             "settingName": "load.allowwhatsnew",
             "type": "bool",
             "default": "true"
@@ -832,6 +881,13 @@
             "title": "Use Web Client's Home Section Arrangement",
             "description": "Make the arrangement of the Roku home view sections match the web client's home screen. Jellyfin will need to be closed and reopened for change to take effect.",
             "settingName": "ui.home.useWebSectionArrangement",
+            "type": "bool",
+            "default": "true"
+          },
+          {
+            "title": "Recommended For You",
+            "description": "Show a personal Recommended For You row after Continue Watching and Next Up. Recommendations use this signed-in user's watch history on the connected Jellyfin server.",
+            "settingName": "ui.home.showRecommendedForYou",
             "type": "bool",
             "default": "true"
           },
@@ -1256,7 +1312,7 @@
         "children": [
           {
             "title": "Forget Filters",
-            "description": "Forget applied library filters when Jellyfin is closed.",
+            "description": "Forget applied library filters when Betterfin is closed.",
             "settingName": "itemgrid.forgetFilters",
             "type": "bool",
             "default": "true"
@@ -1488,6 +1544,30 @@
         ]
       }
     ]
+  },
+  {
+    "title": "Customize Home Rows",
+    "description": "Reorder Home rows and show or hide Continue Watching, Next Up, Pinned Playlists, Recommended For You, Libraries, and other rows for this user.",
+    "settingName": "customizeHomeRows",
+    "type": "action"
+  },
+  {
+    "title": "Report a Problem / Suggest a Feature",
+    "description": "Send a bug report or feature suggestion. No personal information, server details, or watch history will ever be transmitted.",
+    "settingName": "reportProblem",
+    "type": "action"
+  },
+  {
+    "title": "Free Trial / Unlock",
+    "description": "See free trial status or redeem a single-use unlock code.",
+    "settingName": "trialStatus",
+    "type": "action"
+  },
+  {
+    "title": "About",
+    "description": "Betterfin is an independent, unofficial third-party client for Jellyfin servers. It is not affiliated with, endorsed by, or sponsored by the Jellyfin project. Each user connects to a Jellyfin server they configure. Betterfin is a GPL-2.0 fork of jellyfin/jellyfin-roku.",
+    "type": "about",
+    "settingName": "about"
   },
   {
     "title": "Secret",

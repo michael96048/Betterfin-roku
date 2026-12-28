@@ -1,0 +1,239 @@
+' Session-only auto quality helpers. Permanent user bitrate settings are never written here.
+
+function parseSettingInt(value as dynamic) as integer
+    if not isValid(value) then return 0
+
+    valueType = type(value)
+    if valueType = "Integer" or valueType = "roInt" or valueType = "roInteger" or valueType = "LongInteger"
+        return value
+    end if
+
+    if valueType = "Float" or valueType = "Double" or valueType = "roFloat"
+        return Int(value)
+    end if
+
+    if valueType = "String" or valueType = "roString"
+        trimmed = value.Trim()
+        if trimmed = "" then return 0
+        return trimmed.ToInt()
+    end if
+
+    return 0
+end function
+
+function parsePositiveInt(value as dynamic) as integer
+    parsed = parseSettingInt(value)
+    if parsed > 0 then return parsed
+    return 0
+end function
+
+function integerToString(value as dynamic) as string
+    parsed = parsePositiveInt(value)
+    if parsed = 0 and isValid(value)
+        valueType = type(value)
+        if valueType = "Integer" or valueType = "roInt" or valueType = "roInteger" or valueType = "LongInteger"
+            return StrI(value).Trim()
+        end if
+    end if
+    return StrI(parsed).Trim()
+end function
+
+function autoQualityLadder() as object
+    return [20000000, 10000000, 6000000, 4000000, 2000000]
+end function
+
+function nextAutoQualityBitrate(currentBitrate as integer) as integer
+    ladder = autoQualityLadder()
+    for each ladderStep in ladder
+        if currentBitrate > ladderStep
+            return ladderStep
+        end if
+    end for
+
+    return ladder[ladder.count() - 1]
+end function
+
+function autoQualityPlaceholderBitrate() as integer
+    return 500000
+end function
+
+function usableStreamBitrate(streamBitrate as dynamic) as integer
+    playing = parsePositiveInt(streamBitrate)
+    if playing > 0 and playing < autoQualityPlaceholderBitrate() then return 0
+    return playing
+end function
+
+function normalizeMeasuredBitrateBps(raw as dynamic) as integer
+    val = parsePositiveInt(raw)
+    if val > 0 and val < 100000
+        return val * 1000
+    end if
+    return val
+end function
+
+function targetAutoQualityBitrate(currentBitrate as integer, measuredBitrateBps as integer) as integer
+    nextBitrate = nextAutoQualityBitrate(currentBitrate)
+    if measuredBitrateBps >= autoQualityPlaceholderBitrate() and measuredBitrateBps < nextBitrate
+        ladder = autoQualityLadder()
+        chosen = autoQualityMinimumBitrate()
+        for i = ladder.count() - 1 to 0 step -1
+            if ladder[i] <= measuredBitrateBps
+                chosen = ladder[i]
+                exit for
+            end if
+        end for
+        if chosen < autoQualityMinimumBitrate() then chosen = autoQualityMinimumBitrate()
+        if chosen < currentBitrate then return chosen
+    end if
+    return nextBitrate
+end function
+
+function currentPlayingBitrate(streamBitrate as dynamic, mediaBitrate as dynamic, sessionCap as dynamic) as integer
+    playing = usableStreamBitrate(streamBitrate)
+    if playing <= 0 then playing = parsePositiveInt(mediaBitrate)
+
+    cap = parsePositiveInt(sessionCap)
+    if playing > 0 and cap > 0 and cap < playing
+        return cap
+    end if
+    if playing > 0 then return playing
+    if cap > 0 then return cap
+    return 0
+end function
+
+function currentPlayingBitrateOrFallback(streamBitrate as dynamic, mediaBitrate as dynamic, sessionCap as dynamic, allowFallback as boolean) as integer
+    playing = currentPlayingBitrate(streamBitrate, mediaBitrate, sessionCap)
+    if playing > 0 then return playing
+    if allowFallback then return autoQualityLadder()[0]
+    return 0
+end function
+
+function mediaSourceBitrate(content as object) as integer
+    if not isValid(content) then return 0
+
+    bitrate = parsePositiveInt(chainLookupReturn(content, "Bitrate", 0))
+    if bitrate > 0 then return bitrate
+    bitrate = parsePositiveInt(chainLookupReturn(content, "json.Bitrate", 0))
+    if bitrate > 0 then return bitrate
+    sources = chainLookup(content, "json.MediaSources")
+    if not isValid(sources) then sources = chainLookup(content, "mediaSources")
+    if isValid(sources) and GetInterface(sources, "ifArray") <> invalid and sources.count() > 0
+        bitrate = parsePositiveInt(chainLookupReturn(sources[0], "Bitrate", 0))
+        if bitrate > 0 then return bitrate
+    end if
+    bitrate = parsePositiveInt(chainLookupReturn(content, "mediaSource.Bitrate", 0))
+    if bitrate > 0 then return bitrate
+    return 0
+end function
+
+function autoQualityMinimumBitrate() as integer
+    return 2000000
+end function
+
+function shouldStepDownAutoQuality(measuredBitrate as integer, streamBitrate as integer, stallCount as integer) as boolean
+    if stallCount >= 2 then return true
+    if streamBitrate <= 0 then return false
+    if measuredBitrate > 0 and measuredBitrate < Int(streamBitrate * 0.75)
+        return true
+    end if
+    return false
+end function
+
+function shouldStepDownForBuffering(playbackStarted as boolean, bufferSeconds as integer, stallsInWindow as integer, streamBitrate as integer, reloading as boolean) as boolean
+    if reloading then return false
+    if streamBitrate <= autoQualityMinimumBitrate() then return false
+    if not playbackStarted and bufferSeconds >= 12 then return true
+    if playbackStarted and bufferSeconds >= 6 then return true
+    if playbackStarted and stallsInWindow >= 2 then return true
+    return false
+end function
+
+function countRecentStalls(stallTimes as object, nowSeconds as integer, windowSeconds as integer) as integer
+    count = 0
+    if not isValid(stallTimes) then return count
+    for each stallAt in stallTimes
+        if isValid(stallAt) and (nowSeconds - stallAt) <= windowSeconds
+            count++
+        end if
+    end for
+    return count
+end function
+
+function isLocalServerUrl(serverUrl as dynamic) as boolean
+    if not isValidAndNotEmpty(serverUrl) then return false
+
+    host = LCase(serverUrl)
+    host = host.Replace("https://", "").Replace("http://", "")
+    slash = Instr(1, host, "/")
+    if slash > 0 then host = Left(host, slash - 1)
+    colon = Instr(1, host, ":")
+    if colon > 0 then host = Left(host, colon - 1)
+
+    if host = "localhost" or host = "127.0.0.1" or Right(host, 6) = ".local" then return true
+    if Left(host, 8) = "192.168." then return true
+    if Left(host, 3) = "10." then return true
+    if Left(host, 7) = "172.16." or Left(host, 7) = "172.17." or Left(host, 7) = "172.18." or Left(host, 7) = "172.19." then return true
+    if Left(host, 7) = "172.20." or Left(host, 7) = "172.21." or Left(host, 7) = "172.22." or Left(host, 7) = "172.23." then return true
+    if Left(host, 7) = "172.24." or Left(host, 7) = "172.25." or Left(host, 7) = "172.26." or Left(host, 7) = "172.27." then return true
+    if Left(host, 7) = "172.28." or Left(host, 7) = "172.29." or Left(host, 7) = "172.30." or Left(host, 7) = "172.31." then return true
+    return false
+end function
+
+function autoQualitySettingEnabled(value as dynamic, defaultValue as boolean) as boolean
+    if not isValid(value) then return defaultValue
+
+    valueType = type(value)
+    if valueType = "Boolean" or valueType = "roBoolean"
+        return value
+    end if
+
+    if valueType = "String" or valueType = "roString"
+        lowered = LCase(value.Trim())
+        if lowered = "true" then return true
+        if lowered = "false" then return false
+    end if
+
+    return defaultValue
+end function
+
+function autoQualityAllowedForCurrentServer() as boolean
+    enabled = autoQualitySettingEnabled(chainLookupReturn(m.global.session, "user.settings.`playback.autoQuality`", true), true)
+    sessionEnabled = m.global.autoQualitySessionEnabled
+    if isValid(sessionEnabled) and (sessionEnabled = "true" or sessionEnabled = "false")
+        enabled = (sessionEnabled = "true")
+    end if
+    if not enabled then return false
+
+    scope = chainLookupReturn(m.global.session, "user.settings.`playback.autoQuality.scope`", "lanOriginal")
+    if isStringEqual(scope, "lanOriginal") and isLocalServerUrl(m.global.session.server.url)
+        return false
+    end if
+
+    return true
+end function
+
+function configuredMaxStreamingBitrate() as integer
+    settings = m.global.session.user.settings
+    if autoQualitySettingEnabled(chainLookupReturn(settings, "`playback.bitrate.maxlimited`", true), true)
+        userLimit = chainLookupReturn(settings, "`playback.bitrate.limit`", 0)
+        parsedLimit = parsePositiveInt(userLimit)
+        if parsedLimit > 0
+            return parsedLimit * 1000000
+        end if
+    end if
+
+    return 120000000
+end function
+
+function activeMaxStreamingBitrate() as integer
+    configured = configuredMaxStreamingBitrate()
+    sessionLimit = parsePositiveInt(m.global.sessionMaxStreamingBitrate)
+    if sessionLimit > 0 and sessionLimit < configured
+        return sessionLimit
+    end if
+    return configured
+end function
+
+sub resetSessionAutoQuality()
+    m.global.sessionMaxStreamingBitrate = 0
+end sub

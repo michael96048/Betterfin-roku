@@ -9,6 +9,7 @@ import "pkg:/source/enums/TaskControl.bs"
 import "pkg:/source/utils/config.bs"
 import "pkg:/source/utils/deviceCapabilities.bs"
 import "pkg:/source/utils/misc.bs"
+import "pkg:/source/utils/showPlaylists.bs"
 
 sub init()
     m.isFirstRun = true
@@ -176,7 +177,11 @@ sub onMyListLoaded()
     end if
 
     if not inArray([ItemType.COLLECTIONFOLDER, ItemType.RADIOSTATION, ItemType.CHANNEL, ItemType.FOLDER, ItemType.PLAYLIST, ItemType.PROGRAM, ItemType.TVCHANNEL, ItemType.USERVIEW], focusedItem.LookupCI("type"))
-        dialogData.push(tr("Add To Playlist"))
+        if isStringEqual(focusedItem.LookupCI("type"), ItemType.SERIES)
+            dialogData.push(tr("Add Show To Playlist"))
+        else
+            dialogData.push(tr("Add To Playlist"))
+        end if
     end if
 
     if inArray([ItemType.EPISODE, ItemType.MOVIE, ItemType.SEASON, ItemType.SERIES, ItemType.VIDEO, ItemType.MUSICVIDEO, ItemType.RECORDING, ItemType.BOXSET, ItemType.AUDIOBOOK, ItemType.BOOK], focusedItem.LookupCI("type"))
@@ -198,6 +203,23 @@ sub onMyListLoaded()
                     dialogData.push(tr("Mark As Played"))
                 end if
             end if
+        end if
+    end if
+
+    focusedRow = m.homeRows.content.getChild(m.homeRows.rowItemFocused[0])
+    rowTitle = chainLookupReturn(focusedRow, "title", "")
+    if isStringEqual(rowTitle, tr("Continue Watching"))
+        dialogData.unshift(tr("Remove from Continue Watching"))
+    else if isStringEqual(rowTitle, tr("Next Up"))
+        dialogData.unshift(tr("Remove from Next Up"))
+        paramData.SeriesId = chainLookupReturn(focusedItem, "json.SeriesId", "")
+    end if
+
+    if isStringEqual(focusedItem.LookupCI("type"), ItemType.PLAYLIST) and showPlaylists.hasShowsLocal(focusedItem.LookupCI("id"))
+        if showPlaylists.isPlaylistPinnedLocal(focusedItem.LookupCI("id"))
+            dialogData.push(tr("Unpin from Home"))
+        else
+            dialogData.push(tr("Pin to Home"))
         end if
     end if
 

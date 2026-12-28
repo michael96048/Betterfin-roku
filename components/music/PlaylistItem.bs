@@ -15,9 +15,25 @@ sub init()
     end if
 end sub
 
+sub onOptionsFocusedChanged()
+    focusRect = m.top.findNode("itemOptionsFocus")
+    optionsIcon = m.top.findNode("itemOptions")
+    if not isValid(focusRect) or not isValid(optionsIcon) then return
+
+    if m.top.optionsFocused
+        focusRect.color = chainLookupReturn(m.global.session, "user.settings.colorCursor", ColorPalette.HIGHLIGHT)
+        optionsIcon.blendColor = ColorPalette.WHITE
+    else
+        focusRect.color = "0x00000000"
+        optionsIcon.blendColor = "0xFFFFFFFF"
+    end if
+end sub
+
 sub itemContentChanged()
     itemData = m.top.itemContent
     if not isValidAndNotEmpty(itemData) then return
+
+    m.top.optionsFocused = itemData.LookupCI("optionsFocused") = true
 
     if isValid(m.title)
         m.title.text = itemData.LookupCI("title")
@@ -39,19 +55,30 @@ sub itemContentChanged()
         poster.uri = itemData.posterUrl
     end if
 
+    playlistItemType = chainLookupReturn(itemData, "type", string.EMPTY)
+    runtimeTicks = itemData.LookupCI("RunTimeTicks")
+    hasRuntime = isValid(runtimeTicks) and runtimeTicks > 0 and not isStringEqual(playlistItemType, ItemType.SERIES)
+
     startingPoint = chainLookupReturn(itemData, "startingPoint", 0)
     position = m.top.findNode("position")
     if isValid(position)
-        position.text = ticksToHuman(startingPoint)
+        if hasRuntime
+            position.text = ticksToHuman(startingPoint)
+        else
+            position.text = ""
+        end if
     end if
 
-    if isValid(itemData.LookupCI("RunTimeTicks"))
-        tracklength = m.top.findNode("tracklength")
-        tracklength.text = ticksToHuman(itemData.LookupCI("RunTimeTicks"))
+    tracklength = m.top.findNode("tracklength")
+    if isValid(tracklength)
+        if hasRuntime
+            tracklength.text = ticksToHuman(runtimeTicks)
+        else
+            tracklength.text = ""
+        end if
     end if
 
     ' Only apply the played checkmark to specific item types
-    playlistItemType = chainLookupReturn(itemData, "type", string.EMPTY)
     if inArray([ItemType.MOVIE, ItemType.MUSICVIDEO, ItemType.EPISODE, ItemType.RECORDING, ItemType.VIDEO, ItemType.PROGRAM, ItemType.AUDIO], playlistItemType)
         playedIndicator = m.top.findNode("playedIndicator")
         playedIndicator.data = {
@@ -94,6 +121,14 @@ function getSubtitleText(itemData as object) as string
             subtitleText += `${itemData.LookupCI("OfficialRating")}`
         end if
 
+        return subtitleText
+    end if
+
+    if isStringEqual(playlistItemType, ItemType.SERIES)
+        subtitleText = tr("TV Show")
+        if isValid(itemData.LookupCI("ProductionYear"))
+            subtitleText += ` • ${itemData.LookupCI("ProductionYear")}`
+        end if
         return subtitleText
     end if
 

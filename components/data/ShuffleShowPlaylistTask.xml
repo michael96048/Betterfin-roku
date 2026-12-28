@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="ShuffleShowPlaylistTask" extends="Task">
+  <interface>
+    <field id="playlistId" type="string" />
+    <field id="queue" type="array" />
+    <field id="seriesCount" type="integer" value="0" />
+    <field id="done" type="boolean" value="false" alwaysNotify="true" />
+  </interface>
+</component>

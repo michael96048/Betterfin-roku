@@ -1,6 +1,7 @@
 import "pkg:/components/manager/ViewCreator.bs"
 import "pkg:/source/enums/CollectionType.bs"
 import "pkg:/source/enums/FavoriteStatus.bs"
+import "pkg:/source/enums/ImageType.bs"
 import "pkg:/source/enums/ItemType.bs"
 import "pkg:/source/enums/KeyCode.bs"
 import "pkg:/source/enums/MediaPlaybackState.bs"
@@ -9,6 +10,11 @@ import "pkg:/source/enums/ResumePopupAction.bs"
 import "pkg:/source/enums/String.bs"
 import "pkg:/source/enums/SubtitleSelection.bs"
 import "pkg:/source/utils/misc.bs"
+import "pkg:/source/utils/showPlaylists.bs"
+import "pkg:/source/utils/watchState.bs"
+import "pkg:/source/utils/trailers.bs"
+import "pkg:/source/utils/camQuality.bs"
+import "pkg:/source/utils/qualityWatch.bs"
 
 sub onQuickPlayEvent(msg)
     m.global.queueManager.callFunc("setForceTranscode", PlaybackMethod.PLAYNORMALLY)
@@ -42,6 +48,11 @@ sub onQuickPlayEvent(msg)
     startLoadingSpinner()
     m.global.queueManager.callFunc("clear") ' empty queue/playlist
     m.global.queueManager.callFunc("resetShuffle") ' turn shuffle off
+
+    if isStringEqual(selectedItemType, ItemType.EPISODE) and MainAction.maybePromptEpisodeJump(itemNode, { quickPlay: true })
+        stopLoadingSpinner()
+        return
+    end if
 
     if inArray([ItemType.EPISODE, ItemType.RECORDING, ItemType.MOVIE, ItemType.VIDEO], selectedItemType)
         quickplay.video(itemNode)
@@ -612,7 +623,9 @@ sub onRefreshPlaylistDataEvent()
     startLoadingSpinner()
     currentScene = m.global.sceneManager.callFunc("getActiveScene")
     playlistID = chainLookup(currentScene, "pageContent.id")
-    currentScene.listData = PlaylistItemList(playlistID)
+    currentScene.listData = showPlaylists.appendSeriesToPlaylistRow(PlaylistItemList(playlistID), playlistID)
+    currentScene.playlistPinned = showPlaylists.isPlaylistPinnedLocal(playlistID)
+    stopLoadingSpinner()
 end sub
 
 sub onRefreshSeasonDetailsDataEvent()
@@ -624,14 +637,25 @@ sub onRefreshSeasonDetailsDataEvent()
     if currentScene.isSubType("TVSeriesDetails")
         seriesID = chainLookup(currentScene, "itemContent.id")
         if isValid(seriesID)
-            ' Determine if the resume button needs to be shown
-            displayResumeButton = hasResummableEpisode(seriesID)
-            if not displayResumeButton
-                displayResumeButton = hasNextUpEpisode(seriesID)
-            end if
-            currentScene.displayResumeButton = displayResumeButton
+            currentScene.displayResumeButton = hasResummableEpisode(seriesID)
 
             currentScene.itemContent = ItemMetaData(seriesID)
+
+            apiSeasonData = api.shows.GetSeasons(seriesID, {
+                userId: m.global.session.user.id,
+                enableImageTypes: `${ImageType.PRIMARY}, ${ImageType.BACKDROP}, ${ImageType.THUMB}`,
+                imageTypeLimit: 1,
+                enableTotalRecordCount: false
+            })
+            if isChainValid(apiSeasonData, "Items")
+                seasonData = CreateObject("roSGNode", "ContentNode")
+                for each item in apiSeasonData.Items
+                    tmp = seasonData.createChild("TVSeasonData")
+                    tmp.json = item
+                    tmp.posterURL = api.items.GetImageURL(item.id, ImageType.PRIMARY, 0, { "maxHeight": 320, "maxWidth": 180 })
+                end for
+                currentScene.seasonData = seasonData
+            end if
         end if
     else if currentScene.isSubType("TVSeasonDetails")
         seriesID = chainLookupReturn(currentScene, "seasonData.json.SeriesId", invalid)
@@ -755,6 +779,9 @@ sub onRefreshMovieDetailsDataEvent()
             end if
 
             currentScene.itemContent = itemData
+            if currentScene.isSubType("MovieDetails")
+                currentScene.trailerAvailable = movieHasTrailer(currentItemID, itemData.json)
+            end if
 
             ' Set updated starting point for the queue item
             m.global.queueManager.callFunc("setTopStartingPoint", itemData.json.UserData.PlaybackPositionTicks)
@@ -1292,8 +1319,16 @@ sub onPlaylistItemSelectedEvent(msg)
         return
     end if
 
+    selectedItem = screenContent.listData.getChild(selectedIndex)
+    if showPlaylists.isSeriesItem(selectedItem)
+        CreateSeriesDetailsGroup(selectedItem.id)
+        return
+    end if
+
     startLoadingSpinner()
-    MainAction.playItem(screenContent.listData.getChildren(-1, 0), { method: "set", resetShuffle: true, showAudioPlayerView: true, position: selectedIndex })
+    playableItems = getPlayablePlaylistChildren(screenContent.listData)
+    playableIndex = getPlayablePlaylistIndex(screenContent.listData, selectedIndex)
+    MainAction.playItem(playableItems, { method: "set", resetShuffle: true, showAudioPlayerView: true, position: playableIndex })
 end sub
 
 sub playPlaylistItemInList(screenContent as object, selectedIndex as integer, toggleCurrentPlayback = true as boolean)
@@ -1307,9 +1342,17 @@ sub playPlaylistItemInList(screenContent as object, selectedIndex as integer, to
     selectedItem = screenContent.listData.getChild(selectedIndex)
     if not isValid(selectedItem) then return
 
+    if showPlaylists.isSeriesItem(selectedItem)
+        CreateSeriesDetailsGroup(selectedItem.id)
+        return
+    end if
+
+    playableItems = getPlayablePlaylistChildren(screenContent.listData)
+    playableIndex = getPlayablePlaylistIndex(screenContent.listData, selectedIndex)
+
     m.global.queueManager.callFunc("resetShuffle")
-    m.global.queueManager.callFunc("set", screenContent.listData.getChildren(-1, 0))
-    m.global.queueManager.callFunc("setPosition", selectedIndex)
+    m.global.queueManager.callFunc("set", playableItems)
+    m.global.queueManager.callFunc("setPosition", playableIndex)
     showAudioMiniPlayerForListPlayback()
     m.global.queueManager.callFunc("playQueue")
 end sub
@@ -1451,8 +1494,13 @@ sub onContentEvent(msg)
 
     popupData.push(tr("New Playlist"))
 
+    dialogTitle = tr("Add To Playlist")
+    if showPlaylists.isSeriesId(node.itemId)
+        dialogTitle = tr("Add Show To Playlist")
+    end if
+
     stopLoadingSpinner()
-    m.global.sceneManager.callFunc("optionDialog", "playlist", tr("Add To Playlist"), [], popupData, { id: node.itemId })
+    m.global.sceneManager.callFunc("optionDialog", "playlist", dialogTitle, [], popupData, { id: node.itemId })
 end sub
 
 sub onButtonSelectedEvent(msg)
@@ -1483,6 +1531,11 @@ sub onButtonSelectedEvent(msg)
     ' User chose to play a trailer from the movie detail view
     if isStringEqual(btn, "trailer-button")
         MainAction.onTrailerButtonClicked(activeScene)
+        return
+    end if
+
+    if isStringEqual(btn, "parents-guide-button")
+        MainAction.onParentsGuideButtonClicked(activeScene)
         return
     end if
 
@@ -1606,6 +1659,7 @@ sub onRoDeviceInfoEvent(msg)
 
     if isValid(event.generalMemoryLevel)
         print "event.generalMemoryLevel = ", event.generalMemoryLevel
+        trimInMemoryCaches()
         return
     end if
 
@@ -1627,6 +1681,47 @@ sub onRoDeviceInfoEvent(msg)
         postTask.apiUrl = "/Sessions/Capabilities/Full"
         postTask.control = "RUN"
         return
+    end if
+end sub
+
+sub onAppMemoryMonitorEvent(msg)
+    info = invalid
+    if isValid(msg) then info = msg.GetInfo()
+    if isValid(info) and isValid(info.LookupCI("memoryUsagePercent"))
+        print "[Memory] event memoryUsagePercent="; info.LookupCI("memoryUsagePercent")
+    end if
+    reportAppMemoryStatus("event")
+    trimInMemoryCaches()
+end sub
+
+sub reportAppMemoryStatus(reason as string)
+    monitor = m.memoryMonitor
+    if not isValid(monitor)
+        monitor = CreateObject("roAppMemoryMonitor")
+    end if
+    if not isValid(monitor) then return
+
+    percent = monitor.GetMemoryLimitPercent()
+    available = monitor.GetChannelAvailableMemory()
+    limits = monitor.GetChannelMemoryLimit()
+
+    percentText = "invalid"
+    if isValid(percent) then percentText = StrI(percent).Trim()
+    availableText = "invalid"
+    if isValid(available) then availableText = StrI(available).Trim()
+
+    limitText = "invalid"
+    if isValid(limits)
+        foreground = limits.LookupCI("maxForegroundMemory")
+        if isValid(foreground) then limitText = StrI(foreground).Trim()
+    end if
+
+    print "[Memory] "; reason; " percent="; percentText; " availableKb="; availableText; " limitKb="; limitText
+end sub
+
+sub trimInMemoryCaches()
+    if isValid(m.global)
+        m.global.searchQueryCache = {}
     end if
 end sub
 
@@ -1704,6 +1799,45 @@ sub onDataReturnedEvent(msg)
     selectedPopupAction = chainLookup(popupNode, "returndata.indexselected")
     selectedPopupButton = chainLookup(popupNode, "returndata.buttonselected")
 
+    if isStringEqual(selectedPopupID, "camQualityWarning")
+        activeScene = m.global.sceneManager.callFunc("getActiveScene")
+        if isStringEqual(selectedPopupButton, tr("Watch Now"))
+            MainAction.onCamQualityWatchNow(activeScene)
+        else if isStringEqual(selectedPopupButton, tr("Remind When Full Quality"))
+            MainAction.onCamQualityRemindLater(activeScene)
+        end if
+        return
+    end if
+
+    if isStringEqual(selectedPopupID, "confirmSeriesReset")
+        if isStringEqual(selectedPopupButton, tr("Reset"))
+            seriesId = itemID
+            if not isValidAndNotEmpty(seriesId) then seriesId = m.pendingSeriesResetId
+            watchState.resetSeriesForRewatch(seriesId)
+            refreshHomeWatchRows()
+            activeScene = m.global.sceneManager.callFunc("getActiveScene")
+            if isValid(activeScene) and activeScene.isSubType("TVSeriesDetails")
+                activeScene.refreshSeasonDetailsData = not activeScene.refreshSeasonDetailsData
+            end if
+        end if
+        return
+    end if
+
+    if isStringEqual(selectedPopupID, "episodeJump")
+        processEpisodeJumpPopup(selectedPopupButton)
+        return
+    end if
+
+    if isStringEqual(selectedPopupID, "seriesOptions")
+        processSeriesOptionsPopup(selectedPopupButton, itemID)
+        return
+    end if
+
+    if isStringEqual(selectedPopupID, "detailWatchOptions")
+        processLibraryItemPopup(selectedPopupButton, itemID, params)
+        return
+    end if
+
     if isStringEqual(selectedPopupID, "confirmexit")
         if selectedPopupAction = 1
             m.scene.exit = true
@@ -1715,6 +1849,37 @@ sub onDataReturnedEvent(msg)
         newPlaylistName = chainLookup(popupNode, "returndata.text")
 
         if not isValidAndNotEmpty(newPlaylistName) then return
+
+        if showPlaylists.isSeriesId(itemID)
+            created = api.playlists.Create({
+                name: newPlaylistName,
+                ids: [],
+                users: [
+                    {
+                        userid: m.global.session.user.id,
+                        canedit: true
+                    }
+                ],
+                userId: m.global.session.user.id,
+                IsPublic: false
+            })
+
+            playlistId = chainLookup(created, "Id")
+            if not isValidAndNotEmpty(playlistId)
+                playlistId = chainLookup(created, "id")
+            end if
+
+            if isValidAndNotEmpty(playlistId) and showPlaylists.addSeries(playlistId, itemID)
+                m.global.sceneManager.callFunc("standardDialog", tr("Show Added"), {
+                    data: ["<p>" + tr("The TV show was added to the new playlist. Open the playlist and choose Shuffle Shows to play random episodes.") + "</p>"]
+                })
+            else
+                m.global.sceneManager.callFunc("standardDialog", tr("Unable To Add Show"), {
+                    data: ["<p>" + tr("Betterfin could not create the playlist or save the TV show. Please try again.") + "</p>"]
+                })
+            end if
+            return
+        end if
 
         api.playlists.Create({
             name: newPlaylistName,
@@ -1734,6 +1899,19 @@ sub onDataReturnedEvent(msg)
     if isStringEqual(selectedPopupID, "existingPlaylist")
         ' Check if user pressed back and didn't select anything
         if isStringEqual(selectedPopupButton, string.EMPTY) then return
+
+        if showPlaylists.isSeriesId(itemID)
+            if showPlaylists.addSeries(selectedPopupButton.id, itemID)
+                m.global.sceneManager.callFunc("standardDialog", tr("Show Added"), {
+                    data: ["<p>" + tr("The TV show was added to the playlist. Open the playlist and choose Shuffle Shows to play random episodes.") + "</p>"]
+                })
+            else
+                m.global.sceneManager.callFunc("standardDialog", tr("Unable To Add Show"), {
+                    data: ["<p>" + tr("Betterfin could not add the TV show to that playlist. Please try again.") + "</p>"]
+                })
+            end if
+            return
+        end if
 
         api.playlists.Add(selectedPopupButton.id, {
             ids: itemID,
@@ -1800,7 +1978,43 @@ sub onDataReturnedEvent(msg)
 
     if isStringEqual(selectedPopupID, "playlist")
         if not isValid(itemID) then return
-        processPlaylistPopup(selectedPopupButton, itemID)
+        processPlaylistPopup(selectedPopupButton, itemID, params)
+        return
+    end if
+
+    if isStringEqual(selectedPopupID, "showPlaylist")
+        processShowPlaylistPopup(selectedPopupButton, itemID, params)
+        return
+    end if
+
+    if isStringEqual(selectedPopupID, "trialStatus")
+        if isStringEqual(selectedPopupButton, tr("Redeem Unlock Code"))
+            group = CreateObject("roSGNode", "UnlockScreen")
+            m.global.sceneManager.callFunc("pushScene", group)
+        end if
+        return
+    end if
+
+    if isStringEqual(selectedPopupID, "remoteTrailerPicker")
+        remoteTrailers = m.pendingRemoteTrailers
+        m.pendingRemoteTrailers = invalid
+        if isValid(remoteTrailers)
+            for each trailer in remoteTrailers
+                if isStringEqual(selectedPopupButton, trailer.name)
+                    MainAction.playRemoteTrailer(trailer)
+                    return
+                end if
+            end for
+        end if
+        return
+    end if
+
+    if isStringEqual(selectedPopupID, "reportProblemOffer")
+        if isStringEqual(selectedPopupButton, tr("Report a Problem"))
+            group = CreateObject("roSGNode", "FeedbackScreen")
+            group.errorCode = chainLookupReturn(params, "errorCode", "")
+            m.global.sceneManager.callFunc("pushScene", group)
+        end if
         return
     end if
 end sub
@@ -1860,7 +2074,19 @@ sub processStillWatchingPopup(selectedPopupButton as string)
     end if
 end sub
 
-sub processPlaylistPopup(selectedPopupButton as string, itemID as string)
+sub processPlaylistPopup(selectedPopupButton as string, itemID as string, params = invalid as object)
+    if isStringEqual(selectedPopupButton, tr("Pin to Home")) or isStringEqual(selectedPopupButton, tr("Unpin from Home"))
+        activeScene = m.global.sceneManager.callFunc("getActiveScene")
+        playlistId = chainLookupReturn(activeScene, "pageContent.id", "")
+        if isStringEqual(selectedPopupButton, tr("Pin to Home"))
+            showPlaylists.pinPlaylist(playlistId)
+        else
+            showPlaylists.unpinPlaylist(playlistId)
+        end if
+        refreshHomeWatchRows()
+        return
+    end if
+
     if isStringEqual(selectedPopupButton, tr("Existing Playlist"))
         if not isValidAndNotEmpty(m.playlistData)
             activeScene = m.global.sceneManager.callFunc("getActiveScene")
@@ -1887,19 +2113,34 @@ sub processPlaylistPopup(selectedPopupButton as string, itemID as string)
         return
     end if
 
+    if isStringEqual(selectedPopupButton, tr("Playback Options"))
+        activeScene = m.global.sceneManager.callFunc("getActiveScene")
+        if isValid(activeScene)
+            optionsPanel = activeScene.findNode("movieOptions")
+            if isValid(optionsPanel)
+                optionsPanel.visible = true
+            end if
+        end if
+        return
+    end if
+
     ' Remove item from playlist
     if isStringEqual(selectedPopupButton, tr("Remove From Playlist"))
-
-        ' Remove item from the item grid
         activeScene = m.global.sceneManager.callFunc("getActiveScene")
         if not isValid(activeScene) then return
 
-        itemGrid = activeScene.findNode("playlist")
-        if not isValid(itemGrid) then return
+        playlistId = chainLookupReturn(activeScene, "pageContent.id", "")
+        playlistItemId = chainLookupReturn(params, "playlistItemId", "")
+        seriesId = chainLookupReturn(params, "seriesId", "")
+        itemType = LCase(chainLookupReturn(params, "itemType", ""))
+        removeWholeSeries = itemType = "series"
 
-        itemGrid.content.removeChildIndex(itemGrid.itemFocused)
-
-        mainAction.removeItemFromPlaylist(activeScene.pageContent.LookupCI("id"), itemID)
+        removed = MainAction.removeItemFromPlaylist(playlistId, itemID, playlistItemId, seriesId, removeWholeSeries)
+        if removed
+            activeScene.refreshPlaylistData = not activeScene.refreshPlaylistData
+        else
+            m.global.sceneManager.callFunc("optionDialog", "reportProblemOffer", tr("Unable To Remove From Playlist"), [tr("Betterfin could not remove that item from the playlist. Please try again.")], [tr("Report a Problem"), tr("OK")], { id: "playlist-remove", errorCode: "playlist-remove" })
+        end if
 
         return
     end if
@@ -2119,7 +2360,7 @@ sub processLibraryItemPopup(selectedPopupButton as string, itemID as string, par
     end if
 
     ' Add item to playlist
-    if isStringEqual(selectedPopupButton, tr("Add To Playlist"))
+    if isStringEqual(selectedPopupButton, tr("Add To Playlist")) or isStringEqual(selectedPopupButton, tr("Add Show To Playlist"))
         activeScene = m.global.sceneManager.callFunc("getActiveScene")
         MainAction.onPlaylistButtonClicked({
             itemContent: {
@@ -2131,7 +2372,7 @@ sub processLibraryItemPopup(selectedPopupButton as string, itemID as string, par
     end if
 
     ' Add item to playlist
-    if isStringEqual(selectedPopupButton, tr("Add To Playlist"))
+    if isStringEqual(selectedPopupButton, tr("Add To Playlist")) or isStringEqual(selectedPopupButton, tr("Add Show To Playlist"))
         activeScene = m.global.sceneManager.callFunc("getActiveScene")
         MainAction.onPlaylistButtonClicked({
             itemContent: {
@@ -2199,6 +2440,41 @@ sub processLibraryItemPopup(selectedPopupButton as string, itemID as string, par
         return
     end if
 
+    if isStringEqual(selectedPopupButton, tr("Remove from Continue Watching"))
+        watchState.removeFromContinueWatching(itemID)
+        refreshHomeWatchRows()
+        return
+    end if
+
+    if isStringEqual(selectedPopupButton, tr("Remove from Next Up"))
+        seriesId = chainLookupReturn(params, "SeriesId", "")
+        if seriesId = ""
+            item = api.items.GetByID(itemID, { userId: m.global.session.user.id })
+            seriesId = chainLookupReturn(item, "SeriesId", "")
+        end if
+        watchState.removeFromNextUp(itemID, seriesId)
+        refreshHomeWatchRows()
+        return
+    end if
+
+    if isStringEqual(selectedPopupButton, tr("Pin to Home"))
+        showPlaylists.pinPlaylist(itemID)
+        refreshHomeWatchRows()
+        return
+    end if
+
+    if isStringEqual(selectedPopupButton, tr("Unpin from Home"))
+        showPlaylists.unpinPlaylist(itemID)
+        refreshHomeWatchRows()
+        return
+    end if
+
+    if isStringEqual(selectedPopupButton, tr("Reset Series for Rewatch"))
+        m.pendingSeriesResetId = itemID
+        m.global.sceneManager.callFunc("optionDialog", "confirmSeriesReset", tr("Reset Series for Rewatch"), [tr("Reset entire series to unwatched?")], [tr("Cancel"), tr("Reset")], { id: itemID })
+        return
+    end if
+
     ' Remove item from user's list
     if isStringEqual(selectedPopupButton, tr("Remove From My List"))
         MainAction.removeItemFromMyList(itemID)
@@ -2218,4 +2494,264 @@ sub processLibraryItemPopup(selectedPopupButton as string, itemID as string, par
 
         return
     end if
+end sub
+
+function getPlayablePlaylistChildren(listData as object) as object
+    playable = []
+    if not isValid(listData) then return playable
+
+    for each item in listData.getChildren(-1, 0)
+        if not showPlaylists.isSeriesItem(item)
+            playable.push(item)
+        end if
+    end for
+
+    return playable
+end function
+
+function getPlayablePlaylistIndex(listData as object, selectedIndex as integer) as integer
+    if not isValid(listData) then return 0
+
+    playableIndex = 0
+    index = 0
+    for each item in listData.getChildren(-1, 0)
+        if index = selectedIndex
+            return playableIndex
+        end if
+        if not showPlaylists.isSeriesItem(item)
+            playableIndex++
+        end if
+        index++
+    end for
+
+    return 0
+end function
+
+sub onOpenParentsGuideEvent(msg)
+    activeScene = msg.getRoSGNode()
+    MainAction.onParentsGuideButtonClicked(activeScene)
+end sub
+
+sub onPromptCamQualityEvent(msg)
+    activeScene = msg.getRoSGNode()
+    if not isValid(activeScene) then return
+    if msg.getData() <> true then return
+
+    itemJson = chainLookup(activeScene, "itemContent.json")
+    if not isLowQualityCamMovie(itemJson) then return
+
+    movieId = chainLookup(activeScene, "itemContent.id")
+    m.global.sceneManager.callFunc("optionDialog", "camQualityWarning", tr("Low Quality Release"), [tr(camQualityBannerText())], [tr("Watch Now"), tr("Remind When Full Quality")], { id: movieId })
+end sub
+
+sub onAddShowToPlaylistEvent(msg)
+    activeScene = msg.getRoSGNode()
+    seriesId = chainLookup(activeScene, "itemContent.id")
+    if not isValidAndNotEmpty(seriesId) then return
+
+    MainAction.onPlaylistButtonClicked({
+        itemContent: {
+            id: seriesId
+        }
+    })
+end sub
+
+sub cancelShuffleShowPlaylistTask()
+    if isValid(m.shuffleShowPlaylistTask)
+        m.shuffleShowPlaylistTask.unobserveField("done")
+        m.shuffleShowPlaylistTask.control = "STOP"
+        m.shuffleShowPlaylistTask = invalid
+    end if
+    stopLoadingSpinner()
+end sub
+
+sub onTogglePlaylistPinEvent(msg)
+    activeScene = msg.getRoSGNode()
+    playlistId = chainLookupReturn(activeScene, "pageContent.id", "")
+    if not isValidAndNotEmpty(playlistId)
+        playlistId = chainLookupReturn(activeScene, "parentItem.id", "")
+    end if
+    if not isValidAndNotEmpty(playlistId) then return
+
+    if showPlaylists.isPlaylistPinned(playlistId)
+        showPlaylists.unpinPlaylist(playlistId)
+    else
+        showPlaylists.pinPlaylist(playlistId)
+    end if
+    refreshHomeWatchRows()
+    if isValid(activeScene) and activeScene.isSubType("PlaylistView")
+        activeScene.playlistPinned = showPlaylists.isPlaylistPinnedLocal(playlistId)
+    end if
+end sub
+
+sub onShuffleShowPlaylistEvent(msg)
+    activeScene = msg.getRoSGNode()
+    playlistId = chainLookup(activeScene, "pageContent.id")
+    if not isValidAndNotEmpty(playlistId)
+        stopLoadingSpinner()
+        return
+    end if
+
+    cancelShuffleShowPlaylistTask()
+    startLoadingSpinner(false)
+    m.shuffleShowPlaylistTask = createObject("roSGNode", "ShuffleShowPlaylistTask")
+    m.shuffleShowPlaylistTask.playlistId = playlistId
+    m.shuffleShowPlaylistTask.observeField("done", m.port)
+    m.shuffleShowPlaylistTask.control = "RUN"
+end sub
+
+sub onShuffleShowPlaylistTaskDone()
+    if not isValid(m.shuffleShowPlaylistTask)
+        stopLoadingSpinner()
+        return
+    end if
+
+    m.shuffleShowPlaylistTask.unobserveField("done")
+    queue = m.shuffleShowPlaylistTask.queue
+    m.shuffleShowPlaylistTask = invalid
+    stopLoadingSpinner()
+    activeScene = m.global.sceneManager.callFunc("getActiveScene")
+    if isValid(activeScene) and activeScene.isSubType("PlaylistView")
+        activeScene.callFunc("clearShuffleInProgress")
+    end if
+
+    if not isValidAndNotEmpty(queue)
+        m.global.sceneManager.callFunc("standardDialog", tr("Shuffle Shows"), {
+            data: ["<p>" + tr("No playable episodes were found for the TV shows in this playlist.") + "</p>"]
+        })
+        return
+    end if
+
+    m.global.showShufflePlayback = true
+    m.global.queueManager.callFunc("resetShuffle")
+    m.global.queueManager.callFunc("set", queue)
+    m.global.queueManager.callFunc("playQueue")
+end sub
+
+sub processShowPlaylistPopup(selectedPopupButton as string, seriesId as string, params as object)
+    playlistId = chainLookup(params, "playlistId")
+    if not isValidAndNotEmpty(playlistId) or not isValidAndNotEmpty(seriesId) then return
+
+    if isStringEqual(selectedPopupButton, tr("Go To Series"))
+        CreateSeriesDetailsGroup(seriesId)
+        return
+    end if
+
+    if isStringEqual(selectedPopupButton, tr("Pin to Home"))
+        showPlaylists.pinPlaylist(playlistId)
+        refreshHomeWatchRows()
+        activeScene = m.global.sceneManager.callFunc("getActiveScene")
+        if isValid(activeScene) and activeScene.isSubType("PlaylistView")
+            activeScene.playlistPinned = true
+        end if
+        return
+    end if
+
+    if isStringEqual(selectedPopupButton, tr("Unpin from Home"))
+        showPlaylists.unpinPlaylist(playlistId)
+        refreshHomeWatchRows()
+        activeScene = m.global.sceneManager.callFunc("getActiveScene")
+        if isValid(activeScene) and activeScene.isSubType("PlaylistView")
+            activeScene.playlistPinned = false
+        end if
+        return
+    end if
+
+    if isStringEqual(selectedPopupButton, tr("Remove Show From Playlist"))
+        removed = MainAction.removeItemFromPlaylist(playlistId, seriesId, "", seriesId, true)
+        activeScene = m.global.sceneManager.callFunc("getActiveScene")
+        if removed
+            if isValid(activeScene)
+                activeScene.refreshPlaylistData = not activeScene.refreshPlaylistData
+            end if
+        else
+            m.global.sceneManager.callFunc("optionDialog", "reportProblemOffer", tr("Unable To Remove From Playlist"), [tr("Betterfin could not remove that item from the playlist. Please try again.")], [tr("Report a Problem"), tr("OK")], { id: "playlist-remove", errorCode: "playlist-remove" })
+            if isValid(activeScene)
+                activeScene.refreshPlaylistData = not activeScene.refreshPlaylistData
+            end if
+        end if
+    end if
+end sub
+
+sub refreshHomeWatchRows()
+    homeScene = invalid
+    ' Home stays under detail screens; refresh whichever home rows are currently mounted.
+    activeScene = m.global.sceneManager.callFunc("getActiveScene")
+    if isValid(activeScene) and activeScene.isSubType("Home")
+        homeScene = activeScene
+    end if
+
+    if not isValid(homeScene)
+        scene = m.scene
+        if isValid(scene)
+            homeRows = scene.findNode("homeRows")
+            if isValid(homeRows)
+                homeRows.callFunc("refreshContinueWatching")
+                homeRows.callFunc("refreshNextUp")
+                homeRows.callFunc("refreshPinnedShowPlaylists")
+            end if
+        end if
+        return
+    end if
+
+    homeRows = homeScene.findNode("homeRows")
+    if isValid(homeRows)
+        homeRows.callFunc("refreshContinueWatching")
+        homeRows.callFunc("refreshNextUp")
+        homeRows.callFunc("refreshPinnedShowPlaylists")
+    end if
+end sub
+
+sub processSeriesOptionsPopup(selectedPopupButton as string, seriesId as string)
+    if isStringEqual(selectedPopupButton, tr("Add Show To Playlist"))
+        MainAction.onPlaylistButtonClicked({
+            itemContent: {
+                id: seriesId
+            }
+        })
+        return
+    end if
+
+    if isStringEqual(selectedPopupButton, tr("Reset Series for Rewatch"))
+        m.pendingSeriesResetId = seriesId
+        m.global.sceneManager.callFunc("optionDialog", "confirmSeriesReset", tr("Reset Series for Rewatch"), [tr("Reset entire series to unwatched?")], [tr("Cancel"), tr("Reset")], { id: seriesId })
+    end if
+end sub
+
+sub processEpisodeJumpPopup(selectedPopupButton as string)
+    pending = m.global.pendingEpisodeJump
+    m.global.pendingEpisodeJump = {}
+
+    if isValid(m.scene) and isValid(m.scene.dialog)
+        m.scene.dialog.close = true
+    end if
+
+    if not isValid(pending) or not pending.DoesExist("item") then return
+
+    if isStringEqual(selectedPopupButton, tr("Yes, move my spot"))
+        watchState.applyForwardJump(pending.ordered, pending.jump.selectedIndex)
+        if pending.jump.direction = "backward"
+            watchState.applyBackwardJump(pending.ordered, pending.jump.selectedIndex)
+        end if
+        m.global.keepWatchAnchor = {}
+    else
+        anchor = pending.anchor
+        anchor.jumpedId = chainLookupReturn(pending.item, "id", "")
+        m.global.keepWatchAnchor = anchor
+    end if
+
+    watchState.unhideNextUpSeries(pending.seriesId)
+
+    if chainLookupReturn(pending.params, "quickPlay", false)
+        startLoadingSpinner()
+        m.global.queueManager.callFunc("clear")
+        quickplay.video(pending.item)
+        m.global.queueManager.callFunc("playQueue")
+        return
+    end if
+
+    playParams = pending.params
+    if not isValid(playParams) then playParams = {}
+    playParams.skipJumpPrompt = true
+    MainAction.playItem(pending.item, playParams)
 end sub

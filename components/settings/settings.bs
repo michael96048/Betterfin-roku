@@ -7,6 +7,9 @@ import "pkg:/source/enums/String.bs"
 import "pkg:/source/utils/config.bs"
 import "pkg:/source/utils/deviceCapabilities.bs"
 import "pkg:/source/utils/misc.bs"
+import "pkg:/source/utils/autoQuality.bs"
+import "pkg:/source/utils/betterfinTrial.bs"
+import "pkg:/source/utils/deviceProfiles.bs"
 
 sub init()
     m.top.optionsAvailable = false
@@ -44,7 +47,7 @@ sub init()
 
     if isValid(m.version)
         m.version.drawingStyles = drawingStyles
-        m.version.text = `jellyfin ${m.global.app.version} - ${tr("What's New")}?`
+        m.version.text = `Betterfin ${m.global.app.displayVersion} - ${tr("What's New")}?`
     end if
 
     m.boolSetting = m.top.findNode("boolSetting")
@@ -235,6 +238,10 @@ sub settingFocused()
 
     if not isValid(selectedSetting.type) then return
 
+    if isStringEqual(selectedSetting.type, SettingType.ABOUT)
+        return
+    end if
+
     if isStringEqual(selectedSetting.type, "colorgrid")
         m.colorgrid.setting = selectedSetting
         m.colorgrid.visible = true
@@ -254,6 +261,10 @@ sub settingFocused()
         return
     end if
 
+    if isStringEqual(selectedSetting.type, SettingType.ABOUT)
+        return
+    end if
+
     if isStringEqual(selectedSetting.type, "bool")
         m.boolSetting.visible = true
 
@@ -267,7 +278,7 @@ sub settingFocused()
     end if
 
     if isStringEqual(selectedSetting.type, "integer")
-        integerValue = m.global.session.user.settings[selectedSetting.settingName].ToStr()
+        integerValue = integerToString(parseSettingInt(m.global.session.user.settings[selectedSetting.settingName]))
         if isValid(integerValue)
             m.integerSetting.text = integerValue
         end if
@@ -330,6 +341,19 @@ sub settingSelected()
         end if
         if isStringEqual(selectedItem.type, SettingType.SLIDER)
             m.slider.setFocus(true)
+        end if
+        if isStringEqual(selectedItem.type, SettingType.ACTION)
+            handleSettingsAction(selectedItem.settingName)
+        end if
+        if isStringEqual(selectedItem.type, SettingType.ABOUT)
+            m.global.sceneManager.callFunc("standardDialog", tr("About Betterfin"), {
+                data: [
+                    "<p>" + tr("Version") + " " + m.global.app.displayVersion + "</p>",
+                    "<p>" + tr("Betterfin is an independent, unofficial third-party client for Jellyfin servers.") + "</p>",
+                    "<p>" + tr("Betterfin is not affiliated with, endorsed by, or sponsored by the Jellyfin project.") + "</p>",
+                    "<p>" + tr("Each user connects to a Jellyfin server they configure. Betterfin is a GPL-2.0 fork of jellyfin/jellyfin-roku.") + "</p>"
+                ]
+            })
         end if
     else if selectedItem.children <> invalid and selectedItem.children.Count() > 0 ' Show sub menu
         LoadMenu(selectedItem)
@@ -483,7 +507,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
         if isStringEqual(key, KeyCode.DOWN)
             if m.settingsMenu.hasFocus()
                 m.version.setfocus(true)
-                m.version.text = `jellyfin ${m.global.app.version} - <b>${tr("What's New")}?</b>`
+                m.version.text = `Betterfin ${m.global.app.displayVersion} - <b>${tr("What's New")}?</b>`
                 return true
             end if
         end if
@@ -491,7 +515,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
         if m.version.hasFocus()
             if isStringEqual(key, KeyCode.UP)
                 m.settingsMenu.setfocus(true)
-                m.version.text = `jellyfin ${m.global.app.version} - ${tr("What's New")}?`
+                m.version.text = `Betterfin ${m.global.app.displayVersion} - ${tr("What's New")}?`
                 return true
             end if
 
@@ -509,3 +533,57 @@ function onKeyEvent(key as string, press as boolean) as boolean
 
     return false
 end function
+
+sub handleSettingsAction(settingName as string)
+    if isStringEqual(settingName, "customizeHomeRows")
+        group = CreateObject("roSGNode", "CustomizeHomeRows")
+        m.global.sceneManager.callFunc("pushScene", group)
+        return
+    end if
+
+    if isStringEqual(settingName, "reportProblem")
+        group = CreateObject("roSGNode", "FeedbackScreen")
+        m.global.sceneManager.callFunc("pushScene", group)
+        return
+    end if
+
+    if isStringEqual(settingName, "trialStatus")
+        buttons = [tr("OK")]
+        if not betterfinTrial.isLocallyUnlocked()
+            buttons = [tr("Redeem Unlock Code"), tr("OK")]
+        end if
+        m.global.sceneManager.callFunc("optionDialog", "trialStatus", tr("Free Trial / Unlock"), [betterfinTrial.statusLabel()], buttons, { id: "trial" })
+        return
+    end if
+
+    if isStringEqual(settingName, "setProfilePin")
+        dialog = CreateObject("roSGNode", "StandardKeyboardDialog")
+        dialog.title = tr("Set Profile PIN")
+        dialog.keyboardDomain = "generic"
+        dialog.buttons = [tr("Save"), tr("Cancel")]
+        dialog.observeField("buttonSelected", "onProfilePinSaved")
+        m.pinDialog = dialog
+        m.top.getScene().dialog = dialog
+        return
+    end if
+
+    if isStringEqual(settingName, "clearProfilePin")
+        deviceProfiles.savePin(m.global.session.user.id, "")
+        m.global.sceneManager.callFunc("standardDialog", tr("PIN Cleared"), {
+            data: ["<p>" + tr("The PIN for this profile was removed from this Roku.") + "</p>"]
+        })
+    end if
+end sub
+
+sub onProfilePinSaved()
+    if not isValid(m.pinDialog) then return
+    if m.pinDialog.buttonSelected = 0
+        pin = (m.pinDialog.text ?? "").Trim()
+        if Len(pin) = 4
+            deviceProfiles.savePin(m.global.session.user.id, pin)
+        end if
+    end if
+    m.pinDialog.close = true
+    m.pinDialog = invalid
+    m.settingsMenu.setFocus(true)
+end sub

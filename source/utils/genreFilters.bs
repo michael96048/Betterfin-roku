@@ -1,0 +1,101 @@
+import "pkg:/source/utils/misc.bs"
+
+function normalizeGenreToken(value as dynamic) as string
+    if not isValidAndNotEmpty(value) then return ""
+    return LCase(value.Trim())
+end function
+
+function listContainsToken(values as object, token as string) as boolean
+    if not isValid(values) or token = "" then return false
+    for each value in values
+        if normalizeGenreToken(value) = token then return true
+    end for
+    return false
+end function
+
+function itemIsAnime(item as object) as boolean
+    if not isValid(item) then return false
+
+    genres = item.LookupCI("Genres")
+    if listContainsToken(genres, "anime") then return true
+
+    tags = item.LookupCI("Tags")
+    if listContainsToken(tags, "anime") then return true
+
+    return false
+end function
+
+function selectedGenreNames(filterOptions as object) as object
+    selected = []
+    if not isValid(filterOptions) then return selected
+
+    raw = filterOptions.LookupCI("Genres")
+    if not isValidAndNotEmpty(raw) then return selected
+
+    for each part in raw.Split("|")
+        name = part.Trim()
+        if name <> "" then selected.push(name)
+    end for
+    return selected
+end function
+
+function selectedHasGenre(selected as object, genreName as string) as boolean
+    return listContainsToken(selected, normalizeGenreToken(genreName))
+end function
+
+function ensureAnimeGenreOption(genres as object) as object
+    options = []
+    if isValid(genres)
+        for each genre in genres
+            if isValidAndNotEmpty(genre)
+                options.push(genre)
+            end if
+        end for
+    end if
+
+    if not listContainsToken(options, "anime")
+        options.push("Anime")
+    end if
+    return options
+end function
+
+function applyAnimeAnimationItemFilter(items as object, selectedGenres as object) as object
+    filtered = []
+    if not isValid(items) then return filtered
+
+    wantsAnime = selectedHasGenre(selectedGenres, "Anime")
+    wantsAnimation = selectedHasGenre(selectedGenres, "Animation")
+
+    for each item in items
+        if wantsAnimation and not wantsAnime
+            if not itemIsAnime(item) then filtered.push(item)
+        else if wantsAnime and selectedGenres.count() = 1
+            if itemIsAnime(item) then filtered.push(item)
+        else
+            filtered.push(item)
+        end if
+    end for
+
+    return filtered
+end function
+
+function mergeUniqueItems(primary as object, extra as object) as object
+    merged = []
+    seen = {}
+    for each source in [primary, extra]
+        if not isValid(source) then continue for
+        for each item in source
+            itemId = ""
+            if isValid(item)
+                itemId = item.LookupCI("Id")
+                if not isValidAndNotEmpty(itemId) then itemId = item.LookupCI("id")
+            end if
+            if not isValidAndNotEmpty(itemId) then continue for
+            key = LCase(itemId)
+            if seen.DoesExist(key) then continue for
+            seen[key] = true
+            merged.push(item)
+        end for
+    end for
+    return merged
+end function

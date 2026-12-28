@@ -445,7 +445,16 @@ namespace api
 
         ' Gets local trailers for an item.
         function GetLocalTrailers(itemid as string, params = {} as object)
-            resp = APIRequest(Substitute("/items/{0}/localtrailers", itemid), params)
+            userId = m.global.session.user.id
+            if isValid(params) and isValid(params.userId)
+                userId = params.userId
+            end if
+
+            resp = APIRequest(Substitute("/Users/{0}/Items/{1}/LocalTrailers", userId, itemid))
+            data = getJson(resp)
+            if isValidAndNotEmpty(data) then return data
+
+            resp = APIRequest(Substitute("/Items/{0}/LocalTrailers", itemid), { userId: userId })
             return getJson(resp)
         end function
 
@@ -1246,6 +1255,7 @@ namespace api
         end function
 
         ' Removes items from a playlist.
+        ' entryIds must be PlaylistItemId values from GET /Playlists/{id}/Items.
         function Remove(id as string, params = {} as object)
             req = APIRequest(Substitute("/playlists/{0}/items", id), params)
             return deleteVoid(req)
@@ -2041,6 +2051,12 @@ namespace api
         function MarkPlayed(itemid as string, params = {} as object)
             req = APIRequest(Substitute("userplayeditems/{0}", itemid), params)
             return postJson(req)
+        end function
+
+        ' Updates saved user data for an item, including resume position and played state.
+        function UpdateUserData(itemid as string, params = {} as object, body = {} as object)
+            req = APIRequest(Substitute("/UserItems/{0}/UserData", itemid), params)
+            return postJson(req, FormatJson(body))
         end function
 
         ' Marks an item as unplayed for user.

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="FeedbackScreen" extends="JFScreen">
+  <interface>
+    <field id="errorCode" type="string" value="" />
+  </interface>
+  <children>
+    <Label text="Report a Problem / Suggest a Feature" translation="[120, 90]" width="1680" height="60" font="font:LargeBoldSystemFont" />
+    <Label id="privacyNotice" text="No personal information, server details, or watch history will ever be transmitted." translation="[120, 160]" width="1680" height="70" wrap="true" font="font:SmallBoldSystemFont" color="0xFFE08AFF" />
+    <RadioButtonList id="typeList" translation="[120, 250]" itemSize="[700, 54]" numRows="2" />
+    <Label text="Message" translation="[120, 380]" width="400" height="40" font="font:SmallBoldSystemFont" />
+    <VoiceTextEditBox
+      id="voiceMessageBox"
+      translation="[120, 430]"
+      width="1000"
+      height="64"
+      maxTextLength="500"
+      voiceEnabled="true"
+      clearOnDownKey="false"
+      hintText="Describe the problem or idea" />
+    <DynamicMiniKeyboard id="keyboard" translation="[120, 510]" />
+    <RadioButtonList id="diagnosticsList" translation="[120, 820]" itemSize="[900, 54]" numRows="1" />
+    <ButtonGroup id="buttons" translation="[120, 900]" />
+    <Label id="status" text="" translation="[700, 900]" width="1000" height="80" wrap="true" font="font:SmallSystemFont" />
+  </children>
+</component>

@@ -6,6 +6,7 @@ import "pkg:/source/enums/ImageType.bs"
 import "pkg:/source/enums/ItemType.bs"
 import "pkg:/source/utils/config.bs"
 import "pkg:/source/utils/deviceCapabilities.bs"
+import "pkg:/source/utils/genreFilters.bs"
 import "pkg:/source/utils/misc.bs"
 
 function loadFavoriteViewAllItems(params as object) as dynamic
@@ -183,7 +184,7 @@ sub loadItems()
         SortBy: sort_field,
         SortOrder: sort_order,
         recursive: m.top.recursive,
-        Fields: "Overview, RecursiveItemCount",
+        Fields: "Overview, RecursiveItemCount, Genres, Tags",
         StudioIds: m.top.studioIds,
         genreIds: m.top.genreIds
     }
@@ -375,6 +376,30 @@ sub loadItems()
                 end if
             end if
         end if
+
+        selectedGenres = selectedGenreNames(m.top.filterOptions)
+        if selectedHasGenre(selectedGenres, "Anime") and isValid(data) and isChainValid(data, "Items")
+            tagParams = {
+                limit: params.limit,
+                StartIndex: params.StartIndex,
+                parentid: params.parentid,
+                SortBy: params.SortBy,
+                SortOrder: params.SortOrder,
+                recursive: params.recursive,
+                Fields: "Overview, RecursiveItemCount, Genres, Tags",
+                UserId: m.global.session.user.id,
+                Tags: "anime"
+            }
+            if isValid(params.IncludeItemTypes) then tagParams.IncludeItemTypes = params.IncludeItemTypes
+            tagData = api.items.Get(tagParams)
+            tagItems = []
+            if isChainValid(tagData, "Items") then tagItems = tagData.Items
+            data.Items = mergeUniqueItems(data.Items, tagItems)
+        end if
+
+        if isValid(data) and isChainValid(data, "Items")
+            data.Items = applyAnimeAnimationItemFilter(data.Items, selectedGenres)
+        end if
     end if
 
     if data <> invalid
@@ -441,7 +466,7 @@ sub loadItems()
                         SortOrder: "Ascending",
                         IncludeItemTypes: m.top.itemType,
                         Recursive: true,
-                        Fields: "PrimaryImageAspectRatio,MediaSourceCount,BasicSyncInfo",
+                        Fields: "PrimaryImageAspectRatio,MediaSourceCount,BasicSyncInfo,Genres,Tags",
                         ImageTypeLimit: 1,
                         EnableImageTypes: "Primary",
                         Limit: itemLimit,
@@ -477,7 +502,14 @@ sub loadItems()
                         genreData.Items.Pop()
                     end if
 
-                    for each genreItem in genreData.Items
+                    genreItems = genreData.Items
+                    if isStringEqual(LCase(item.name), "animation")
+                        genreItems = applyAnimeAnimationItemFilter(genreData.Items, ["Animation"])
+                    else if isStringEqual(LCase(item.name), "anime")
+                        genreItems = applyAnimeAnimationItemFilter(genreData.Items, ["Anime"])
+                    end if
+
+                    for each genreItem in genreItems
                         if LCase(m.top.itemType) = "movie"
                             row = tmp.createChild("MovieData")
                         else

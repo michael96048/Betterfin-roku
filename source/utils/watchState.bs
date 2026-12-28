@@ -1,0 +1,280 @@
+' Continue Watching, Next Up, series reset, and episode-jump helpers.
+import "pkg:/source/api/sdk.bs"
+import "pkg:/source/enums/ItemType.bs"
+import "pkg:/source/utils/clientPrefs.bs"
+import "pkg:/source/utils/misc.bs"
+
+namespace watchState
+    const NEXTUP_PREFS_ID = "betterfinnextuphidden"
+    const NEXTUP_REGISTRY_KEY = "hiddenNextUpSeries"
+    const NEXTUP_PREF_KEY = "seriesIds"
+
+    function readHiddenRegistryIds() as object
+        return clientPrefs.readRegistryIds(NEXTUP_REGISTRY_KEY)
+    end function
+
+    function hiddenNextUpSeriesIds() as object
+        return clientPrefs.readIds(NEXTUP_PREFS_ID, NEXTUP_REGISTRY_KEY, NEXTUP_PREF_KEY)
+    end function
+
+    function isNextUpSeriesHidden(seriesId as string) as boolean
+        return clientPrefs.containsId(hiddenNextUpSeriesIds(), seriesId)
+    end function
+
+    sub hideNextUpSeries(seriesId as string)
+        if not isValidAndNotEmpty(seriesId) then return
+        ids = hiddenNextUpSeriesIds()
+        if not clientPrefs.containsId(ids, seriesId)
+            ids.push(seriesId)
+        end if
+        clientPrefs.writeIds(NEXTUP_PREFS_ID, NEXTUP_REGISTRY_KEY, NEXTUP_PREF_KEY, ids)
+    end sub
+
+    sub unhideNextUpSeries(seriesId as string)
+        if not isValidAndNotEmpty(seriesId) then return
+        remaining = []
+        for each existing in hiddenNextUpSeriesIds()
+            if not isStringEqual(existing, seriesId)
+                remaining.push(existing)
+            end if
+        end for
+        clientPrefs.writeIds(NEXTUP_PREFS_ID, NEXTUP_REGISTRY_KEY, NEXTUP_PREF_KEY, remaining)
+    end sub
+
+    function filterHiddenNextUpItems(items as object) as object
+        visible = []
+        if not isValid(items) then return visible
+
+        hidden = hiddenNextUpSeriesIds()
+        for each item in items
+            seriesId = chainLookupReturn(item, "json.SeriesId", "")
+            if seriesId = ""
+                seriesId = chainLookupReturn(item, "SeriesId", "")
+            end if
+            if seriesId <> "" and clientPrefs.containsId(hidden, seriesId) then continue for
+            visible.push(item)
+        end for
+
+        return visible
+    end function
+
+    function clearResumePosition(itemId as string) as boolean
+        if not isValidAndNotEmpty(itemId) then return false
+
+        api.users.UpdateUserData(itemId, {
+            userId: m.global.session.user.id
+        }, {
+            PlaybackPositionTicks: 0,
+            Played: false
+        })
+        return true
+    end function
+
+    function removeFromContinueWatching(itemId as string) as boolean
+        return clearResumePosition(itemId)
+    end function
+
+    function removeFromNextUp(itemId as string, seriesId as string) as boolean
+        if isValidAndNotEmpty(itemId)
+            clearResumePosition(itemId)
+        end if
+        if isValidAndNotEmpty(seriesId)
+            hideNextUpSeries(seriesId)
+        end if
+        return true
+    end function
+
+    function resetSeriesForRewatch(seriesId as string) as boolean
+        if not isValidAndNotEmpty(seriesId) then return false
+
+        api.users.UnmarkPlayed(seriesId, { userId: m.global.session.user.id })
+
+        data = api.shows.GetEpisodes(seriesId, {
+            userId: m.global.session.user.id,
+            isMissing: false,
+            enableTotalRecordCount: false
+        })
+
+        if isValid(data) and isValidAndNotEmpty(data.Items)
+            for each episode in data.Items
+                episodeId = episode.LookupCI("Id")
+                if not isValidAndNotEmpty(episodeId) then continue for
+                position = chainLookupReturn(episode, "UserData.PlaybackPositionTicks", 0)
+                played = chainLookupReturn(episode, "UserData.Played", false)
+                if played or position > 0
+                    api.users.UnmarkPlayed(episodeId, { userId: m.global.session.user.id })
+                    clearResumePosition(episodeId)
+                end if
+            end for
+        end if
+
+        unhideNextUpSeries(seriesId)
+        return true
+    end function
+
+    function isSpecialEpisode(episode as object) as boolean
+        if not isValid(episode) then return false
+        seasonNumber = episode.LookupCI("ParentIndexNumber")
+        if not isValid(seasonNumber)
+            seasonNumber = chainLookup(episode, "json.ParentIndexNumber")
+        end if
+        return isValid(seasonNumber) and seasonNumber = 0
+    end function
+
+    function episodeSortValue(episode as object) as integer
+        seasonNumber = episode.LookupCI("ParentIndexNumber")
+        episodeNumber = episode.LookupCI("IndexNumber")
+        if not isValid(seasonNumber) then seasonNumber = chainLookupReturn(episode, "json.ParentIndexNumber", 0)
+        if not isValid(episodeNumber) then episodeNumber = chainLookupReturn(episode, "json.IndexNumber", 0)
+        if not isValid(seasonNumber) then seasonNumber = 0
+        if not isValid(episodeNumber) then episodeNumber = 0
+        return (seasonNumber * 10000) + episodeNumber
+    end function
+
+    function orderedRegularEpisodes(episodes as object) as object
+        ordered = []
+        if not isValid(episodes) then return ordered
+
+        for each episode in episodes
+            if isSpecialEpisode(episode) then continue for
+            ordered.push(episode)
+        end for
+
+        ' Insertion sort keeps the helper small and stable for Roku.
+        for i = 1 to ordered.count() - 1
+            current = ordered[i]
+            j = i - 1
+            while j >= 0 and episodeSortValue(ordered[j]) > episodeSortValue(current)
+                ordered[j + 1] = ordered[j]
+                j = j - 1
+            end while
+            ordered[j + 1] = current
+        end for
+
+        return ordered
+    end function
+
+    function indexOfEpisode(ordered as object, episodeId as string) as integer
+        if not isValid(ordered) or not isValidAndNotEmpty(episodeId) then return -1
+        for i = 0 to ordered.count() - 1
+            currentId = ordered[i].LookupCI("Id")
+            if not isValidAndNotEmpty(currentId) then currentId = ordered[i].LookupCI("id")
+            if isStringEqual(currentId, episodeId) then return i
+        end for
+        return -1
+    end function
+
+    function findContinueAnchorIndex(ordered as object) as integer
+        if not isValid(ordered) or ordered.count() = 0 then return -1
+
+        for i = 0 to ordered.count() - 1
+            position = chainLookupReturn(ordered[i], "UserData.PlaybackPositionTicks", 0)
+            if position > 0 then return i
+        end for
+
+        lastPlayed = -1
+        for i = 0 to ordered.count() - 1
+            if chainLookupReturn(ordered[i], "UserData.Played", false)
+                lastPlayed = i
+            end if
+        end for
+
+        if lastPlayed >= 0 and lastPlayed + 1 < ordered.count()
+            return lastPlayed + 1
+        end if
+
+        if lastPlayed = -1 then return 0
+        return lastPlayed
+    end function
+
+    function detectEpisodeJump(ordered as object, selectedEpisodeId as string) as object
+        result = {
+            shouldPrompt: false,
+            direction: "",
+            distance: 0,
+            anchorIndex: -1,
+            selectedIndex: -1
+        }
+
+        selectedIndex = indexOfEpisode(ordered, selectedEpisodeId)
+        anchorIndex = findContinueAnchorIndex(ordered)
+        result.selectedIndex = selectedIndex
+        result.anchorIndex = anchorIndex
+
+        if selectedIndex < 0 or anchorIndex < 0 then return result
+        if selectedIndex = anchorIndex then return result
+
+        distance = selectedIndex - anchorIndex
+        if distance < 0 then distance = -distance
+        result.distance = distance
+
+        if distance < 2 then return result
+
+        result.shouldPrompt = true
+        if selectedIndex > anchorIndex
+            result.direction = "forward"
+        else
+            result.direction = "backward"
+        end if
+
+        return result
+    end function
+
+    function episodeLabel(episode as object) as string
+        seasonNumber = episode.LookupCI("ParentIndexNumber")
+        episodeNumber = episode.LookupCI("IndexNumber")
+        if not isValid(seasonNumber) then seasonNumber = chainLookupReturn(episode, "json.ParentIndexNumber", 0)
+        if not isValid(episodeNumber) then episodeNumber = chainLookupReturn(episode, "json.IndexNumber", 0)
+        return `S${seasonNumber}E${episodeNumber}`
+    end function
+
+    function episodesNeedingPlayedMark(ordered as object, selectedIndex as integer) as object
+        pending = []
+        if not isValid(ordered) or selectedIndex <= 0 then return pending
+
+        for i = 0 to selectedIndex - 1
+            episode = ordered[i]
+            if chainLookupReturn(episode, "UserData.Played", false) then continue for
+            episodeId = episode.LookupCI("Id")
+            if isValidAndNotEmpty(episodeId) then pending.push(episodeId)
+        end for
+
+        return pending
+    end function
+
+    sub applyForwardJump(ordered as object, selectedIndex as integer)
+        if selectedIndex <= 0 then return
+        for each episodeId in episodesNeedingPlayedMark(ordered, selectedIndex)
+            api.users.MarkPlayed(episodeId, { userId: m.global.session.user.id })
+        end for
+    end sub
+
+    sub applyBackwardJump(ordered as object, selectedIndex as integer)
+        if selectedIndex < 0 then return
+        for i = selectedIndex to ordered.count() - 1
+            episodeId = ordered[i].LookupCI("Id")
+            if not isValidAndNotEmpty(episodeId) then continue for
+            api.users.UnmarkPlayed(episodeId, { userId: m.global.session.user.id })
+            clearResumePosition(episodeId)
+        end for
+    end sub
+
+    sub restoreContinueAnchor(anchor as object)
+        if not isValid(anchor) then return
+        episodeId = anchor.LookupCI("id")
+        if not isValidAndNotEmpty(episodeId) then return
+
+        if chainLookupReturn(anchor, "played", false)
+            api.users.MarkPlayed(episodeId, { userId: m.global.session.user.id })
+        else
+            api.users.UnmarkPlayed(episodeId, { userId: m.global.session.user.id })
+        end if
+
+        api.users.UpdateUserData(episodeId, {
+            userId: m.global.session.user.id
+        }, {
+            PlaybackPositionTicks: chainLookupReturn(anchor, "position", 0),
+            Played: chainLookupReturn(anchor, "played", false)
+        })
+    end sub
+end namespace

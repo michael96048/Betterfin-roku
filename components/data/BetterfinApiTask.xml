@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="BetterfinApiTask" extends="Task">
+  <interface>
+    <field id="action" type="string" />
+    <field id="payload" type="assocarray" />
+    <field id="result" type="assocarray" />
+    <field id="done" type="boolean" alwaysNotify="true" />
+  </interface>
+</component>

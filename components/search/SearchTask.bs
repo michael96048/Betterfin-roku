@@ -9,7 +9,22 @@ sub init()
 end sub
 
 sub search()
+    requestId = m.top.requestId
+    results = {
+        Items: [],
+        TotalRecordCount: 0,
+        requestId: requestId
+    }
+
     if m.top.query <> invalid and m.top.query <> ""
-        m.top.results = searchMedia(m.top.query)
+        searchResults = searchMedia(m.top.query)
+        if isValid(searchResults)
+            results = searchResults
+            results.requestId = requestId
+        end if
+    end if
+
+    if m.top.requestId = requestId
+        m.top.results = results
     end if
 end sub

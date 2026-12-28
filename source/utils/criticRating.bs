@@ -1,0 +1,22 @@
+function criticRatingValue(itemJson as object) as dynamic
+    if not isValid(itemJson) then return invalid
+    return itemJson.LookupCI("CriticRating")
+end function
+
+function criticRatingIsFresh(rating as dynamic) as boolean
+    if not isValid(rating) then return false
+    return rating >= 60
+end function
+
+function criticRatingPercentText(rating as dynamic) as string
+    if not isValid(rating) then return ""
+    return Str(Int(rating)).Trim() + "%"
+end function
+
+function criticRatingTomatoUri(rating as dynamic) as string
+    if not isValid(rating) then return ""
+    if criticRatingIsFresh(rating)
+        return "pkg:/images/fresh.png"
+    end if
+    return "pkg:/images/rotten.png"
+end function

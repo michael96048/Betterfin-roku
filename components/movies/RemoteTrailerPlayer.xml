@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="RemoteTrailerPlayer" extends="JFScreen">
+  <interface>
+    <field id="trailerUrl" type="string" onChange="onTrailerUrlChanged" />
+    <field id="trailerTitle" type="string" value="Trailer" />
+  </interface>
+  <children>
+    <Video id="trailerVideo" width="1920" height="1080" />
+  </children>
+</component>

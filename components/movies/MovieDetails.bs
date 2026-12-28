@@ -1,11 +1,14 @@
 import "pkg:/source/api/Image.bs"
+import "pkg:/source/utils/camQuality.bs"
 import "pkg:/source/utils/config.bs"
+import "pkg:/source/utils/criticRating.bs"
 import "pkg:/source/utils/misc.bs"
 
 import "pkg:/source/enums/AnimationControl.bs"
 import "pkg:/source/enums/AnimationState.bs"
 import "pkg:/source/enums/ColorPalette.bs"
 import "pkg:/source/enums/ImageType.bs"
+import "pkg:/source/enums/ItemType.bs"
 import "pkg:/source/enums/KeyCode.bs"
 import "pkg:/source/enums/MediaStreamType.bs"
 import "pkg:/source/enums/PersonType.bs"
@@ -35,6 +38,8 @@ sub init()
     m.extrasGrp = m.top.findnode("extrasGrp")
     m.extrasGrid = m.top.findNode("extrasGrid")
     m.top.optionsAvailable = false
+    m.camPromptedId = ""
+    m.top.promptCamQuality = false
 
     m.movieExtras = m.top.findnode("movieExtras")
     m.movieExtras.observeField("hasItems", "onMovieExtrasHasItems")
@@ -370,6 +375,8 @@ sub itemContentChanged()
 
     itemData = item.json
     m.top.id = itemData.id
+    updateCamWarningBanner(itemData)
+    maybePromptCamQuality(itemData)
 
     m.loadItemsTask.itemId = m.top.id
     m.loadItemsTask.control = TaskControl.RUN
@@ -436,20 +443,16 @@ sub itemContentChanged()
             setFieldText("communityRating", "")
         end if
 
-        if isValid(itemData.CriticRating)
-            setFieldText("criticRatingLabel", itemData.criticRating)
-            if itemData.CriticRating > 60
-                tomato = "pkg:/images/fresh.png"
-            else
-                tomato = "pkg:/images/rotten.png"
-            end if
-            if isValid(criticRatingIcon) then criticRatingIcon.uri = tomato
+        criticRating = criticRatingValue(itemData)
+        if isValid(criticRating)
+            setFieldText("criticRatingLabel", criticRatingPercentText(criticRating))
+            if isValid(criticRatingIcon) then criticRatingIcon.uri = criticRatingTomatoUri(criticRating)
         else
-            criticRatingIcon.uri = ""
+            if isValid(criticRatingIcon) then criticRatingIcon.uri = ""
             setFieldText("criticRatingLabel", "")
         end if
     else
-        criticRatingIcon.uri = ""
+        if isValid(criticRatingIcon) then criticRatingIcon.uri = ""
         setFieldText("criticRatingLabel", "")
         setFieldText("communityRating", "")
         m.top.findNode("star").visible = false
@@ -1001,6 +1004,20 @@ function onKeyEvent(key as string, press as boolean) as boolean
     end if
 
     if key = KeyCode.OPTIONS
+        resolvedType = LCase(chainLookupReturn(m.top.itemContent, "json.Type", chainLookupReturn(m.top.itemContent, "type", "")))
+        resumeTicks = chainLookupReturn(m.top.itemContent, "json.UserData.PlaybackPositionTicks", 0)
+        if resumeTicks > 0 and inArray([ItemType.MOVIE, ItemType.EPISODE], resolvedType)
+            removeLabel = tr("Remove from Continue Watching")
+            if isStringEqual(resolvedType, ItemType.EPISODE)
+                removeLabel = tr("Remove from Next Up")
+            end if
+            m.global.sceneManager.callFunc("optionDialog", "detailWatchOptions", tr("Options"), [], [tr("Playback Options"), removeLabel], {
+                id: m.top.itemContent.id,
+                SeriesId: chainLookupReturn(m.top.itemContent, "json.SeriesId", "")
+            })
+            return true
+        end if
+
         if m.buttonGrp.hasFocus()
             if not m.movieExtras.visible then return false
 
@@ -1124,4 +1141,28 @@ sub updatePlayButtons(itemData as object)
             end for
         end if
     end if
+end sub
+
+sub updateCamWarningBanner(itemData as object)
+    banner = m.top.findNode("camWarningBanner")
+    if not isValid(banner) then return
+
+    if isLowQualityCamMovie(itemData)
+        banner.text = tr(camQualityBannerText())
+        banner.visible = true
+    else
+        banner.visible = false
+    end if
+end sub
+
+sub maybePromptCamQuality(itemData as object)
+    if not isLowQualityCamMovie(itemData) then return
+
+    itemId = itemData.LookupCI("Id")
+    if not isValidAndNotEmpty(itemId) then itemId = itemData.LookupCI("id")
+    if not isValidAndNotEmpty(itemId) then return
+    if isStringEqual(m.camPromptedId, itemId) then return
+
+    m.camPromptedId = itemId
+    m.top.promptCamQuality = true
 end sub

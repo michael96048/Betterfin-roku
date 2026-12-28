@@ -1,0 +1,36 @@
+import "pkg:/source/api/sdk.bs"
+import "pkg:/source/enums/ItemType.bs"
+import "pkg:/source/utils/config.bs"
+import "pkg:/source/utils/misc.bs"
+import "pkg:/source/utils/showPlaylists.bs"
+
+sub init()
+    m.top.functionName = "shuffleShowPlaylist"
+end sub
+
+sub shuffleShowPlaylist()
+    queue = []
+    seriesCount = 0
+
+    try
+        playlistId = m.top.playlistId
+        print "ShuffleShowPlaylistTask starting for playlist "; playlistId
+        seriesIds = showPlaylists.getSeriesIds(playlistId)
+        seriesCount = seriesIds.count()
+        print "ShuffleShowPlaylistTask found "; seriesCount; " shows"
+        grouped = showPlaylists.fetchEpisodesBySeries(seriesIds)
+        nowSeconds = CreateObject("roDateTime").AsSeconds()
+        builtQueue = showPlaylists.buildFairShowQueue(grouped, nowSeconds)
+        if isValid(builtQueue)
+            queue = builtQueue
+        end if
+        print "ShuffleShowPlaylistTask built queue of "; queue.count(); " episodes"
+    catch e
+        print "ShuffleShowPlaylistTask failed: "; e.message
+        queue = []
+    end try
+
+    m.top.queue = queue
+    m.top.seriesCount = seriesCount
+    m.top.done = true
+end sub

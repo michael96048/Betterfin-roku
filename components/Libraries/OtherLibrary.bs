@@ -11,7 +11,9 @@ import "pkg:/source/enums/TaskControl.bs"
 import "pkg:/source/enums/ViewLoadStatus.bs"
 import "pkg:/source/utils/config.bs"
 import "pkg:/source/utils/deviceCapabilities.bs"
+import "pkg:/source/utils/genreFilters.bs"
 import "pkg:/source/utils/misc.bs"
+import "pkg:/source/utils/showPlaylists.bs"
 
 const ASPECT_RATIO_PORTRAIT_NO_TITLE = 1.52173
 const ASPECT_RATIO_LANDSCAPE_NO_TITLE = .56307
@@ -164,7 +166,7 @@ sub loadInitialItems()
         m.top.optionsAvailable = false
     end if
 
-    if isStringEqual(m.top.parentItem.json.Type, "CollectionFolder")
+    if isStringEqual(parentItemField("Type"), "CollectionFolder")
         m.top.HomeLibraryItem = m.top.parentItem.Id
     end if
 
@@ -303,7 +305,7 @@ sub loadInitialItems()
         if isStringEqual(m.view, "music-album")
             m.loadItemsTask.itemType = "MusicAlbum"
         end if
-    else if isStringEqual(m.top.parentItem.collectionType, "CollectionFolder") or isStringEqual(m.top.parentItem.type, "CollectionFolder") or isStringEqual(m.top.parentItem.collectionType, "boxsets") or isStringEqual(m.top.parentItem.Type, "Boxset") or isStringEqual(m.top.parentItem.Type, "Boxsets") or isStringEqual(m.top.parentItem.Type, "Folder")
+    else if isStringEqual(getCollectionType(), "playlists") or isStringEqual(parentItemField("type"), "CollectionFolder") or isStringEqual(parentItemField("collectionType"), "CollectionFolder") or isStringEqual(parentItemField("collectionType"), "boxsets") or isStringEqual(parentItemField("Type"), "Boxset") or isStringEqual(parentItemField("Type"), "Boxsets") or isStringEqual(parentItemField("Type"), "Folder") or m.top.parentItem.isSubType("HomeData")
         if not isStringEqual(m.voiceBox.text, string.EMPTY)
             m.loadItemsTask.recursive = true
         else
@@ -328,7 +330,7 @@ sub loadInitialItems()
         m.loadItemsTask.itemType = "Series,Movie"
         m.loadItemsTask.itemId = m.top.parentItem.parentFolder
     else
-        print `Unknown Item Type ${m.top.parentItem}`
+        print `Unknown Item Type ${parentItemField("type")} ${parentItemField("collectionType")}`
     end if
 
     if (isStringEqual(m.top.parentItem.type, "Folder") or isStringEqual(m.top.parentItem.type, "CollectionFolder")) and (isStringEqual(m.options.view, "Networks") or isStringEqual(m.view, "Networks") or isStringEqual(m.options.view, "Studios") or isStringEqual(m.view, "Studios"))
@@ -390,7 +392,9 @@ sub FilterDataLoaded(msg)
                 options.filter.push({ "Title": tr("Parental Ratings"), "Name": "OfficialRatings", "Options": data.OfficialRatings, "Delimiter": "|", "CheckedState": [] })
             end if
             if isValid(data.genres)
-                options.filter.push({ "Title": tr("Genres"), "Name": "Genres", "Options": data.genres, "Delimiter": "|", "CheckedState": [] })
+                options.filter.push({ "Title": tr("Genres"), "Name": "Genres", "Options": ensureAnimeGenreOption(data.genres), "Delimiter": "|", "CheckedState": [] })
+            else
+                options.filter.push({ "Title": tr("Genres"), "Name": "Genres", "Options": ensureAnimeGenreOption([]), "Delimiter": "|", "CheckedState": [] })
             end if
             if isValid(data.Years)
                 options.filter.push({ "Title": tr("Years"), "Name": "Years", "Options": data.Years, "Delimiter": ",", "CheckedState": [] })
@@ -406,7 +410,7 @@ sub FilterDataLoaded(msg)
 
         ' Add filters from the API data
         if isValid(data.genres)
-            options.filter.push({ "Title": tr("Genres"), "Name": "Genres", "Options": data.genres, "Delimiter": "|", "CheckedState": [] })
+            options.filter.push({ "Title": tr("Genres"), "Name": "Genres", "Options": ensureAnimeGenreOption(data.genres), "Delimiter": "|", "CheckedState": [] })
         end if
     end if
 
@@ -598,13 +602,29 @@ sub setDefaultOptions(options)
     ]
 end sub
 
+function parentItemField(fieldName as string) as dynamic
+    if not isValid(m.top.parentItem) then return invalid
+
+    value = m.top.parentItem.LookupCI(fieldName)
+    if isValidAndNotEmpty(value) then return value
+
+    json = m.top.parentItem.LookupCI("json")
+    if isValid(json)
+        return json.LookupCI(fieldName)
+    end if
+
+    return invalid
+end function
+
 ' Return parent collection type
 function getCollectionType() as string
-    if not isValid(m.top.parentItem.collectionType)
-        return m.top.parentItem.Type
-    else
-        return m.top.parentItem.CollectionType
-    end if
+    collectionType = parentItemField("collectionType")
+    if isValidAndNotEmpty(collectionType) then return collectionType
+
+    itemType = parentItemField("type")
+    if isValidAndNotEmpty(itemType) then return itemType
+
+    return ""
 end function
 
 function isFavoriteViewAll() as boolean
@@ -993,7 +1013,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
                 return true
             end if
 
-            dialogData = [tr("Delete Playlist")]
+            dialogData = playlistLibraryOptions(itemToPlay.LookupCI("id"))
             m.global.sceneManager.callFunc("optionDialog", "libraryitem", itemToPlay.LookupCI("title") ?? tr("Options"), [], dialogData, { id: itemToPlay.LookupCI("id") })
             return true
         end if
@@ -1094,9 +1114,20 @@ sub onPlaylistDataLoaded()
     ' Confirm user has edit permissions
     if not chainLookup(m.getPlaylistDataTask.playlistData, "canedit") then return
 
-    dialogData = [tr("Delete Playlist")]
+    dialogData = playlistLibraryOptions(m.getPlaylistDataTask.LookupCI("playlistID"))
     m.global.sceneManager.callFunc("optionDialog", "libraryitem", m.getPlaylistDataTask.LookupCI("selectedItemTitle") ?? tr("Options"), [], dialogData, { id: m.getPlaylistDataTask.LookupCI("playlistID") })
 end sub
+
+function playlistLibraryOptions(playlistId as string) as object
+    dialogData = []
+    if showPlaylists.isPlaylistPinnedLocal(playlistId)
+        dialogData.push(tr("Unpin from Home"))
+    else
+        dialogData.push(tr("Pin to Home"))
+    end if
+    dialogData.push(tr("Delete Playlist"))
+    return dialogData
+end function
 
 sub OnScreenShown()
     group = m.global.sceneManager.callFunc("getActiveScene")

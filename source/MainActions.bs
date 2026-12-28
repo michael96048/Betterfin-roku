@@ -4,6 +4,14 @@ import "pkg:/source/enums/ItemType.bs"
 import "pkg:/source/enums/ResumePopupAction.bs"
 import "pkg:/source/enums/String.bs"
 import "pkg:/source/utils/misc.bs"
+import "pkg:/source/api/sdk.bs"
+import "pkg:/source/utils/watchState.bs"
+import "pkg:/source/utils/showPlaylists.bs"
+import "pkg:/source/api/Items.bs"
+import "pkg:/source/utils/trailers.bs"
+import "pkg:/source/utils/parentsGuide.bs"
+import "pkg:/source/utils/camQuality.bs"
+import "pkg:/source/utils/qualityWatch.bs"
 
 namespace MainAction
     sub onPlayButtonClicked(activeScene as object)
@@ -60,21 +68,108 @@ namespace MainAction
     sub onTrailerButtonClicked(activeScene as object)
         startLoadingSpinner()
 
+        movieId = chainLookup(activeScene, "itemContent.id")
         if isChainValid(activeScene, "additionalParts.masterID")
-            trailerData = api.items.GetLocalTrailers(activeScene.additionalParts.masterID, { userId: m.global.session.user.id })
-        else
-            trailerData = api.items.GetLocalTrailers(activeScene.id, { userId: m.global.session.user.id })
+            movieId = activeScene.additionalParts.masterID
         end if
 
-        if isValid(trailerData) and isValid(trailerData[0]) and isValid(trailerData[0].id)
-            playItem(trailerData, { method: "set", bypassNextPreferredAudioTrackIndexReset: true })
-        else
+        localTrailers = loadLocalTrailers(movieId)
+        if localTrailers.count() > 0
+            playLocalTrailer(localTrailers[0])
+            restoreTrailerButtonFocus(activeScene)
+            return
+        end if
+
+        remoteTrailers = remoteTrailersFromItem(chainLookup(activeScene, "itemContent.json"))
+        stopLoadingSpinner()
+        if remoteTrailers.count() = 0
+            m.global.sceneManager.callFunc("standardDialog", tr("Trailer"), {
+                data: ["<p>" + tr("No trailer is available for this movie.") + "</p>"]
+            })
+            restoreTrailerButtonFocus(activeScene)
+            return
+        end if
+
+        if remoteTrailers.count() = 1
+            playRemoteTrailer(remoteTrailers[0])
+            restoreTrailerButtonFocus(activeScene)
+            return
+        end if
+
+        buttons = []
+        for each trailer in remoteTrailers
+            buttons.push(trailer.name)
+        end for
+        m.pendingRemoteTrailers = remoteTrailers
+        m.global.sceneManager.callFunc("optionDialog", "remoteTrailerPicker", tr("Trailer"), [], buttons, { id: movieId })
+        restoreTrailerButtonFocus(activeScene)
+    end sub
+
+    sub playLocalTrailer(trailer as object)
+        trailerNode = localTrailerToVideoNode(trailer)
+        if not isValid(trailerNode) or not isValidAndNotEmpty(trailerNode.id)
             stopLoadingSpinner()
+            m.global.sceneManager.callFunc("standardDialog", tr("Trailer"), {
+                data: ["<p>" + tr("Betterfin could not start that trailer.") + "</p>"]
+            })
+            return
         end if
 
+        trailerNode.startingPoint = 0
+        playItem(trailerNode, { method: "set", bypassNextPreferredAudioTrackIndexReset: true, skipJumpPrompt: true })
+    end sub
+
+    sub playRemoteTrailer(trailer as object)
+        url = trailer.LookupCI("url") ?? ""
+        if isDirectPlayableTrailerUrl(url)
+            group = CreateObject("roSGNode", "RemoteTrailerPlayer")
+            group.trailerTitle = trailer.LookupCI("name") ?? tr("Trailer")
+            group.trailerUrl = url
+            m.global.sceneManager.callFunc("pushScene", group)
+            return
+        end if
+
+        message = tr("This remote trailer cannot be played in Betterfin.")
+        if isYouTubeTrailerUrl(url)
+            message = tr("This trailer is hosted on YouTube. Betterfin can play local trailers on this Roku, but it cannot open YouTube trailers.")
+        end if
+        m.global.sceneManager.callFunc("standardDialog", tr("Trailer"), {
+            data: ["<p>" + message + "</p>"]
+        })
+    end sub
+
+    sub restoreTrailerButtonFocus(activeScene as object)
         if isChainValid(activeScene, "lastFocus")
             activeScene.lastFocus.setFocus(true)
         end if
+    end sub
+
+    sub onCamQualityWatchNow(activeScene as object)
+        if not isValid(activeScene) then return
+        playbackTicks = chainLookup(activeScene, "itemContent.json.UserData.PlaybackPositionTicks") ?? 0
+        if playbackTicks > 0
+            onResumeButtonClicked(activeScene)
+        else
+            onPlayButtonClicked(activeScene)
+        end if
+    end sub
+
+    sub onCamQualityRemindLater(activeScene as object)
+        itemJson = chainLookup(activeScene, "itemContent.json")
+        qualityWatch.addMovie(itemJson)
+        m.global.sceneManager.callFunc("standardDialog", tr("Remind When Full Quality"), {
+            data: ["<p>" + tr("This movie will be added to Recommended For You once full quality is available.") + "</p>"]
+        })
+        restoreTrailerButtonFocus(activeScene)
+    end sub
+
+    sub onParentsGuideButtonClicked(activeScene as object)
+        itemJson = chainLookup(activeScene, "itemContent.json")
+        lines = parentsGuideDialogLines(itemJson)
+        m.global.sceneManager.callFunc("standardDialog", tr("Parents Guide"), {
+            data: lines
+        })
+        restoreTrailerButtonFocus(activeScene)
     end sub
 
     sub onWatchedButtonClicked(activeScene as object)
@@ -208,8 +303,63 @@ namespace MainAction
         end if
     end sub
 
+    function maybePromptEpisodeJump(item as dynamic, params = {} as object) as boolean
+        if chainLookupReturn(m.global, "showShufflePlayback", false) then return false
+        if not isValid(item) then return false
+
+        resolvedType = LCase(chainLookupReturn(item, "type", chainLookupReturn(item, "json.Type", "")))
+        if resolvedType <> ItemType.EPISODE then return false
+
+        episodeId = chainLookupReturn(item, "id", chainLookupReturn(item, "json.Id", ""))
+        seriesId = chainLookupReturn(item, "json.SeriesId", chainLookupReturn(item, "SeriesId", ""))
+        if episodeId = "" or seriesId = "" then return false
+        if watchState.isSpecialEpisode(item.json ?? item) then return false
+
+        data = api.shows.GetEpisodes(seriesId, {
+            userId: m.global.session.user.id,
+            isMissing: false,
+            enableUserData: true,
+            enableTotalRecordCount: false
+        })
+        if not isValid(data) or not isValidAndNotEmpty(data.Items) then return false
+
+        ordered = watchState.orderedRegularEpisodes(data.Items)
+        jump = watchState.detectEpisodeJump(ordered, episodeId)
+        if not jump.shouldPrompt then return false
+
+        anchor = ordered[jump.anchorIndex]
+        selected = ordered[jump.selectedIndex]
+        m.global.pendingEpisodeJump = {
+            item: item,
+            params: params,
+            ordered: ordered,
+            jump: jump,
+            seriesId: seriesId,
+            anchor: {
+                id: anchor.LookupCI("Id"),
+                played: chainLookupReturn(anchor, "UserData.Played", false),
+                position: chainLookupReturn(anchor, "UserData.PlaybackPositionTicks", 0)
+            }
+        }
+
+        prompt = `Make ${watchState.episodeLabel(selected)} your new Continue Watching point?`
+        keepLabel = `No, keep ${watchState.episodeLabel(anchor)}`
+        m.global.sceneManager.callFunc("optionDialog", "episodeJump", tr("Continue Watching"), [prompt], [tr("Yes, move my spot"), keepLabel], { id: episodeId })
+        return true
+    end function
+
     sub playItem(item as dynamic, params = {} as object)
         if not isValid(item) then return
+
+        if chainLookupReturn(m.global, "showShufflePlayback", false)
+            item.startingPoint = 0
+        end if
+
+        if not chainLookupReturn(params, "skipJumpPrompt", false)
+            if maybePromptEpisodeJump(item, params)
+                return
+            end if
+        end if
 
         startLoadingSpinner()
 
@@ -392,9 +542,13 @@ namespace MainAction
 
         ' My list playlist exists. Remove item from it
         if isValid(myListPlaylist) and isValidAndNotEmpty(myListPlaylist.items)
-            api.playlists.Remove(myListPlaylist.items[0].LookupCI("id"), {
-                entryIds: itemID
-            })
+            playlistId = myListPlaylist.items[0].LookupCI("id")
+            entryIds = playlistEntryIdsForRemoval(playlistId, itemID, "", "", false)
+            if isValidAndNotEmpty(entryIds)
+                api.playlists.Remove(playlistId, {
+                    entryIds: entryIds
+                })
+            end if
 
             group = m.global.sceneManager.callFunc("getActiveScene")
             if isValid(group)
@@ -405,12 +559,23 @@ namespace MainAction
         end if
     end sub
 
-    ' Remove item from playlist
-    sub removeItemFromPlaylist(playlistID as string, itemID as string)
-        if isValidAndNotEmpty(playlistID) and isValidAndNotEmpty(itemID)
-            api.playlists.Remove(playlistID, {
-                entryIds: itemID
-            })
+    ' Remove item from playlist using Jellyfin PlaylistItemId values.
+    function removeItemFromPlaylist(playlistID as string, itemID as string, playlistItemId = "" as string, seriesId = "" as string, removeWholeSeries = false as boolean) as boolean
+        if not isValidAndNotEmpty(playlistID) then return false
+
+        if removeWholeSeries and isValidAndNotEmpty(itemID)
+            showPlaylists.removeSeries(playlistID, itemID)
         end if
-    end sub
+
+        entryIds = playlistEntryIdsForRemoval(playlistID, itemID, playlistItemId, seriesId, removeWholeSeries)
+        if not isValidAndNotEmpty(entryIds)
+            ' Show-shuffle playlists store series IDs in Betterfin prefs, not as
+            ' native Jellyfin playlist entries.
+            return removeWholeSeries
+        end if
+
+        return api.playlists.Remove(playlistID, {
+            entryIds: entryIds
+        })
+    end function
 end namespace

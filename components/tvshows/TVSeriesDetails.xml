@@ -34,6 +34,11 @@
               <Text id="communityReview" vertAlign="center" font="font:MediumSystemFont" height="35" />
             </LayoutGroup>
 
+            <LayoutGroup id="criticRatingContainer" layoutDirection="horiz" itemSpacings="[10]">
+              <Poster id="criticRatingIcon" height="35" width="35" />
+              <Text id="criticRating" vertAlign="center" font="font:MediumSystemFont" height="35" />
+            </LayoutGroup>
+
             <LayoutGroup id="historyContainer" layoutDirection="horiz" itemSpacings="[15]">
               <Poster id="historyIcon" width="35" height="35" uri="pkg:/images/icons/35px/antenna.png" />
               <ScrollingText id="history" vertAlign="center" font="font:MediumSystemFont" maxWidth="175" height="35" />
@@ -52,6 +57,8 @@
             <IconButton id="play" background="#070707" padding="35" icon="pkg:/images/icons/play.png" text="Play" height="65" width="140" />
             <IconButton id="shuffle" background="#070707" padding="35" icon="pkg:/images/icons/shufflePlay.png" text="Shuffle" height="65" width="140" />
             <IconButton id="extras" background="#070707" padding="15" icon="pkg:/images/icons/extras.png" text="Extras" height="65" width="140" />
+            <IconButton id="playlist" background="#070707" padding="15" icon="pkg:/images/icons/36px/plus.png" text="Playlist" height="65" width="160" />
+            <IconButton id="parentsGuide" background="#070707" padding="15" icon="pkg:/images/icons/35px/rating.png" text="Parents Guide" height="65" width="230" />
           </ButtonGroupHoriz>
         </LayoutGroup>
 
@@ -119,6 +126,8 @@
     <field id="quickPlayNode" type="node" alwaysNotify="true" />
     <field id="selectedButtonIndex" type="integer" value="-1" />
     <field id="playSeriesFromStart" type="bool" />
+    <field id="addShowToPlaylist" type="bool" alwaysNotify="true" />
+    <field id="openParentsGuide" type="bool" alwaysNotify="true" />
     <field id="showItemTitles" type="string" value="showalways" />
   </interface>
 </component>

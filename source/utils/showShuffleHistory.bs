@@ -1,0 +1,59 @@
+import "pkg:/source/api/sdk.bs"
+import "pkg:/source/utils/config.bs"
+import "pkg:/source/utils/misc.bs"
+
+namespace showShuffleHistory
+    const PREFS_ID = "betterfinshowshuffle"
+    const CLIENT_NAME = "Betterfin"
+    const REGISTRY_KEY = "betterfin.showShuffle.history"
+
+    function loadHistory() as object
+        raw = get_user_setting(REGISTRY_KEY)
+        if isValidAndNotEmpty(raw)
+            parsed = ParseJson(raw)
+            if type(parsed) = "roAssociativeArray" or type(parsed) = "AssociativeArray"
+                return parsed
+            end if
+        end if
+        return {}
+    end function
+
+    sub saveHistory(history as object)
+        set_user_setting(REGISTRY_KEY, FormatJson(history))
+        prefs = api.displayPreferences.Get(PREFS_ID, {
+            userId: m.global.session.user.id,
+            client: CLIENT_NAME
+        })
+        if not isValid(prefs)
+            prefs = { CustomPrefs: {}, Client: CLIENT_NAME }
+        end if
+        if not isValid(prefs.CustomPrefs)
+            prefs.CustomPrefs = {}
+        end if
+        prefs.CustomPrefs.history = FormatJson(history)
+        api.displayPreferences.Update(PREFS_ID, {
+            userId: m.global.session.user.id,
+            client: CLIENT_NAME
+        }, prefs)
+    end sub
+
+    function shuffledAt(episodeId as string) as integer
+        if not isValidAndNotEmpty(episodeId) then return 0
+        history = loadHistory()
+        raw = history.LookupCI(episodeId)
+        if not isValid(raw) then return 0
+        if type(raw) = "Integer" or type(raw) = "roInt" or type(raw) = "roInteger" or type(raw) = "LongInteger"
+            return raw
+        end if
+        parsed = Val(raw)
+        if parsed > 0 then return Int(parsed)
+        return 0
+    end function
+
+    sub recordEpisode(episodeId as string)
+        if not isValidAndNotEmpty(episodeId) then return
+        history = loadHistory()
+        history[episodeId] = CreateObject("roDateTime").AsSeconds()
+        saveHistory(history)
+    end sub
+end namespace

@@ -1,4 +1,6 @@
 ' All of the Quick Play logic seperated by media type
+import "pkg:/source/utils/showPlaylists.bs"
+
 namespace quickplay
 
     ' Takes an array of items and adds to global queue.
@@ -559,6 +561,16 @@ namespace quickplay
             quickplay.pushToQueue(myPlaylist.Items)
             if m.global.queueManager.callFunc("getCount") > 1
                 m.global.queueManager.callFunc("toggleShuffle")
+            end if
+        else if showPlaylists.hasShows(itemNode.id)
+            seriesIds = showPlaylists.getSeriesIds(itemNode.id)
+            grouped = showPlaylists.fetchEpisodesBySeries(seriesIds)
+            queue = showPlaylists.buildFairShowQueue(grouped, CreateObject("roDateTime").AsSeconds())
+            m.global.showShufflePlayback = true
+            if isValidAndNotEmpty(queue)
+                quickplay.pushToQueue(queue)
+            else
+                stopLoadingSpinner()
             end if
         else
             stopLoadingSpinner()

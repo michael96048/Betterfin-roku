@@ -78,8 +78,14 @@ sub formListShowDialog(configField)
     dialog.palette = m.greenPalette
 
     if configField.type = "password"
+        dialog.keyboardDomain = "password"
         dialog.textEditBox.secureMode = true
+        dialog.textEditBox.voiceEntryType = "password"
+    else
+        dialog.keyboardDomain = "generic"
+        dialog.textEditBox.voiceEntryType = "generic"
     end if
+    dialog.textEditBox.voiceEnabled = true
 
     if configField.value <> ""
         dialog.text = configField.value
@@ -89,8 +95,15 @@ sub formListShowDialog(configField)
     m.dialog = dialog
 
     dialog.observeField("buttonSelected", "onDialogButton")
+    dialog.observeField("wasClosed", "onDialogClosed")
+end sub
+
+sub onDialogClosed()
+    m.dialog = invalid
 end sub
 
 sub dismiss_dialog()
-    m.dialog.close = true
+    if isValid(m.dialog)
+        m.dialog.close = true
+    end if
 end sub

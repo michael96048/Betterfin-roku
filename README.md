@@ -1,24 +1,48 @@
-<p align="center"><img src="https://raw.githubusercontent.com/jellyfin/jellyfin-roku/master/images/channel-poster_fhd.png" style="border: 1px solid #eee; border-radius: 4px" /></p>
+<p align="center"><img src="images/channel-poster_fhd.png" style="border: 1px solid #eee; border-radius: 4px" /></p>
 
-<h1 align="center">Jellyfin for Roku</h1>
-<p align="center">The official <strong>Jellyfin</strong> Roku client.</p>
-<p align="center">Navigate your Jellyfin library and watch, listen, and view your media.</p>
-<p align="center">Cool features include song lyric support, trickplay images, media segment support, downloading subtitles direct from your Roku, and more.</p>
-<h2 align="center">Part of the <a href="https://jellyfin.org">Jellyfin Project</a></h2>
-<p align="center"><a href="https://channelstore.roku.com/en-ca/details/4d9e526a7d972d4decf98ea6a84000f7:c617f4902629cc0bd1e1411db1775cf3/jellyfin">Roku Channel Store</a></p>
+<h1 align="center">Betterfin for Roku</h1>
+<p align="center">A polished, independent Roku streaming app for self-hosted media servers compatible with Jellyfin.</p>
+<p align="center">Current version: <strong>v0.1.0-beta.7</strong></p>
 
-<h2>Screenshots</h2>
-<p align="center">
-<a href="https://raw.githubusercontent.com/jellyfin/jellyfin-roku/master/screenshots/home.jpg" title="Home Screen"><img src="https://raw.githubusercontent.com/jellyfin/jellyfin-roku/master/screenshots/home.jpg" style="border: 1px solid #eee;" width="300" alt="Home Screen" /></a>
-<a href="https://raw.githubusercontent.com/jellyfin/jellyfin-roku/master/screenshots/movieDetails.jpg" title="Movie Details"><img src="https://raw.githubusercontent.com/jellyfin/jellyfin-roku/master/screenshots/movieDetails.jpg" style="border: 1px solid #eee;" width="300" alt="Movie Details" /></a>
-<a href="https://raw.githubusercontent.com/jellyfin/jellyfin-roku/master/screenshots/musicPlayback.jpg" title="Music Playback"><img src="https://raw.githubusercontent.com/jellyfin/jellyfin-roku/master/screenshots/musicPlayback.jpg" style="border: 1px solid #eee;" width="300" alt="Music Playback" /></a>
-<a href="https://raw.githubusercontent.com/jellyfin/jellyfin-roku/master/screenshots/tvLibrary.jpg" title="TV Show Library"><img src="https://raw.githubusercontent.com/jellyfin/jellyfin-roku/master/screenshots/tvLibrary.jpg" style="border: 1px solid #eee;" width="300" alt="TV Show Library" /></a>
-</p>
+Betterfin for Roku is a living-room client for libraries you already host. Connect the app to your own media server, browse movies and TV, and play them on Roku with Betterfin’s watch-state, playlist, and home-screen tools.
 
-## Advanced
+## Features
 
-For more advanced deployment methods, access to crash logs, or to learn how to setup a developer environment so you can write some code yourself please read the [DEVGUIDE](docs/DEVGUIDE.md).
+- **Show-Shuffle playlists:** add TV series without expanding every episode, then shuffle-play with equal odds per show. Playback skips Season 0, applies a 30-day recently-played cooldown, and keeps its own watch state so regular Continue Watching stays untouched. Show membership syncs across Betterfin clients, including Fire TV and Android.
+- **Smart Continue Watching and Next Up:** remove items without marking them watched. Jumping forward or backward by two or more episodes prompts you to move the watch point and can mark prior episodes played.
+- **One-click Series Rewatch Reset:** mark a series unwatched and clear resume progress from series Options.
+- **Who's watching?:** a per-device profile switcher with optional 4-digit PINs, plus customizable Home rows for each signed-in user.
+- **Recommended For You:** a per-user Home row built from stock server recommendation and similar-item endpoints. No custom server plugin is required.
+- **Fast Movies and TV Shows search:** typo- and punctuation-tolerant matching, with Roku voice remote input.
+- **Separate Anime and Animation genre filters:** Anime is its own filter. Animation excludes Anime titles unless Anime is also selected.
+- **Skip Intro and Skip Credits:** playback uses the server Media Segments API to offer Skip Intro, Skip Recap, and Skip Credits.
+- **Session-only Auto Quality:** steps the current playback session down the bandwidth ladder when the connection stalls, shows an on-screen notice, and can be toggled without changing the saved bitrate.
+- **Movie and TV details:** Play Trailer, Parents Guide, Rotten Tomatoes critic scores, and CAM/low-quality warnings with **Remind When Upgraded to Full Quality**.
+- **In-app Feedback and Crash Reports:** send a problem report or feature idea. No personal information, server details, or watch history is transmitted.
+- **7-day free trial:** Friends and Family unlock codes can unlock Betterfin after the trial.
 
-## Playback Troubleshooting
+Show-Shuffle playlist design is documented in [docs/SHOW_SHUFFLE_PLAYLISTS.md](docs/SHOW_SHUFFLE_PLAYLISTS.md).
 
-Having issues with playback? [Here are things to try](https://github.com/jellyfin/jellyfin-roku/wiki/Playback-Troubleshooting).
+## Privacy and Terms
+
+Betterfin has no telemetry and no third-party tracking. Optional feedback and anonymous trial or unlock checks are described in [PRIVACY.md](PRIVACY.md). Usage terms are in [TERMS.md](TERMS.md).
+
+## Development
+
+Developer setup, sideloading, and contribution notes are in the [DEVGUIDE](docs/DEVGUIDE.md).
+
+```bash
+npm ci
+npm run build
+npm run lint
+npm test
+npm run package
+```
+
+Roku Channel Store readiness is tracked in [ROKU_STORE_CHECKLIST.md](ROKU_STORE_CHECKLIST.md).
+
+## Attribution and disclaimer
+
+Betterfin is a GPL-2.0 fork of [jellyfin/jellyfin-roku](https://github.com/jellyfin/jellyfin-roku). Upstream copyright remains with that project and its contributors. See [NOTICE.md](NOTICE.md) and [LICENSE](LICENSE).
+
+Betterfin is an independent, unofficial third-party app. It is not affiliated with, endorsed by, or sponsored by the Jellyfin project. Jellyfin is used only to describe server compatibility. Each user connects to a media server they configure at runtime. This repository does not ship a server URL, credentials, or personal library data.

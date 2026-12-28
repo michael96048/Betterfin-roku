@@ -345,6 +345,16 @@ end sub
 
 sub displaySeriesInfo(itemData as object)
     m.itemText.text = itemData.name
+    reason = chainLookupReturn(itemData, "json.RecommendationReason", "")
+    if isValidAndNotEmpty(reason)
+        if itemData.usePoster
+            m.itemPoster.uri = itemData.imageWidth = 180 ? itemData.posterURL : itemData.widePosterURL
+        else
+            m.itemPoster.uri = itemData.thumbnailURL
+        end if
+        m.itemTextExtra.text = reason
+        return
+    end if
 
     if itemData.usePoster
         m.itemPoster.uri = itemData.imageWidth = 180 ? itemData.posterURL : itemData.widePosterURL
@@ -373,7 +383,13 @@ sub displayBoxsetInfo(itemData as object)
     m.itemPoster.uri = itemData.posterURL
 
     ' Set small text to number of items in the collection
-    if isChainValid(itemData, "json.ChildCount")
+    showCount = chainLookupReturn(itemData, "json.ShowCount", 0)
+    if showCount > 0
+        m.itemTextExtra.text = StrI(showCount).trim() + " show"
+        if showCount > 1
+            m.itemTextExtra.text += "s"
+        end if
+    else if isChainValid(itemData, "json.ChildCount")
         m.itemTextExtra.text = StrI(itemData.json.ChildCount).trim() + " item"
         if itemData.json.ChildCount > 1
             m.itemTextExtra.text += "s"
@@ -393,6 +409,16 @@ end sub
 
 sub displayMovieInfo(itemData as object)
     m.itemText.text = itemData.name
+    reason = chainLookupReturn(itemData, "json.RecommendationReason", "")
+    if isValidAndNotEmpty(reason)
+        if (itemData.imageWidth = 180 and itemData.posterURL <> "") or itemData.thumbnailURL = ""
+            m.itemPoster.uri = itemData.posterURL
+        else
+            m.itemPoster.uri = itemData.thumbnailURL
+        end if
+        m.itemTextExtra.text = reason
+        return
+    end if
 
     if itemData.PlayedPercentage > 0
         drawProgressBar(itemData)

@@ -3,7 +3,11 @@ import "pkg:/source/constants/HomeRowItemSizes.bs"
 import "pkg:/source/enums/ItemType.bs"
 import "pkg:/source/enums/KeyCode.bs"
 import "pkg:/source/enums/TaskControl.bs"
+import "pkg:/source/api/Image.bs"
+import "pkg:/source/utils/config.bs"
+import "pkg:/source/utils/homeRowsConfig.bs"
 import "pkg:/source/utils/misc.bs"
+import "pkg:/source/utils/recommendations.bs"
 
 const LOADING_WAIT_TIME = 2
 
@@ -52,6 +56,12 @@ sub init()
 
     m.LoadMyListTask = createObject("roSGNode", "LoadItemsTask")
     m.LoadMyListTask.itemsToLoad = "mylist"
+
+    m.LoadPinnedShowPlaylistsTask = createObject("roSGNode", "LoadItemsTask")
+    m.LoadPinnedShowPlaylistsTask.itemsToLoad = "pinnedShowPlaylists"
+
+    m.LoadRecommendedTask = createObject("roSGNode", "LoadItemsTask")
+    m.LoadRecommendedTask.itemsToLoad = "recommended"
 end sub
 
 sub loadLibraries()
@@ -84,6 +94,11 @@ sub processUserSections()
     m.processedRowCount = 0
 
     sessionUser = m.global.session.user
+
+    if homeRowsConfig.hasCustomRows()
+        processCustomHomeRows()
+        return
+    end if
 
     ' calculate expected row count by processing homesections
     for i = 0 to 7
@@ -136,12 +151,53 @@ sub processUserSections()
         loadedSections += 2
     end if
 
+    if chainLookupReturn(m.global, "session.user.settings.`ui.home.showRecommendedForYou`", true)
+        m.expectedRowCount++
+        createRecommendedRow()
+    end if
+
+    addHomeSection("pinnedshowplaylists")
+
     if loadedSections = 0
         m.overhang.callFunc("highlightUser")
         m.overhang.setfocus(true)
     end if
 
     ' Start the timer for creating the content rows before we set the cursor size
+    m.loadingTimer.control = "start"
+end sub
+
+sub processCustomHomeRows()
+    m.expectedRowCount = 0
+    m.processedRowCount = 0
+    loadedSections = 0
+
+    for each sectionName in homeRowsConfig.visibleSectionIds()
+        if sectionName = "latestmedia"
+            m.filteredLatest = filterNodeArray(m.libraryData, "id", m.global.session.user.configuration.LatestItemsExcludes)
+            for each latestLibrary in m.filteredLatest
+                if latestLibrary.collectionType <> "boxsets" and latestLibrary.collectionType <> "livetv" and latestLibrary.json.CollectionType <> "Program"
+                    m.expectedRowCount++
+                end if
+            end for
+        else
+            m.expectedRowCount++
+        end if
+    end for
+
+    for each sectionName in homeRowsConfig.visibleSectionIds()
+        if addHomeSection(sectionName) then loadedSections++
+        if not m.global.app_loaded and loadedSections = 2
+            m.top.signalBeacon("AppLaunchComplete")
+            m.global.app_loaded = true
+        end if
+    end for
+
+    if loadedSections = 0
+        m.overhang.callFunc("highlightUser")
+        m.overhang.setfocus(true)
+    end if
+
     m.loadingTimer.control = "start"
 end sub
 
@@ -253,6 +309,11 @@ end sub
 ' @param {string} sectionType - Type of section to add
 ' @return {boolean} indicating if the section was handled
 function addHomeSection(sectionType as string) as boolean
+    if sectionType = "recommended"
+        createRecommendedRow()
+        return true
+    end if
+
     ' Poster size library items
     if sectionType = "livetv"
         createLiveTVRow()
@@ -304,6 +365,11 @@ function addHomeSection(sectionType as string) as boolean
     ' Radio Stations
     if isStringEqual(sectionType, "radiostations")
         createRadioStationsRow()
+        return true
+    end if
+
+    if isStringEqual(sectionType, "pinnedshowplaylists")
+        createPinnedShowPlaylistsRow()
         return true
     end if
 
@@ -504,6 +570,162 @@ end sub
 
 ' createNextUpRow: Creates a row displaying next episodes up to watch
 '
+sub refreshContinueWatching()
+    m.LoadContinueWatchingTask.observeField("content", "updateContinueWatchingItems")
+    m.LoadContinueWatchingTask.control = "RUN"
+end sub
+
+sub refreshNextUp()
+    m.LoadNextUpTask.observeField("content", "updateNextUpItems")
+    m.LoadNextUpTask.control = "RUN"
+end sub
+
+sub refreshPinnedShowPlaylists()
+    createPinnedShowPlaylistsRow()
+end sub
+
+function cachedRecommendedHomeData() as object
+    results = []
+    userId = chainLookupReturn(m.global.session, "user.id", "")
+    serverUrl = chainLookupReturn(m.global.session, "server.url", "")
+    cached = readRecommendationCache(serverUrl, userId)
+    for each entry in cached
+        tmp = CreateObject("roSGNode", "HomeData")
+        json = {
+            Id: entry.item.Id,
+            name: entry.item.Name,
+            Type: entry.item.Type,
+            ProductionYear: entry.item.ProductionYear,
+            UserData: entry.item.UserData,
+            RecommendationReason: entry.reason
+        }
+        json.Append(ItemImageFields(entry.item))
+        tmp.json = json
+        tmp.usePoster = true
+        if not isValidAndNotEmpty(tmp.thumbnailURL)
+            if isValidAndNotEmpty(tmp.widePosterURL)
+                tmp.thumbnailURL = tmp.widePosterURL
+            else if isValidAndNotEmpty(tmp.posterURL)
+                tmp.thumbnailURL = tmp.posterURL
+            end if
+        end if
+        results.push(tmp)
+    end for
+    return results
+end function
+
+sub renderRecommendedRow(itemData as object)
+    sectionName = tr("Recommended For You")
+    if not isValidAndNotEmpty(itemData)
+        removeHomeSection(sectionName)
+        return
+    end if
+
+    row = CreateObject("roSGNode", "HomeRow")
+    row.title = sectionName
+    row.imageWidth = homeRowItemSizes.WIDE_POSTER[0]
+    row.cursorSize = homeRowItemSizes.WIDE_POSTER
+    row.usePoster = true
+
+    for each item in itemData
+        item.usePoster = row.usePoster
+        item.imageWidth = row.imageWidth
+        row.appendChild(item)
+    end for
+
+    if sectionExists(sectionName)
+        m.top.content.replaceChild(row, getSectionIndex(sectionName))
+        setRowItemSize()
+        return
+    end if
+
+    insertIndex = m.top.content.getChildCount()
+    if sectionExists(tr("Next Up"))
+        insertIndex = getSectionIndex(tr("Next Up")) + 1
+    else if sectionExists(tr("Continue Watching"))
+        insertIndex = getSectionIndex(tr("Continue Watching")) + 1
+    end if
+    m.top.content.insertChild(row, insertIndex)
+    setRowItemSize()
+end sub
+
+sub markRecommendedRowProcessed()
+    if m.recommendedRowCounted = true then return
+    m.recommendedRowCounted = true
+    m.processedRowCount++
+end sub
+
+sub createRecommendedRow()
+    m.recommendedRowCounted = false
+    cachedItems = cachedRecommendedHomeData()
+    if cachedItems.count() > 0
+        renderRecommendedRow(cachedItems)
+        markRecommendedRowProcessed()
+    end if
+
+    if isValid(m.LoadRecommendedTask)
+        m.LoadRecommendedTask.unobserveField("content")
+        m.LoadRecommendedTask.control = "STOP"
+    end if
+    m.LoadRecommendedTask.observeField("content", "updateRecommendedItems")
+    m.LoadRecommendedTask.control = "RUN"
+end sub
+
+sub updateRecommendedItems()
+    itemData = m.LoadRecommendedTask.content
+    markRecommendedRowProcessed()
+
+    if isValidAndNotEmpty(itemData)
+        renderRecommendedRow(itemData)
+        return
+    end if
+
+    ' Keep a cached row on screen while Phase 2 is still running.
+    if not sectionExists(tr("Recommended For You"))
+        renderRecommendedRow([])
+    end if
+end sub
+
+sub createPinnedShowPlaylistsRow()
+    m.LoadPinnedShowPlaylistsTask.observeField("content", "updatePinnedShowPlaylistsItems")
+    m.LoadPinnedShowPlaylistsTask.control = "RUN"
+end sub
+
+sub updatePinnedShowPlaylistsItems()
+    m.processedRowCount++
+    itemData = m.LoadPinnedShowPlaylistsTask.content
+    m.LoadPinnedShowPlaylistsTask.unobserveField("content")
+    m.LoadPinnedShowPlaylistsTask.content = []
+    m.LoadPinnedShowPlaylistsTask.control = "STOP"
+
+    sectionName = tr("Pinned Show Playlists")
+
+    if not isValidAndNotEmpty(itemData)
+        removeHomeSection(sectionName)
+        return
+    end if
+
+    row = CreateObject("roSGNode", "HomeRow")
+    row.title = sectionName
+    row.imageWidth = homeRowItemSizes.WIDE_POSTER[0]
+    row.cursorSize = homeRowItemSizes.WIDE_POSTER
+
+    for each item in itemData
+        item.usePoster = row.usePoster
+        item.imageWidth = row.imageWidth
+        row.appendChild(item)
+    end for
+
+    if sectionExists(sectionName)
+        m.top.content.replaceChild(row, getSectionIndex(sectionName))
+        setRowItemSize()
+        return
+    end if
+
+    m.top.content.appendChild(row)
+    setRowItemSize()
+end sub
+
 sub createNextUpRow()
     sectionName = tr("Next Up")
 

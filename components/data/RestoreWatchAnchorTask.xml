@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="RestoreWatchAnchorTask" extends="Task">
+  <interface>
+    <field id="anchor" type="assocarray" />
+    <field id="done" type="boolean" value="false" alwaysNotify="true" />
+  </interface>
+</component>

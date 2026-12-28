@@ -1,0 +1,145 @@
+' Punctuation-insensitive and typo-tolerant title matching for Movies and TV Shows.
+
+function searchValueToString(value as dynamic) as string
+    if not isValid(value) then return ""
+
+    valueType = type(value)
+    if valueType = "String" or valueType = "roString" then return value
+    if valueType = "Integer" or valueType = "roInt" or valueType = "roInteger" or valueType = "LongInteger"
+        return StrI(value).Trim()
+    end if
+    if valueType = "Float" or valueType = "Double" or valueType = "roFloat"
+        return Str(value).Trim()
+    end if
+
+    return ""
+end function
+
+function normalizeSearchText(value as dynamic) as string
+    if not isValid(value) then return ""
+
+    text = LCase(searchValueToString(value))
+    cleaned = ""
+
+    for i = 1 to Len(text)
+        ch = Mid(text, i, 1)
+        code = Asc(ch)
+        isLetter = (code >= 97 and code <= 122)
+        isDigit = (code >= 48 and code <= 57)
+
+        if isLetter or isDigit
+            cleaned = cleaned + ch
+        else if Len(cleaned) > 0 and Right(cleaned, 1) <> " "
+            cleaned = cleaned + " "
+        end if
+    end for
+
+    cleaned = cleaned.Trim()
+
+    ' Drop a trailing possessive s left after stripping an apostrophe, e.g. "bob s burgers".
+    tokens = cleaned.Tokenize(" ")
+    rebuilt = []
+    for each token in tokens
+        if token = "s" and rebuilt.count() > 0
+            rebuilt[rebuilt.count() - 1] = rebuilt[rebuilt.count() - 1]
+        else
+            rebuilt.push(token)
+        end if
+    end for
+
+    return rebuilt.join(" ")
+end function
+
+function compactSearchText(value as dynamic) as string
+    return normalizeSearchText(value).Replace(" ", "")
+end function
+
+function searchEditDistance(left as string, right as string) as integer
+    if left = right then return 0
+    if left = "" then return Len(right)
+    if right = "" then return Len(left)
+
+    previous = []
+    for j = 0 to Len(right)
+        previous.push(j)
+    end for
+
+    for i = 1 to Len(left)
+        current = [i]
+        leftChar = Mid(left, i, 1)
+        for j = 1 to Len(right)
+            cost = 1
+            if leftChar = Mid(right, j, 1) then cost = 0
+            insertCost = current[j - 1] + 1
+            deleteCost = previous[j] + 1
+            replaceCost = previous[j - 1] + cost
+            best = insertCost
+            if deleteCost < best then best = deleteCost
+            if replaceCost < best then best = replaceCost
+            current.push(best)
+        end for
+        previous = current
+    end for
+
+    return previous[Len(right)]
+end function
+
+function searchTitleScore(query as string, title as string) as integer
+    normalizedQuery = normalizeSearchText(query)
+    normalizedTitle = normalizeSearchText(title)
+    if normalizedQuery = "" or normalizedTitle = "" then return 0
+
+    if normalizedQuery = normalizedTitle then return 100
+    if Instr(1, normalizedTitle, normalizedQuery) > 0 then return 90
+
+    compactQuery = compactSearchText(query)
+    compactTitle = compactSearchText(title)
+    if compactQuery = compactTitle then return 95
+    if Instr(1, compactTitle, compactQuery) > 0 then return 85
+
+    queryTokens = normalizedQuery.Tokenize(" ")
+    titleTokens = normalizedTitle.Tokenize(" ")
+    matchedTokens = 0
+    for each queryToken in queryTokens
+        tokenMatched = false
+        for each titleToken in titleTokens
+            if titleToken = queryToken or Instr(1, titleToken, queryToken) = 1
+                tokenMatched = true
+                exit for
+            end if
+            allowed = 1
+            if Len(queryToken) >= 6 then allowed = 2
+            if searchEditDistance(queryToken, titleToken) <= allowed
+                tokenMatched = true
+                exit for
+            end if
+        end for
+        if tokenMatched then matchedTokens++
+    end for
+
+    if queryTokens.count() > 0 and matchedTokens = queryTokens.count() then return 75
+
+    allowedFull = 1
+    if Len(compactQuery) >= 6 then allowedFull = 2
+    distance = searchEditDistance(compactQuery, compactTitle)
+    if distance <= allowedFull then return 70 - distance
+
+    if matchedTokens > 0 then return 40 + (matchedTokens * 5)
+    return 0
+end function
+
+function searchTitleMatches(query as string, title as string) as boolean
+    return searchTitleScore(query, title) >= 40
+end function
+
+function distinctiveSearchTokens(query as string) as object
+    tokens = normalizeSearchText(query).Tokenize(" ")
+    distinctive = []
+    for each token in tokens
+        if Len(token) >= 4
+            distinctive.push(token)
+        end if
+    end for
+    if distinctive.count() = 0 then return tokens
+    return distinctive
+end function

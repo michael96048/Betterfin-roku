@@ -346,6 +346,9 @@ sub ShowKeyboard()
     dialog = createObject("roSGNode", "StandardKeyboardDialog")
     dialog.title = tr("Search tags")
     dialog.buttons = [tr("OK"), tr("Cancel")]
+    dialog.keyboardDomain = "generic"
+    dialog.textEditBox.voiceEnabled = true
+    dialog.textEditBox.voiceEntryType = "generic"
     dialog.text = m.tagFilter
 
     palette = createObject("roSGNode", "RSGPalette")
@@ -356,6 +359,11 @@ sub ShowKeyboard()
     m.dialog = dialog
 
     dialog.observeField("buttonSelected", "onDialogButton")
+    dialog.observeField("wasClosed", "onDialogClosed")
+end sub
+
+sub onDialogClosed()
+    m.dialog = invalid
 end sub
 
 function onDialogButton()

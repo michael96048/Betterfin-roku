@@ -1,0 +1,129 @@
+import "pkg:/source/enums/KeyCode.bs"
+import "pkg:/source/utils/deviceProfiles.bs"
+import "pkg:/source/utils/misc.bs"
+
+sub init()
+    m.top.optionsAvailable = false
+    m.top.overhangVisible = false
+    m.profileList = m.top.findNode("profileList")
+    m.status = m.top.findNode("status")
+    m.pendingUserId = ""
+    m.profileList.setFocus(true)
+end sub
+
+sub onProfilesChanged()
+    content = CreateObject("roSGNode", "ContentNode")
+    profiles = m.top.profiles
+    if isValid(profiles)
+        for each profile in profiles
+            item = content.createChild("ContentNode")
+            item.title = profile.username
+            item.id = profile.id
+            item.addField("userId", "string", false)
+            item.userId = profile.id
+        end for
+    end if
+
+    addItem = content.createChild("ContentNode")
+    addItem.title = tr("Add Profile / Sign In")
+    addItem.id = "add-profile"
+    addItem.addField("userId", "string", false)
+    addItem.userId = "add-profile"
+
+    m.profileList.content = content
+    m.profileList.setFocus(true)
+end sub
+
+sub promptPin(userId as string)
+    m.pendingUserId = userId
+    dialog = CreateObject("roSGNode", "StandardKeyboardDialog")
+    dialog.title = tr("Enter PIN")
+    dialog.keyboardDomain = "generic"
+    dialog.textEditBox.voiceEnabled = false
+    dialog.buttons = [tr("OK"), tr("Cancel")]
+    dialog.observeField("buttonSelected", "onPinDialogButton")
+    dialog.observeField("wasClosed", "onPinDialogClosed")
+    m.pinDialog = dialog
+    m.top.getScene().dialog = dialog
+end sub
+
+sub onPinDialogButton()
+    if not isValid(m.pinDialog) then return
+    if m.pinDialog.buttonSelected = 0
+        pin = (m.pinDialog.text ?? "").Trim()
+        m.pinDialog.close = true
+        if deviceProfiles.verifyPin(m.pendingUserId, pin)
+            m.top.selectedUserId = m.pendingUserId
+        else
+            m.status.text = tr("That PIN is incorrect.")
+        end if
+    else
+        m.pinDialog.close = true
+    end if
+end sub
+
+sub onPinDialogClosed()
+    m.pinDialog = invalid
+    m.profileList.setFocus(true)
+end sub
+
+sub selectFocusedProfile()
+    item = m.profileList.content.getChild(m.profileList.itemFocused)
+    if not isValid(item) then return
+
+    if isStringEqual(item.userId, "add-profile")
+        m.top.addProfile = true
+        return
+    end if
+
+    if m.top.manageMode
+        deviceProfiles.removeProfileFromDevice(item.userId)
+        refreshProfiles()
+        m.status.text = tr("Profile removed from this Roku.")
+        return
+    end if
+
+    if deviceProfiles.hasPin(item.userId)
+        promptPin(item.userId)
+        return
+    end if
+
+    m.top.selectedUserId = item.userId
+end sub
+
+sub refreshProfiles()
+    m.top.profiles = deviceProfiles.listSignedInProfiles()
+end sub
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    if not press then return false
+
+    if key = KeyCode.OK
+        selectFocusedProfile()
+        return true
+    end if
+
+    if key = "options"
+        item = m.profileList.content.getChild(m.profileList.itemFocused)
+        if isValid(item) and not isStringEqual(item.userId, "add-profile")
+            deviceProfiles.removeProfileFromDevice(item.userId)
+            refreshProfiles()
+            m.status.text = tr("Profile removed from this Roku.")
+        else
+            m.top.manageMode = not m.top.manageMode
+            if m.top.manageMode
+                m.status.text = tr("Manage Profiles: OK removes the focused profile from this Roku.")
+            else
+                m.status.text = ""
+            end if
+        end if
+        return true
+    end if
+
+    if key = KeyCode.BACK
+        m.top.backPressed = true
+        return true
+    end if
+
+    return false
+end function

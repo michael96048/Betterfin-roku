@@ -469,6 +469,9 @@ sub keyboardDialog(id, title, message, buttons, hintText, itemID)
 
     dialog = createObject("roSGNode", "StandardKeyboardDialog")
     dialog.id = id
+    dialog.keyboardDomain = "generic"
+    dialog.textEditBox.voiceEnabled = true
+    dialog.textEditBox.voiceEntryType = "generic"
     dlgPalette = createObject("roSGNode", "RSGPalette")
     dlgPalette.colors = {
         DialogBackgroundColor: chainLookupReturn(m.global.session, "user.settings.colorDialogBackground", ColorPalette.ELEMENTBACKGROUND),

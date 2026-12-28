@@ -10,6 +10,7 @@ import "pkg:/source/enums/PlaybackMethod.bs"
 import "pkg:/source/enums/String.bs"
 import "pkg:/source/enums/SubtitleSelection.bs"
 import "pkg:/source/enums/TaskControl.bs"
+import "pkg:/source/utils/autoQuality.bs"
 import "pkg:/source/enums/TimerControl.bs"
 import "pkg:/source/enums/TransportCommand.bs"
 import "pkg:/source/enums/VideoControl.bs"
@@ -126,6 +127,22 @@ sub init()
     m.playReported = false
     m.bufferCheckTimer.duration = 30
     m.playbackRetries = 0 ' Track retry attempts for buffering failures
+    m.autoQualityStalls = 0
+    m.autoQualityLastStepAt = 0
+    m.autoQualityReloading = false
+    m.autoQualityPlaybackStarted = false
+    m.autoQualityBufferStartedAt = 0
+    m.autoQualityStallTimes = []
+    m.autoQualityBufferTimer = m.top.findNode("autoQualityBufferTimer")
+    m.autoQualityBufferTimer.observeField("fire", "onAutoQualityBufferTick")
+    resetSessionAutoQuality()
+    m.autoQualityTimer = m.top.findNode("autoQualityTimer")
+    m.autoQualityTimer.observeField("fire", "onAutoQualityTick")
+    m.autoQualityToast = m.top.findNode("autoQualityToast")
+    m.autoQualityToastLabel = m.top.findNode("autoQualityToastLabel")
+    m.autoQualityToastTimer = m.top.findNode("autoQualityToastTimer")
+    m.autoQualityToastTimer.observeField("fire", "hideAutoQualityToast")
+    m.autoQualityArmedLogged = false
     m.lastBufferError = 0 ' Timestamp of last buffering error
 
     if m.global.session.user.settings["ui.design.hideclock"] = true
@@ -179,13 +196,13 @@ sub init()
     m.nextUpInfoLoaded = false
 
     m.skipSegmentButton = m.top.findNode("skipSegment")
-    m.skipSegmentButton.background = ColorPalette.LIGHTBLUE
-    m.skipSegmentButton.color = ColorPalette.DARKGREY
+    m.skipSegmentButton.background = ColorPalette.WHITE
+    m.skipSegmentButton.color = "0x000000FF"
     m.skipSegmentButton.focusBackground = chainLookupReturn(m.global.session, "user.settings.colorCursor", ColorPalette.HIGHLIGHT)
     m.skipSegmentButton.focusColor = ColorPalette.WHITE
 
     'Play Next Episode button
-    m.nextupbuttonseconds = m.global.session.user.settings["playback.nextupbuttonseconds"].ToInt()
+    m.nextupbuttonseconds = parseSettingInt(m.global.session.user.settings["playback.nextupbuttonseconds"])
 
     ' Skip segment tracking
     m.mediaSegmentDismissed = {}
@@ -524,6 +541,11 @@ end sub
 sub onOSDAction()
     action = LCase(m.osd.action)
 
+    if action = "toggleautoquality"
+        toggleSessionAutoQuality()
+        return
+    end if
+
     if action = "favoritechannel"
         toggleFavoriteChannel()
         return
@@ -820,13 +842,18 @@ end sub
 
 sub onPlaybackErrorButtonSelected(msg)
     sourceNode = msg.getRoSGNode()
+    if sourceNode.buttonSelected = 0
+        group = CreateObject("roSGNode", "FeedbackScreen")
+        group.errorCode = "playback"
+        m.global.sceneManager.callFunc("pushScene", group)
+    end if
     sourceNode.close = true
 end sub
 
 sub showPlaybackErrorDialog(errorMessage as string)
     dialog = createObject("roSGNode", "Dialog")
     dialog.title = tr("Error During Playback")
-    dialog.buttons = [tr("OK")]
+    dialog.buttons = [tr("Report a Problem"), tr("OK")]
     dialog.message = errorMessage
     dialog.observeField("buttonSelected", "onPlaybackErrorButtonSelected")
     dialog.observeField("wasClosed", "onPlaybackErrorDialogClosed")
@@ -1035,6 +1062,11 @@ sub onVideoContentLoaded()
     m.top.setFocus(true)
     m.osd.live = m.top.content.live
     refreshLiveOSDContent()
+
+    if m.autoQualityReloading = true
+        m.autoQualityReloading = false
+        m.autoQualityBufferStartedAt = 0
+    end if
 
     m.top.control = VideoControl.PLAY
 end sub
@@ -1252,7 +1284,8 @@ sub displaySegmentSkipButton(segmentType as string, endticks as double)
     if m.castPopup.visible then return
 
     ' Check if button is already showing
-    if isStringEqual(m.skipSegmentButton.text, tr(`Skip ${segmentType}`)) then return
+    skipLabel = skipSegmentLabel(segmentType)
+    if isStringEqual(m.skipSegmentButton.text, skipLabel) then return
 
     if isStringEqual(segmentType, MediaSegmentType.OUTRO)
         if m.nextupbuttonseconds = 0 then return ' is the button disabled?
@@ -1262,7 +1295,7 @@ sub displaySegmentSkipButton(segmentType as string, endticks as double)
     end if
 
     m.skipSegmentButton.visible = true
-    m.skipSegmentButton.text = tr(`Skip ${segmentType}`)
+    m.skipSegmentButton.text = skipLabel
     if not m.osd.visible ' Only take focus if OSD is not visible
         setSkipSegmentButtonFocus()
     end if
@@ -1504,6 +1537,16 @@ sub onState(msg)
 
     ' When buffering, start timer to monitor buffering process
     if isStringEqual(m.top.state, MediaPlaybackState.BUFFERING) and m.bufferCheckTimer <> invalid
+        if m.autoQualityReloading = true
+            m.autoQualityReloading = false
+            m.autoQualityBufferStartedAt = 0
+        end if
+        startAutoQualityBufferWatch()
+        if m.autoQualityPlaybackStarted = true
+            m.autoQualityStalls++
+            m.autoQualityStallTimes.push(CreateObject("roDateTime").AsSeconds())
+            maybeStepDownAutoQuality()
+        end if
         startSpinnerWithPercent(0)
         ' start timer
         if m.attemptDirectPlaySetting and not m.top.content.live
@@ -1604,13 +1647,21 @@ sub onState(msg)
         end if
 
         if m.playReported = false
+            if chainLookupReturn(m.global, "showShufflePlayback", false)
+                m.top.seek = 0
+            end if
             ReportPlayback("start")
             m.playReported = true
+            recordShowShufflePlayback()
             createOSDMediaSegmentMarkers()
         else
             ReportPlayback()
         end if
         m.playbackTimer.control = "start"
+        m.autoQualityPlaybackStarted = true
+        m.autoQualityReloading = false
+        stopAutoQualityBufferWatch()
+        startAutoQualityMonitor()
         m.osd.isSeeking = false
         ' If this is a LiveTV session and we haven't yet set the Live TV Start Time (to ignore rebuffering/retries) then set the Live TV Start Time
         if m.top.content.live and m.osd.liveTvStartTime = 0
@@ -1633,11 +1684,170 @@ sub onState(msg)
             ReportPlayback("stop")
             m.playReported = false
         end if
+        stopAutoQualityBufferWatch()
+        if m.autoQualityReloading = true
+            stopAutoQualityMonitor()
+        else
+            restoreKeptWatchAnchor()
+            stopAutoQualityMonitor()
+            resetSessionAutoQuality()
+            m.autoQualityPlaybackStarted = false
+            m.autoQualityStallTimes = []
+            m.autoQualityArmedLogged = false
+        end if
     else if isStringEqual(m.top.state, MediaPlaybackState.FINISHED)
         m.playbackTimer.control = "stop"
         ReportPlayback("stop")
         m.playReported = false
+        restoreKeptWatchAnchor()
+        stopAutoQualityMonitor()
+        resetSessionAutoQuality()
+        m.autoQualityArmedLogged = false
     end if
+end sub
+
+sub startAutoQualityMonitor()
+    if isValid(m.autoQualityTimer)
+        m.autoQualityTimer.control = "start"
+    end if
+end sub
+
+sub stopAutoQualityMonitor()
+    if isValid(m.autoQualityTimer)
+        m.autoQualityTimer.control = "stop"
+    end if
+end sub
+
+sub startAutoQualityBufferWatch()
+    if m.autoQualityBufferStartedAt <= 0
+        m.autoQualityBufferStartedAt = CreateObject("roDateTime").AsSeconds()
+    end if
+    if m.autoQualityArmedLogged <> true
+        m.autoQualityArmedLogged = true
+        enabled = autoQualitySettingEnabled(chainLookupReturn(m.global.session, "user.settings.`playback.autoQuality`", true), true)
+        if m.global.autoQualitySessionEnabled = "true" or m.global.autoQualitySessionEnabled = "false"
+            enabled = (m.global.autoQualitySessionEnabled = "true")
+        end if
+        scope = chainLookupReturn(m.global.session, "user.settings.`playback.autoQuality.scope`", "lanOriginal")
+        reportedStreamBitrate = 0
+        if isValid(m.top.streamInfo) and isValid(m.top.streamInfo.streamBitrate)
+            reportedStreamBitrate = m.top.streamInfo.streamBitrate
+        end if
+        streamBitrate = currentPlayingBitrateOrFallback(reportedStreamBitrate, mediaSourceBitrate(m.top.content), m.global.sessionMaxStreamingBitrate, true)
+        print "[AutoQuality] armed enabled="; enabled; " scope="; scope; " streamBitrate="; streamBitrate
+    end if
+    if isValid(m.autoQualityBufferTimer)
+        m.autoQualityBufferTimer.control = "start"
+    end if
+end sub
+
+sub stopAutoQualityBufferWatch()
+    m.autoQualityBufferStartedAt = 0
+    if isValid(m.autoQualityBufferTimer)
+        m.autoQualityBufferTimer.control = "stop"
+    end if
+end sub
+
+sub onAutoQualityBufferTick()
+    maybeStepDownAutoQuality()
+end sub
+
+sub onAutoQualityTick()
+    maybeStepDownAutoQuality()
+end sub
+
+sub toggleSessionAutoQuality()
+    currentlyEnabled = autoQualitySettingEnabled(chainLookupReturn(m.global.session, "user.settings.`playback.autoQuality`", true), true)
+    if m.global.autoQualitySessionEnabled = "true" or m.global.autoQualitySessionEnabled = "false"
+        currentlyEnabled = (m.global.autoQualitySessionEnabled = "true")
+    end if
+    m.global.autoQualitySessionEnabled = "false"
+    if not currentlyEnabled
+        m.global.autoQualitySessionEnabled = "true"
+    end if
+    status = tr("Auto Quality Off")
+    if m.global.autoQualitySessionEnabled = "true"
+        status = tr("Auto Quality On")
+    else
+        resetSessionAutoQuality()
+    end if
+    m.global.sceneManager.callFunc("standardDialog", tr("Auto Quality"), { data: ["<p>" + status + "</p>"] })
+end sub
+
+sub showAutoQualityToast(bitrate as integer)
+    if not isValid(m.autoQualityToast) or not isValid(m.autoQualityToastLabel) then return
+
+    mbps = Int(bitrate / 1000000)
+    m.autoQualityToastLabel.text = tr("Auto Quality: lowered to ") + StrI(mbps).Trim() + tr(" Mbps for smoother playback (this session only)")
+    m.autoQualityToast.visible = true
+    if isValid(m.autoQualityToastTimer)
+        m.autoQualityToastTimer.control = "stop"
+        m.autoQualityToastTimer.control = "start"
+    end if
+end sub
+
+sub hideAutoQualityToast()
+    if isValid(m.autoQualityToast)
+        m.autoQualityToast.visible = false
+    end if
+end sub
+
+sub maybeStepDownAutoQuality()
+    if not autoQualityAllowedForCurrentServer() then return
+    if m.top.content <> invalid and m.top.content.live then return
+
+    measured = 0
+    reportedStreamBitrate = 0
+    if isValid(m.top.streamInfo)
+        if isValid(m.top.streamInfo.measuredBitrate)
+            measured = normalizeMeasuredBitrateBps(m.top.streamInfo.measuredBitrate)
+        end if
+        if isValid(m.top.streamInfo.streamBitrate)
+            reportedStreamBitrate = m.top.streamInfo.streamBitrate
+        end if
+    end if
+
+    mediaBitrate = mediaSourceBitrate(m.top.content)
+
+    nowSeconds = CreateObject("roDateTime").AsSeconds()
+    bufferSeconds = 0
+    if m.autoQualityBufferStartedAt > 0
+        bufferSeconds = nowSeconds - m.autoQualityBufferStartedAt
+    end if
+    allowFallback = bufferSeconds > 0 or m.autoQualityPlaybackStarted <> true
+    streamBitrate = currentPlayingBitrateOrFallback(reportedStreamBitrate, mediaBitrate, m.global.sessionMaxStreamingBitrate, allowFallback)
+    if streamBitrate <= 0 then return
+
+    stallsInWindow = countRecentStalls(m.autoQualityStallTimes, nowSeconds, 60)
+    bufferingTrigger = shouldStepDownForBuffering(m.autoQualityPlaybackStarted = true, bufferSeconds, stallsInWindow, streamBitrate, m.autoQualityReloading = true)
+    measuredTrigger = m.autoQualityPlaybackStarted = true and shouldStepDownAutoQuality(measured, streamBitrate, 0)
+    if not bufferingTrigger and not measuredTrigger then return
+
+    if m.autoQualityLastStepAt > 0 and (nowSeconds - m.autoQualityLastStepAt) < 20 then return
+
+    nextBitrate = targetAutoQualityBitrate(streamBitrate, measured)
+    if nextBitrate >= streamBitrate then return
+
+    if bufferingTrigger and m.autoQualityPlaybackStarted <> true
+        print "[AutoQuality] initial buffering lasted "; bufferSeconds; "s; streamBitrate="; streamBitrate; " measuredBps="; measured; " stepping down to "; nextBitrate
+    else if bufferingTrigger
+        print "[AutoQuality] mid-play rebuffer trigger after "; bufferSeconds; "s / "; stallsInWindow; " stalls; streamBitrate="; streamBitrate; " measuredBps="; measured; " stepping down to "; nextBitrate
+    else
+        print "[AutoQuality] measured bitrate trigger; streamBitrate="; streamBitrate; " measuredBps="; measured; " stepping down to "; nextBitrate
+    end if
+
+    m.global.sessionMaxStreamingBitrate = nextBitrate
+    m.autoQualityLastStepAt = nowSeconds
+    m.autoQualityStalls = 0
+    m.autoQualityReloading = true
+    showAutoQualityToast(nextBitrate)
+
+    m.global.queueManager.callFunc("setTopStartingPoint", int(m.top.position) * 10000000&)
+    m.top.control = VideoControl.STOP
+    m.LoadMetaDataTask.selectedSubtitleIndex = m.top.SelectedSubtitle
+    m.LoadMetaDataTask.itemId = m.top.id
+    m.LoadMetaDataTask.observeField("content", "onVideoContentLoaded")
+    m.LoadMetaDataTask.control = TaskControl.RUN
 end sub
 
 ' setLiveTvValues: Set appropriate values for Live TV sessions, including calculating recording offset and live TV rewind limit for recordings that are in progress.  This is intended to be called at the start of a Live TV session, and will check if the Live TV session is also a recording that is in progress to set additional values.
@@ -1753,6 +1963,8 @@ end function
 '
 ' Report playback to server
 sub ReportPlayback(state = "update" as string)
+    ' Show-Shuffle must never write Jellyfin watch state, resume, Continue Watching, or Next Up.
+    if chainLookupReturn(m.global, "showShufflePlayback", false) then return
 
     if m.top.position = invalid then return
 
@@ -1814,6 +2026,9 @@ sub bufferCheck(msg)
 
             ' Attempt to retry playback up to REPLAY_RETRIES times
             if m.playbackRetries < REPLAY_RETRIES
+                maybeStepDownAutoQuality()
+                if m.autoQualityReloading = true then return
+
                 m.playbackRetries = m.playbackRetries + 1
                 m.lastBufferError = currentTime
                 print "Buffering stalled - retry attempt " + m.playbackRetries.ToStr() + " of " + REPLAY_RETRIES.ToStr()
@@ -1893,7 +2108,31 @@ sub applyPendingSubtitleTrack()
     m.pendingSubtitle = invalid
 end sub
 
+function skipSegmentLabel(segmentType as string) as string
+    if isStringEqual(segmentType, MediaSegmentType.INTRO) then return tr("Skip Intro")
+    if isStringEqual(segmentType, MediaSegmentType.RECAP) then return tr("Skip Recap")
+    if isStringEqual(segmentType, MediaSegmentType.OUTRO) then return tr("Next Episode")
+    return tr(`Skip ${segmentType}`)
+end function
+
+sub recordShowShufflePlayback()
+    if not chainLookupReturn(m.global, "showShufflePlayback", false) then return
+    if not isValidAndNotEmpty(m.top.id) then return
+
+    m.showShuffleHistoryTask = CreateObject("roSGNode", "BetterfinApiTask")
+    m.showShuffleHistoryTask.action = "shufflehistory"
+    m.showShuffleHistoryTask.payload = { episodeId: m.top.id }
+    m.showShuffleHistoryTask.control = "RUN"
+end sub
+
 sub skipCurrentSegment()
+    if isStringEqual(m.currentSegmentType, MediaSegmentType.OUTRO)
+        if m.global.queueManager.callFunc("getPosition") < m.global.queueManager.callFunc("getCount") - 1
+            handleItemSkipAction("itemnext")
+            return
+        end if
+    end if
+
     seekPosition = m.currentSegmentEndTicks / 10000000#
 
     if seekPosition > (m.osd.progressDuration - 2)
@@ -2682,6 +2921,20 @@ end sub
 ' Receives an assocarray with keys "type" and "position" (in seconds).
 ' Types handled: "play", "pause", "playpause", "seek"
 '
+sub restoreKeptWatchAnchor()
+    wasShowShuffle = chainLookupReturn(m.global, "showShufflePlayback", false)
+    m.global.showShufflePlayback = false
+    if wasShowShuffle then return
+
+    anchor = m.global.keepWatchAnchor
+    if not isValid(anchor) or not anchor.DoesExist("id") then return
+
+    m.global.keepWatchAnchor = {}
+    m.restoreWatchAnchorTask = createObject("roSGNode", "RestoreWatchAnchorTask")
+    m.restoreWatchAnchorTask.anchor = anchor
+    m.restoreWatchAnchorTask.control = "RUN"
+end sub
+
 sub onVoiceCommand()
     cmd = m.top.voiceCommand
     if not isChainValid(cmd, "type") then return

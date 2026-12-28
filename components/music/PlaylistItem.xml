@@ -8,8 +8,8 @@
       <Poster id="poster" loadDisplayMode="scaleToZoom" width="70" height="70" />
 
       <LayoutGroup layoutDirection="vert" horizAlignment="left" itemSpacings="[0]">
-        <ScrollingText height="40" id="title" horizAlign="left" vertAlign="center" font="font:SmallBoldSystemFont" maxWidth="1025" />
-        <ScrollingText height="25" id="subtitle" horizAlign="left" vertAlign="center" font="font:SmallSystemFont" maxWidth="1025" />
+        <ScrollingText height="40" id="title" horizAlign="left" vertAlign="center" font="font:SmallBoldSystemFont" maxWidth="960" />
+        <ScrollingText height="25" id="subtitle" horizAlign="left" vertAlign="center" font="font:SmallSystemFont" maxWidth="960" />
       </LayoutGroup>
 
       <LayoutGroup layoutDirection="vert" horizAlignment="left" itemSpacings="[0]">
@@ -19,9 +19,14 @@
 
       <Text id="position" height="60" horizAlign="right" vertAlign="center" font="font:SmallBoldSystemFont" width="150" />
       <Text id="tracklength" height="60" horizAlign="right" vertAlign="center" font="font:SmallBoldSystemFont" width="150" />
+      <Group id="itemOptionsGroup">
+        <Rectangle id="itemOptionsFocus" width="48" height="48" color="0x00000000" translation="[-6, 11]" />
+        <Poster id="itemOptions" uri="pkg:/images/icons/dotDotDot.png" width="36" height="36" translation="[0, 17]" />
+      </Group>
     </LayoutGroup>
   </children>
   <interface>
     <field id="itemContent" type="node" onChange="itemContentChanged" />
+    <field id="optionsFocused" type="boolean" value="false" onChange="onOptionsFocusedChanged" />
   </interface>
 </component>

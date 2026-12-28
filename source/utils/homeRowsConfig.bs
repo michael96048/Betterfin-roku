@@ -1,0 +1,90 @@
+import "pkg:/source/utils/config.bs"
+import "pkg:/source/utils/misc.bs"
+
+namespace homeRowsConfig
+    function defaultRows() as object
+        return [
+            { id: "smalllibrarytiles", title: "Libraries", visible: true },
+            { id: "resume", title: "Continue Watching", visible: true },
+            { id: "nextup", title: "Next Up", visible: true },
+            { id: "recommended", title: "Recommended For You", visible: true },
+            { id: "pinnedshowplaylists", title: "Pinned Playlists", visible: true },
+            { id: "latestmedia", title: "Latest Media", visible: true },
+            { id: "livetv", title: "Live TV", visible: true },
+            { id: "mylist", title: "My List", visible: true },
+            { id: "favorites", title: "Favorites", visible: true },
+            { id: "resumeaudio", title: "Continue Listening", visible: true },
+            { id: "radiostations", title: "Radio Stations", visible: true }
+        ]
+    end function
+
+    function registryKey() as string
+        return "betterfin.homeRows"
+    end function
+
+    function loadRows() as object
+        raw = get_user_setting(registryKey())
+        if isValidAndNotEmpty(raw)
+            parsed = ParseJson(raw)
+            if type(parsed) = "roArray" or type(parsed) = "Array"
+                if parsed.count() > 0 then return mergeWithDefaults(parsed)
+            end if
+        end if
+        return defaultRows()
+    end function
+
+    function mergeWithDefaults(saved as object) as object
+        merged = []
+        seen = {}
+        defaults = defaultRows()
+
+        for each row in saved
+            rowId = LCase(row.LookupCI("id") ?? "")
+            if rowId = "" or seen.DoesExist(rowId) then continue for
+            title = row.LookupCI("title")
+            if not isValidAndNotEmpty(title)
+                title = titleForId(rowId)
+            end if
+            visible = true
+            if row.DoesExist("visible")
+                visible = row.visible = true or row.visible = "true"
+            end if
+            merged.push({ id: rowId, title: title, visible: visible })
+            seen[rowId] = true
+        end for
+
+        for each row in defaults
+            if not seen.DoesExist(row.id)
+                merged.push(row)
+            end if
+        end for
+
+        return merged
+    end function
+
+    function titleForId(rowId as string) as string
+        for each row in defaultRows()
+            if isStringEqual(row.id, rowId) then return row.title
+        end for
+        return rowId
+    end function
+
+    sub saveRows(rows as object)
+        set_user_setting(registryKey(), FormatJson(rows))
+    end sub
+
+    function hasCustomRows() as boolean
+        raw = get_user_setting(registryKey())
+        return isValidAndNotEmpty(raw)
+    end function
+
+    function visibleSectionIds() as object
+        ids = []
+        for each row in loadRows()
+            if row.visible = true
+                ids.push(row.id)
+            end if
+        end for
+        return ids
+    end function
+end namespace

@@ -5,5 +5,7 @@
     <field id="selectionSource" type="string" value="" />
     <field id="PlaylistData" type="node" onChange="getData" />
     <field id="doneLoading" type="boolean" value="false" />
+    <field id="optionsButtonFocused" type="boolean" value="false" />
+    <field id="optionsRequested" type="boolean" alwaysNotify="true" />
   </interface>
 </component>

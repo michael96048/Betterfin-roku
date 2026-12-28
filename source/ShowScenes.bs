@@ -1,5 +1,8 @@
 import "pkg:/source/enums/ImageType.bs"
+import "pkg:/source/utils/deviceProfiles.bs"
 import "pkg:/source/utils/misc.bs"
+import "pkg:/source/utils/showPlaylists.bs"
+import "pkg:/source/utils/trailers.bs"
 
 const minimumServerVersion = [10, 9, 0]
 const minimumRokuOSVersion = [15, 1, 0]
@@ -37,6 +40,23 @@ function LoginFlow()
     serverVersion = ServerInfo().LookupCI("version")
     if isValidAndNotEmpty(serverVersion)
         ServerVersionCheck(serverVersion)
+    end if
+
+    if deviceProfiles.shouldShowOnLaunch() and m.whosWatchingHandled <> true
+        selectedProfile = CreateWhosWatchingGroup()
+        m.whosWatchingHandled = true
+        if selectedProfile = "backPressed"
+            return false
+        else if selectedProfile = "addProfile"
+            unset_setting("active_user")
+        else if isValidAndNotEmpty(selectedProfile)
+            selectedProfileData = deviceProfiles.profileById(selectedProfile)
+            if isValid(selectedProfileData) and isValidAndNotEmpty(selectedProfileData.serverUrl)
+                set_setting("server", selectedProfileData.serverUrl)
+                session.server.UpdateURL(selectedProfileData.serverUrl)
+            end if
+            set_setting("active_user", selectedProfile)
+        end if
     end if
 
     activeUser = get_setting("active_user")
@@ -214,9 +234,41 @@ function LoginFlow()
     end if
 
     LoadUserAbilities()
+    deviceProfiles.rememberCurrentUser()
     m.global.sceneManager.callFunc("clearScenes")
 
     return true
+end function
+
+function CreateWhosWatchingGroup() as string
+    group = CreateObject("roSGNode", "WhosWatching")
+    group.profiles = deviceProfiles.listSignedInProfiles()
+    m.global.sceneManager.callFunc("pushScene", group)
+
+    port = CreateObject("roMessagePort")
+    group.observeField("selectedUserId", port)
+    group.observeField("addProfile", port)
+    group.observeField("backPressed", port)
+
+    while true
+        msg = wait(0, port)
+        if type(msg) = "roSGNodeEvent"
+            if msg.getField() = "selectedUserId" and isValidAndNotEmpty(group.selectedUserId)
+                selected = group.selectedUserId
+                m.global.sceneManager.callFunc("popScene")
+                return selected
+            end if
+            if msg.getField() = "addProfile" and group.addProfile = true
+                m.global.sceneManager.callFunc("popScene")
+                return "addProfile"
+            end if
+            if msg.getField() = "backPressed"
+                return "backPressed"
+            end if
+        end if
+    end while
+
+    return "backPressed"
 end function
 
 sub ServerVersionCheck(systemVersion as string)
@@ -250,7 +302,7 @@ sub DeviceOSVersionCheck(OS as object)
     stopLoadingSpinner()
 
     warningContent = [
-        "<p>" + tr("This Roku will stop receiving Jellyfin for Roku updates on October 1, 2026 due to Roku's new OS 15.1 minimum requirement. You can continue using the installed app, but it will never update unless you update your Roku OS.") + "</p>",
+        "<p>" + tr("This Roku will stop receiving Betterfin updates on October 1, 2026 due to Roku's new OS 15.1 minimum requirement. You can continue using the installed app, but it will never update unless you update your Roku OS.") + "</p>",
         "<p>" + tr("All releases will be blocked unless we make this change. We're forced to do this, so if you're affected, contact Roku. Don't yell at us.") + "</p>",
         "<p>" + tr("You can hide this popup by disabling the 'User Interface / General / Show Roku OS Version Popup' setting.") + "</p>"
     ]
@@ -650,6 +702,7 @@ function CreateHomeGroup()
     sidepanel.observeField("closeSidePanel", m.port)
     new_options = []
     options_buttons = [
+        { "title": "Who's watching?", "id": "whos_watching" },
         { "title": "Change user", "id": "change_user" },
         { "title": "Change server", "id": "change_server" },
         { "title": "Sign out", "id": "sign_out" }
@@ -707,12 +760,13 @@ function CreateMovieDetailsGroup(movie as object) as dynamic
         searchTerm: movie.title
     })
 
-    trailerData = api.items.GetLocalTrailers(movie.id, { userId: m.global.session.user.id })
+    trailerData = loadLocalTrailers(movie.id)
     partsData = api.videos.GetAdditionalParts(movie.id)
     m.global.sceneManager.callFunc("pushScene", group)
     group.itemContent = movieMetaData
     group.observeField("refreshMovieDetailsData", m.port)
-    group.trailerAvailable = isValidAndNotEmpty(trailerData)
+    group.observeField("promptCamQuality", m.port)
+    group.trailerAvailable = movieHasTrailer(movie.id, movieMetaData.json) or isValidAndNotEmpty(trailerData)
     soundtrackAlbumData = chainLookup(soundtrackData, "Items")
     group.soundtrackAvailable = isValidAndNotEmpty(soundtrackAlbumData)
     if isValidAndNotEmpty(soundtrackAlbumData)
@@ -844,7 +898,8 @@ function CreateSeriesDetailsGroup(seriesID as string) as dynamic
         userId: m.global.session.user.id,
         enableImageTypes: `${ImageType.PRIMARY}, ${ImageType.BACKDROP}, ${ImageType.THUMB}`,
         imageTypeLimit: 1,
-        enableTotalRecordCount: false
+        enableTotalRecordCount: false,
+        fields: "Tags,Genres,OfficialRating,CustomRating,ProviderIds"
     })
 
     seriesData = CreateObject("roSGNode", "SeriesData")
@@ -875,6 +930,8 @@ function CreateSeriesDetailsGroup(seriesID as string) as dynamic
 
     ' watch for button presses
     group.observeField("playSeriesFromStart", m.port)
+    group.observeField("addShowToPlaylist", m.port)
+    group.observeField("openParentsGuide", m.port)
     group.observeField("seasonSelected", m.port)
     group.observeField("quickPlayNode", m.port)
     seasonGrid = group.findNode("seasons")
@@ -1038,12 +1095,16 @@ sub CreatePlaylistView(playlist as object)
     m.global.sceneManager.callFunc("pushScene", group)
 
     group.pageContent = ItemMetaData(playlist.id)
-    group.listData = PlaylistItemList(playlist.id)
+    group.listData = showPlaylists.appendSeriesToPlaylistRow(PlaylistItemList(playlist.id), playlist.id)
+    group.playlistPinned = showPlaylists.isPlaylistPinnedLocal(playlist.id)
 
     ' Watch for user clicking on an item
     group.observeField("playlistItemSelected", m.port)
 
     group.observeField("refreshPlaylistData", m.port)
+    group.observeField("shuffleShowPlaylist", m.port)
+    group.observeField("cancelShuffleShowPlaylist", m.port)
+    group.observeField("togglePlaylistPin", m.port)
 end sub
 
 function CreateSeasonDetailsGroup(series as object, season as object) as dynamic

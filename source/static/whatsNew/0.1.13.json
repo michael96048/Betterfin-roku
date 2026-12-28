@@ -1,0 +1,6 @@
+[
+  {
+    "description": "Betterfin 0.1.0-beta.4 finds TV shows in Home search, removes playlist items with Jellyfin PlaylistItemId values, and adds an Options action on each playlist show or movie.",
+    "author": "Betterfin"
+  }
+]
