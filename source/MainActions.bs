@@ -447,9 +447,13 @@ namespace MainAction
 
         ' My list playlist exists. Remove item from it
         if isValid(myListPlaylist) and isValidAndNotEmpty(myListPlaylist.items)
-            api.playlists.Remove(myListPlaylist.items[0].LookupCI("id"), {
-                entryIds: itemID
-            })
+            playlistId = myListPlaylist.items[0].LookupCI("id")
+            entryIds = playlistEntryIdsForRemoval(playlistId, itemID, "", "", false)
+            if isValidAndNotEmpty(entryIds)
+                api.playlists.Remove(playlistId, {
+                    entryIds: entryIds
+                })
+            end if
 
             group = m.global.sceneManager.callFunc("getActiveScene")
             if isValid(group)

@@ -303,6 +303,7 @@ assert(itemsSource.includes('tmp.PlaylistItemId = item.LookupCI("PlaylistItemId"
 assert(itemsSource.includes("function playlistEntryIdsForRemoval("), "playlist removal collects PlaylistItemId entry IDs");
 assert(read("source/MainActions.bs").includes("entryIds: entryIds"), "playlist removal sends PlaylistItemId entryIds");
 assert(!read("source/MainActions.bs").includes("entryIds: itemID"), "playlist removal no longer sends the media Id as entryIds");
+assert(read("source/MainActions.bs").includes("playlistEntryIdsForRemoval(playlistId, itemID"), "My List removal also resolves PlaylistItemId values");
 assert(read("source/api/baserequest.bs").includes('req.SetRequest("DELETE")'), "playlist deletes use HTTP DELETE");
 assert(read("source/api/baserequest.bs").includes("code >= 200 and code <= 299"), "playlist deletes accept 204 No Content");
 assert(read("components/music/PlaylistItem.xml").includes("pkg:/images/icons/dotDotDot.png"), "playlist rows show a 3-dot Options affordance");
