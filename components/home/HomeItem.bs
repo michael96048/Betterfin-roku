@@ -1,5 +1,6 @@
 import "pkg:/source/api/baserequest.bs"
 import "pkg:/source/api/Image.bs"
+import "pkg:/source/constants/ImageSizes.bs"
 import "pkg:/source/enums/AnimationControl.bs"
 import "pkg:/source/enums/ColorPalette.bs"
 import "pkg:/source/enums/ItemType.bs"
@@ -43,6 +44,7 @@ sub findNodes()
     m.itemProgress = m.top.findNode("progress")
     m.itemProgressBackground = m.top.findNode("progressBackground")
     m.playedIndicator = m.top.findNode("playedIndicator")
+    m.optionsHint = m.top.findNode("optionsHint")
     m.showProgressBarAnimation = m.top.findNode("showProgressBar")
     m.showProgressBarField = m.top.findNode("showProgressBarField")
 end sub
@@ -111,6 +113,14 @@ sub itemContentChanged()
     m.itemPoster.width = itemData.imageWidth
     m.itemPoster.height = ITEM_IMAGE_HEIGHT
     m.itemPoster.loadDisplayMode = "scaleToZoom"
+
+    if isValid(m.optionsHint)
+        showHint = chainLookupReturn(itemData, "showOptionsHint", false)
+        m.optionsHint.visible = showHint
+        hintX = itemData.imageWidth - 46
+        if hintX < 0 then hintX = 0
+        m.optionsHint.translation = [hintX, 8]
+    end if
 
     m.showProgressBarAnimation.control = AnimationControl.STOP
     m.itemProgressBackground.width = itemData.imageWidth
@@ -479,23 +489,30 @@ sub displayEpisodeInfo(localGlobal as object, itemData as object)
         end if
     end if
 
-    episodeimagesnextupSetting = chainLookup(localGlobal, "session.user.settings.ui-general-episodeimagesnextup")
+    if chainLookupReturn(itemData, "coverArtOnly", false)
+        coverArtUrl = chainLookupReturn(itemData, "widePosterURL", "")
+        if not isValidAndNotEmpty(coverArtUrl) then coverArtUrl = chainLookupReturn(itemData, "posterURL", "")
+        if not isValidAndNotEmpty(coverArtUrl) then coverArtUrl = CoverArtImageURL(itemData.json, imageSizes.HOME_TILE)
+        m.itemPoster.uri = coverArtUrl
+    else
+        episodeimagesnextupSetting = chainLookup(localGlobal, "session.user.settings.ui-general-episodeimagesnextup")
 
-    ' Default to wide poster image
-    m.itemPoster.uri = itemData.LookupCI("widePosterURL")
+        ' Default to wide poster image
+        m.itemPoster.uri = itemData.LookupCI("widePosterURL")
 
-    if isValid(episodeimagesnextupSetting)
-        if isStringEqual(episodeimagesnextupSetting, "webclient")
-            useEpisodeImagesInNextUpAndResumeSetting = chainLookup(localGlobal, "session.user.Configuration.useEpisodeImagesInNextUpAndResume")
-            if isValid(useEpisodeImagesInNextUpAndResumeSetting) and useEpisodeImagesInNextUpAndResumeSetting
-                m.itemPoster.uri = itemData.LookupCI("thumbnailURL")
-            else
+        if isValid(episodeimagesnextupSetting)
+            if isStringEqual(episodeimagesnextupSetting, "webclient")
+                useEpisodeImagesInNextUpAndResumeSetting = chainLookup(localGlobal, "session.user.Configuration.useEpisodeImagesInNextUpAndResume")
+                if isValid(useEpisodeImagesInNextUpAndResumeSetting) and useEpisodeImagesInNextUpAndResumeSetting
+                    m.itemPoster.uri = itemData.LookupCI("thumbnailURL")
+                else
+                    m.itemPoster.uri = itemData.LookupCI("widePosterURL")
+                end if
+            else if isStringEqual(episodeimagesnextupSetting, "show")
                 m.itemPoster.uri = itemData.LookupCI("widePosterURL")
+            else if isStringEqual(episodeimagesnextupSetting, "episode")
+                m.itemPoster.uri = itemData.LookupCI("thumbnailURL")
             end if
-        else if isStringEqual(episodeimagesnextupSetting, "show")
-            m.itemPoster.uri = itemData.LookupCI("widePosterURL")
-        else if isStringEqual(episodeimagesnextupSetting, "episode")
-            m.itemPoster.uri = itemData.LookupCI("thumbnailURL")
         end if
     end if
 

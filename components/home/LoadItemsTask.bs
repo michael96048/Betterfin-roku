@@ -405,7 +405,8 @@ function loadNextUp() as object
         recursive: true,
         SortBy: "DatePlayed",
         SortOrder: "Descending",
-        ImageTypeLimit: 1,
+        ImageTypeLimit: 4,
+        EnableImageTypes: "Primary,Backdrop,Thumb,Logo",
         UserId: m.global.session.user.id,
         EnableRewatching: m.global.session.user.settings["ui.details.enablerewatchingnextup"],
         DisableFirstEpisode: false,
@@ -434,6 +435,14 @@ function loadNextUp() as object
         for each item in visibleItems
             tmp = CreateObject("roSGNode", "HomeData")
             tmp.json = item
+            tmp.coverArtOnly = true
+            tmp.showOptionsHint = true
+            coverArtUrl = CoverArtImageURL(item, imageSizes.HOME_TILE)
+            if isValidAndNotEmpty(coverArtUrl)
+                tmp.widePosterURL = coverArtUrl
+                tmp.posterURL = coverArtUrl
+                tmp.thumbnailURL = coverArtUrl
+            end if
             results.push(tmp)
             count++
             if count = 24

@@ -1809,6 +1809,16 @@ sub onDataReturnedEvent(msg)
         return
     end if
 
+    if isStringEqual(selectedPopupID, "confirmWatchRemove")
+        processConfirmWatchRemove(selectedPopupButton, itemID, params)
+        return
+    end if
+
+    if isStringEqual(selectedPopupID, "playbackOptions")
+        processPlaybackOptionsPopup(selectedPopupButton)
+        return
+    end if
+
     if isStringEqual(selectedPopupID, "confirmSeriesReset")
         if isStringEqual(selectedPopupButton, tr("Reset"))
             seriesId = itemID
@@ -2441,19 +2451,12 @@ sub processLibraryItemPopup(selectedPopupButton as string, itemID as string, par
     end if
 
     if isStringEqual(selectedPopupButton, tr("Remove from Continue Watching"))
-        watchState.removeFromContinueWatching(itemID)
-        refreshHomeWatchRows()
+        promptRemoveFromContinueWatching(itemID, params)
         return
     end if
 
     if isStringEqual(selectedPopupButton, tr("Remove from Next Up"))
-        seriesId = chainLookupReturn(params, "SeriesId", "")
-        if seriesId = ""
-            item = api.items.GetByID(itemID, { userId: m.global.session.user.id })
-            seriesId = chainLookupReturn(item, "SeriesId", "")
-        end if
-        watchState.removeFromNextUp(itemID, seriesId)
-        refreshHomeWatchRows()
+        promptRemoveFromNextUp(itemID, params)
         return
     end if
 
@@ -2669,6 +2672,96 @@ sub processShowPlaylistPopup(selectedPopupButton as string, seriesId as string, 
             if isValid(activeScene)
                 activeScene.refreshPlaylistData = not activeScene.refreshPlaylistData
             end if
+        end if
+    end if
+end sub
+
+sub promptRemoveFromContinueWatching(itemID as string, params as object)
+    returnHome = chainLookupReturn(params, "returnHome", false)
+    m.global.sceneManager.callFunc("optionDialog", "confirmWatchRemove", tr("Remove from Continue Watching?"), [tr("This removes the item from Continue Watching and does not mark it as watched.")], [tr("Cancel"), tr("Remove")], {
+        id: itemID,
+        SeriesId: chainLookupReturn(params, "SeriesId", ""),
+        kind: "continue",
+        returnHome: returnHome
+    })
+end sub
+
+sub promptRemoveFromNextUp(itemID as string, params as object)
+    returnHome = chainLookupReturn(params, "returnHome", false)
+    m.global.sceneManager.callFunc("optionDialog", "confirmWatchRemove", tr("Remove from Next Up?"), [tr("This removes the series from Next Up and does not mark it as watched.")], [tr("Cancel"), tr("Remove")], {
+        id: itemID,
+        SeriesId: chainLookupReturn(params, "SeriesId", ""),
+        kind: "nextup",
+        returnHome: returnHome
+    })
+end sub
+
+sub processConfirmWatchRemove(selectedPopupButton as string, itemID as string, params as object)
+    if not isStringEqual(selectedPopupButton, tr("Remove")) then return
+
+    kind = chainLookupReturn(params, "kind", "continue")
+    if isStringEqual(kind, "nextup")
+        seriesId = chainLookupReturn(params, "SeriesId", "")
+        if seriesId = ""
+            item = api.items.GetByID(itemID, { userId: m.global.session.user.id })
+            seriesId = chainLookupReturn(item, "SeriesId", "")
+        end if
+        watchState.removeFromNextUp(itemID, seriesId)
+    else
+        watchState.removeFromContinueWatching(itemID)
+    end if
+
+    if chainLookupReturn(params, "returnHome", false)
+        m.global.sceneManager.callFunc("popToHome")
+    end if
+
+    refreshHomeWatchRows()
+    homeScene = m.global.sceneManager.callFunc("getActiveScene")
+    if isValid(homeScene) and homeScene.isSubType("Home")
+        homeRows = homeScene.findNode("homeRows")
+        if isValid(homeRows)
+            homeRows.callFunc("refreshContinueWatching")
+            homeRows.callFunc("refreshNextUp")
+        end if
+    end if
+end sub
+
+sub processPlaybackOptionsPopup(selectedPopupButton as string)
+    if isStringEqual(selectedPopupButton, tr("Quality"))
+        onSelectQualityPressed()
+        return
+    end if
+
+    if isStringEqual(selectedPopupButton, tr("Subtitles"))
+        onSelectSubtitlePressed()
+        return
+    end if
+
+    if isStringEqual(selectedPopupButton, tr("Audio"))
+        onSelectAudioPressed()
+        return
+    end if
+
+    if isStringEqual(selectedPopupButton, tr("Playback Speed"))
+        onSelectSpeedPressed()
+        return
+    end if
+
+    if isStringEqual(selectedPopupButton, tr("Playback Info"))
+        onSelectPlaybackInfoPressed()
+        return
+    end if
+
+    if isStringEqual(selectedPopupButton, tr("Auto Quality Downgrade"))
+        if isValid(m.view)
+            m.view.callFunc("toggleSessionAutoQualityFromMenu")
+        end if
+        return
+    end if
+
+    if isStringEqual(selectedPopupButton, tr("Subtitle Timing"))
+        if isValid(m.view)
+            m.view.callFunc("showSubtitleTimingControls")
         end if
     end if
 end sub

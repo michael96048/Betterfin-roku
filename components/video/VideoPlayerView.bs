@@ -10,6 +10,7 @@ import "pkg:/source/enums/PlaybackMethod.bs"
 import "pkg:/source/enums/String.bs"
 import "pkg:/source/enums/SubtitleSelection.bs"
 import "pkg:/source/enums/TaskControl.bs"
+import "pkg:/source/utils/audioTracks.bs"
 import "pkg:/source/utils/autoQuality.bs"
 import "pkg:/source/enums/TimerControl.bs"
 import "pkg:/source/enums/TransportCommand.bs"
@@ -112,6 +113,7 @@ sub init()
     m.top.observeField("content", "onContentChange")
     m.top.observeField("selectedSubtitle", "onSubtitleChange")
     m.top.observeField("audioIndex", "onAudioIndexChange")
+    m.top.observeField("fullAudioData", "updateAudioTrackBadge")
     m.top.observeField("selectedSpeed", "onSelectedSpeedChange")
 
     ' Get sibling data and pass to OSD
@@ -486,6 +488,36 @@ sub handleShowAudioMenuAction()
     m.top.selectAudioPressed = true
 end sub
 
+sub handleShowPlaybackOptionsMenuAction()
+    m.top.selectPlaybackOptionsPressed = true
+end sub
+
+sub updateAudioTrackBadge()
+    if not isValid(m.osd) then return
+    m.osd.audioTrackBadge = audioTrackBadgeText(m.top.fullAudioData, m.top.audioIndex)
+end sub
+
+sub toggleSessionAutoQualityFromMenu()
+    toggleSessionAutoQuality()
+end sub
+
+sub showSubtitleTimingControls()
+    handleShowsyncmenuAction()
+end sub
+
+sub reloadPlaybackForQuality()
+    m.autoQualityReloading = true
+    if m.top.position <> 0
+        m.global.queueManager.callFunc("setTopStartingPoint", int(m.top.position) * 10000000&)
+    end if
+    m.top.control = VideoControl.STOP
+    m.LoadMetaDataTask.selectedSubtitleIndex = m.top.SelectedSubtitle
+    m.LoadMetaDataTask.selectedAudioStreamIndex = m.top.audioIndex
+    m.LoadMetaDataTask.itemId = m.top.id
+    m.LoadMetaDataTask.observeField("content", "onVideoContentLoaded")
+    m.LoadMetaDataTask.control = TaskControl.RUN
+end sub
+
 ' handleShowSpeedMenuAction: Handles action to show speed selection menu
 '
 sub handleShowSpeedMenuAction()
@@ -583,6 +615,11 @@ sub onOSDAction()
 
     if action = "showaudiomenu"
         handleShowAudioMenuAction()
+        return
+    end if
+
+    if action = "showplaybackoptionsmenu"
+        handleShowPlaybackOptionsMenuAction()
         return
     end if
 
@@ -807,6 +844,8 @@ end sub
 
 ' Event handler for when audioIndex changes
 sub onAudioIndexChange()
+    updateAudioTrackBadge()
+
     ' Skip initial audio index setting
     if m.top.position = 0 then return
 
@@ -916,6 +955,7 @@ sub onVideoContentLoaded()
     m.top.mediaSourceId = videoContent[0].mediaSourceId
     m.top.fullSubtitleData = videoContent[0].fullSubtitleData
     m.top.fullAudioData = videoContent[0].fullAudioData
+    updateAudioTrackBadge()
     m.top.audioIndex = videoContent[0].audioIndex
     m.top.transcodeParams = videoContent[0].transcodeparams
     m.chapters = videoContent[0].chapters

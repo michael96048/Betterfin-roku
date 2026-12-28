@@ -1,6 +1,9 @@
 import "pkg:/source/api/baserequest.bs"
 import "pkg:/source/api/Image.bs"
+import "pkg:/source/constants/ImageSizes.bs"
+import "pkg:/source/enums/ImageType.bs"
 import "pkg:/source/utils/config.bs"
+import "pkg:/source/utils/misc.bs"
 
 sub setFields()
     json = m.top.json
@@ -15,6 +18,14 @@ sub setFields()
 end sub
 
 sub setPoster()
+    if m.top.preferSeriesCover = true
+        coverArtUrl = CoverArtImageURL(m.top.json, imageSizes.GRID_THUMB)
+        if isValidAndNotEmpty(coverArtUrl)
+            m.top.posterURL = coverArtUrl
+            return
+        end if
+    end if
+
     if m.top.image <> invalid
         m.top.posterURL = m.top.image.url
     else

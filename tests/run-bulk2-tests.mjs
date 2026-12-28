@@ -495,8 +495,8 @@ const seriesDetailsSource = read("components/tvshows/TVSeriesDetails.bs");
 assert(!movieDetailsSource.includes("watchState."), "Movie details route watch-state actions through Main");
 assert(!seriesDetailsSource.includes("watchState."), "Series details route watch-state actions through Main");
 
-assert(read("manifest").includes("build_version=16"), "manifest build version is 16");
-assert(read("source/utils/globals.bs").includes('displayVersion: "v0.1.0-beta.7"'), "About screen displays v0.1.0-beta.7");
+assert(read("manifest").includes("build_version=17"), "manifest build version is 17");
+assert(read("source/utils/globals.bs").includes('displayVersion: "v0.1.0-beta.8"'), "About screen displays v0.1.0-beta.8");
 assert(read("settings/settings.json").includes(`"settingName": "playback.autoQuality",
             "type": "bool",
             "default": "true"`), "Auto Quality defaults to enabled");
@@ -838,6 +838,7 @@ assert(read("source/static/whatsNew/0.1.13.json").includes("0.1.0-beta.4"), "Wha
 assert(read("source/static/whatsNew/0.1.14.json").includes("0.1.0-beta.5"), "What's New includes the beta.5 notes");
 assert(read("source/static/whatsNew/0.1.15.json").includes("0.1.0-beta.6"), "What's New includes the beta.6 notes");
 assert(read("source/static/whatsNew/0.1.16.json").includes("0.1.0-beta.7"), "What's New includes the beta.7 notes");
+assert(read("source/static/whatsNew/0.1.17.json").includes("0.1.0-beta.8"), "What's New includes the beta.8 notes");
 assert(read("components/movies/MovieDetails.xml").includes('id="trailer-button"'), "Movie details includes a Play Trailer button");
 assert(read("source/api/Items.bs").includes("RemoteTrailers,LocalTrailerCount"), "movie metadata requests RemoteTrailers and LocalTrailerCount");
 assert(read("source/api/sdk.bs").includes("/Users/{0}/Items/{1}/LocalTrailers"), "local trailers load from the user items LocalTrailers endpoint");
@@ -909,7 +910,7 @@ function imdbParentalGuideUrl(imdbId) {
   return `imdb.com/title/${String(imdbId).trim()}/parentalguide`;
 }
 assert(imdbParentalGuideUrl("tt1234567") === "imdb.com/title/tt1234567/parentalguide", "Parents Guide builds the IMDb parentalguide URL");
-assert(read("source/utils/betterfinTrial.bs").includes('appVersion: "v0.1.0-beta.7"'), "trial status reports v0.1.0-beta.7");
+assert(read("source/utils/betterfinTrial.bs").includes('appVersion: "v0.1.0-beta.8"'), "trial status reports v0.1.0-beta.8");
 assert(read("components/SearchBox.xml").includes("VoiceTextEditBox"), "Search uses a native VoiceTextEditBox");
 assert(read("components/SearchBox.xml").includes('voiceEnabled="true"'), "Search VoiceTextEditBox is voice enabled");
 assert(read("components/search/SearchResults.bs").includes("focusVoiceSearch"), "Search focuses the voice text box on launch");
@@ -1126,7 +1127,49 @@ const playedUpgrade = applyFetchedMovies(
   [{ Id: "cam-1", Type: "Movie", Path: "/movies/Upgraded/Upgraded.1080p.mkv", UserData: { Played: true, LastPlayedDate: "2026-02-01" } }]
 );
 assert(playedUpgrade.pinned.length === 0 && playedUpgrade.remaining.length === 0, "a newly played upgraded movie is removed from the watch list");
-assert(read("README.md").includes("v0.1.0-beta.7"), "README displays v0.1.0-beta.7");
-assert(read("package.json").includes('"version": "0.1.0-beta.7"'), "package version is 0.1.0-beta.7");
+assert(read("README.md").includes("v0.1.0-beta.8"), "README displays v0.1.0-beta.8");
+assert(read("package.json").includes('"version": "0.1.0-beta.8"'), "package version is 0.1.0-beta.8");
+
+assert(read("components/home/LoadItemsTask.bs").includes("tmp.coverArtOnly = true"), "Next Up items request series or movie cover art");
+assert(read("components/home/HomeItem.bs").includes('chainLookupReturn(itemData, "coverArtOnly", false)'), "Next Up Home tiles ignore mid-episode snapshots");
+assert(read("source/api/Image.bs").includes("function CoverArtImageURL("), "cover art helper prefers series backdrop, thumb, or poster");
+assert(read("components/data/TVEpisode.bs").includes("preferSeriesCover"), "View All Next Up uses series cover art");
+
+assert(read("source/MainEventHandlers.bs").includes('tr("Remove from Continue Watching?")'), "Continue Watching removal asks for confirmation");
+assert(read("source/MainEventHandlers.bs").includes("does not mark it as watched"), "Continue Watching confirmation says the item is not marked watched");
+assert(read("source/MainEventHandlers.bs").includes('callFunc("popToHome")'), "removing from details returns to Home");
+assert(read("components/home/HomeItem.xml").includes('id="optionsHint"'), "Continue Watching and Next Up tiles show a 3-dot options hint");
+assert(read("components/home/Home.bs").includes('tr("Remove from Continue Watching")'), "Home Options can quick-remove Continue Watching items");
+assert(read("components/movies/MovieDetails.bs").includes("returnHome: true"), "details removal returns to Home after confirmation");
+
+assert(!read("components/home/Home.xml").toLowerCase().includes("shuffle"), "Home screen has no shuffle button");
+assert(!read("components/Libraries/VisualLibraryScene.bs").includes('function setSeriesOptions() as object') || !read("components/Libraries/VisualLibraryScene.bs").split("function setSeriesOptions()")[1].split("function ")[0].includes('tr("Random")'), "TV Shows library sort options omit Random");
+assert(read("components/Libraries/VisualLibraryScene.bs").includes("Movies library shuffle requires a playlist"), "Movies library shuffle is removed in favor of playlists");
+assert(read("components/tvshows/TVSeriesDetails.xml").includes('id="shuffle"'), "individual TV shows keep Shuffle");
+assert(read("components/tvshows/TVSeasonDetails.xml").includes('id="shuffle"'), "individual seasons keep Shuffle");
+assert(read("components/music/PlaylistView.xml").includes('text="Shuffle Playlist"'), "playlists keep Shuffle Playlist");
+assert(read("components/music/PlaylistView.xml").includes('text="Shuffle Shows"'), "playlists keep Shuffle Shows");
+
+assert(read("components/video/OSD.xml").includes("pkg:/images/icons/audioSpeaker.png"), "video player audio button uses the speaker icon");
+assert(read("components/video/OSD.xml").includes('id="showPlaybackOptionsMenu"'), "video player OSD includes a 3-dot options button");
+assert(read("source/utils/audioTracks.bs").includes('spa: "SP"'), "Spanish audio tracks badge as SP");
+assert(read("source/utils/audioTracks.bs").includes('jpn: "JP"'), "Japanese audio tracks badge as JP");
+assert(read("components/manager/ViewCreator.bs").includes('tr("Quality")'), "playback options menu includes Quality");
+assert(read("components/manager/ViewCreator.bs").includes('"1080p"'), "quality picker includes 1080p");
+assert(read("components/manager/ViewCreator.bs").includes("Auto Quality Downgrade") || read("source/MainEventHandlers.bs").includes("Auto Quality Downgrade"), "playback options include Auto Quality Downgrade");
+
+function audioLanguageBadge(language) {
+  const code = String(language ?? "").trim().toLowerCase();
+  if (!code || code === "und" || code === "unknown") return "";
+  const mapping = { eng: "EN", en: "EN", jpn: "JP", ja: "JP", spa: "SP", es: "SP", fra: "FR", fr: "FR", deu: "DE", de: "DE" };
+  if (mapping[code]) return mapping[code];
+  if (code.length === 2) return code.toUpperCase();
+  if (code.length >= 2) return code.slice(0, 2).toUpperCase();
+  return "";
+}
+assert(audioLanguageBadge("eng") === "EN", "eng maps to EN");
+assert(audioLanguageBadge("jpn") === "JP", "jpn maps to JP");
+assert(audioLanguageBadge("spa") === "SP", "spa maps to SP");
+assert(audioLanguageBadge("") === "", "missing language falls back to the track number");
 
 console.log("All bulk build 2 tests passed");

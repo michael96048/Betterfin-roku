@@ -1261,6 +1261,7 @@ sub updateContinueWatchingItems()
 
         item.usePoster = row.usePoster
         item.imageWidth = row.imageWidth
+        item.showOptionsHint = true
         row.appendChild(item)
     end for
 
@@ -1344,6 +1345,8 @@ sub updateNextUpItems()
     for each item in itemData
         item.usePoster = row.usePoster
         item.imageWidth = row.imageWidth
+        item.coverArtOnly = true
+        item.showOptionsHint = true
         row.appendChild(item)
     end for
 

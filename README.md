@@ -2,14 +2,14 @@
 
 <h1 align="center">Betterfin for Roku</h1>
 <p align="center">A polished, independent Roku streaming app for self-hosted media servers compatible with Jellyfin.</p>
-<p align="center">Current version: <strong>v0.1.0-beta.7</strong></p>
+<p align="center">Current version: <strong>v0.1.0-beta.8</strong></p>
 
 Betterfin for Roku is a living-room client for libraries you already host. Connect the app to your own media server, browse movies and TV, and play them on Roku with Betterfin’s watch-state, playlist, and home-screen tools.
 
 ## Features
 
 - **Show-Shuffle playlists:** add TV series without expanding every episode, then shuffle-play with equal odds per show. Playback skips Season 0, applies a 30-day recently-played cooldown, and keeps its own watch state so regular Continue Watching stays untouched. Show membership syncs across Betterfin clients, including Fire TV and Android.
-- **Smart Continue Watching and Next Up:** remove items without marking them watched. Jumping forward or backward by two or more episodes prompts you to move the watch point and can mark prior episodes played.
+- **Smart Continue Watching and Next Up:** Next Up shows series or movie cover art. Remove items from Home Options or details after a confirmation that does not mark them watched. Jumping forward or backward by two or more episodes prompts you to move the watch point and can mark prior episodes played.
 - **One-click Series Rewatch Reset:** mark a series unwatched and clear resume progress from series Options.
 - **Who's watching?:** a per-device profile switcher with optional 4-digit PINs, plus customizable Home rows for each signed-in user.
 - **Recommended For You:** a per-user Home row built from stock server recommendation and similar-item endpoints. No custom server plugin is required.

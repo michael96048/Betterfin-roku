@@ -315,6 +315,11 @@ sub loadInitialItems()
         end if
     end if
 
+    if isStringEqual(m.sortField, "Random") and (isStringEqual(m.top.mediaType, ItemType.MOVIE) or isStringEqual(m.top.mediaType, ItemType.SERIES) or isStringEqual(getCollectionType(), ItemType.MOVIE) or isStringEqual(getCollectionType(), "tvshows"))
+        m.sortField = "SortName"
+        set_user_setting("display." + m.top.parentItem.Id + ".sortField", m.sortField)
+    end if
+
     if not isValidAndNotEmpty(m.filter) then m.filter = "All"
     if not isValidAndNotEmpty(m.filterOptions) then m.filterOptions = "{}"
     if not isValidAndNotEmpty(m.view) then m.view = "presentation"
@@ -681,9 +686,13 @@ function setMovieOptions() as object
         { "Title": tr("Parental Rating"), "Name": "OfficialRating,SortName", "Track": { "description": tr("Parental Rating") } },
         { "Title": tr("PLAY_COUNT"), "Name": "PlayCount,SortName", "Track": { "description": tr("PLAY_COUNT") } },
         { "Title": tr("RELEASE_DATE"), "Name": "PremiereDate,SortName", "Track": { "description": tr("RELEASE_DATE") } },
-        { "Title": tr("RUNTIME"), "Name": "Runtime,SortName", "Track": { "description": tr("RUNTIME") } },
-        { "Title": tr("Random"), "Name": "Random", "Track": { "description": tr("Random") } }
+        { "Title": tr("RUNTIME"), "Name": "Runtime,SortName", "Track": { "description": tr("RUNTIME") } }
     ]
+
+    ' Movies library shuffle requires a playlist. Keep Random for collections and My List.
+    if not isStringEqual(getCollectionType(), ItemType.MOVIE) and not isStringEqual(m.top.mediaType, ItemType.MOVIE)
+        options.sort.push({ "Title": tr("Random"), "Name": "Random", "Track": { "description": tr("Random") } })
+    end if
 
     options.filter = [
         { "Title": tr("All"), "Name": "All" },
@@ -814,8 +823,7 @@ function setSeriesOptions() as object
         { "Title": tr("Date Episode Added"), "Name": "DateLastContentAdded,SortName", "Track": { "description": tr("Date Episode Added") } },
         { "Title": tr("DATE_PLAYED"), "Name": "SeriesDatePlayed,SortName", "Track": { "description": tr("DATE_PLAYED") } },
         { "Title": tr("OFFICIAL_RATING"), "Name": "OfficialRating,SortName", "Track": { "description": tr("OFFICIAL_RATING") } },
-        { "Title": tr("RELEASE_DATE"), "Name": "PremiereDate,SortName", "Track": { "description": tr("RELEASE_DATE") } },
-        { "Title": tr("Random"), "Name": "Random", "Track": { "description": tr("Random") } }
+        { "Title": tr("RELEASE_DATE"), "Name": "PremiereDate,SortName", "Track": { "description": tr("RELEASE_DATE") } }
     ]
 
     options.filter = [
