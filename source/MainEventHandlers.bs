@@ -1965,6 +1965,23 @@ sub onDataReturnedEvent(msg)
         processShowPlaylistPopup(selectedPopupButton, itemID, params)
         return
     end if
+
+    if isStringEqual(selectedPopupID, "trialStatus")
+        if isStringEqual(selectedPopupButton, tr("Redeem Unlock Code"))
+            group = CreateObject("roSGNode", "UnlockScreen")
+            m.global.sceneManager.callFunc("pushScene", group)
+        end if
+        return
+    end if
+
+    if isStringEqual(selectedPopupID, "reportProblemOffer")
+        if isStringEqual(selectedPopupButton, tr("Report a Problem"))
+            group = CreateObject("roSGNode", "FeedbackScreen")
+            group.errorCode = chainLookupReturn(params, "errorCode", "")
+            m.global.sceneManager.callFunc("pushScene", group)
+        end if
+        return
+    end if
 end sub
 
 sub processPlaybackPopup(selectedPopupAction as integer, selectedItem as object)
@@ -2087,9 +2104,7 @@ sub processPlaylistPopup(selectedPopupButton as string, itemID as string, params
         if removed
             activeScene.refreshPlaylistData = not activeScene.refreshPlaylistData
         else
-            m.global.sceneManager.callFunc("standardDialog", tr("Unable To Remove From Playlist"), {
-                data: ["<p>" + tr("Betterfin could not remove that item from the playlist. Please try again.") + "</p>"]
-            })
+            m.global.sceneManager.callFunc("optionDialog", "reportProblemOffer", tr("Unable To Remove From Playlist"), [tr("Betterfin could not remove that item from the playlist. Please try again.")], [tr("Report a Problem"), tr("OK")], { id: "playlist-remove", errorCode: "playlist-remove" })
         end if
 
         return
@@ -2598,9 +2613,7 @@ sub processShowPlaylistPopup(selectedPopupButton as string, seriesId as string, 
                 activeScene.refreshPlaylistData = not activeScene.refreshPlaylistData
             end if
         else
-            m.global.sceneManager.callFunc("standardDialog", tr("Unable To Remove From Playlist"), {
-                data: ["<p>" + tr("Betterfin could not remove that item from the playlist. Please try again.") + "</p>"]
-            })
+            m.global.sceneManager.callFunc("optionDialog", "reportProblemOffer", tr("Unable To Remove From Playlist"), [tr("Betterfin could not remove that item from the playlist. Please try again.")], [tr("Report a Problem"), tr("OK")], { id: "playlist-remove", errorCode: "playlist-remove" })
             if isValid(activeScene)
                 activeScene.refreshPlaylistData = not activeScene.refreshPlaylistData
             end if

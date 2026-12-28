@@ -3,6 +3,7 @@
   <interface>
     <field id="id" type="string" />
     <field id="PlaylistItemId" type="string" />
+    <field id="optionsFocused" type="boolean" value="false" />
     <field id="title" type="string" />
     <field id="trackNumber" type="integer" />
     <field id="RunTimeTicks" type="float" />

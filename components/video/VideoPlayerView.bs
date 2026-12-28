@@ -196,8 +196,8 @@ sub init()
     m.nextUpInfoLoaded = false
 
     m.skipSegmentButton = m.top.findNode("skipSegment")
-    m.skipSegmentButton.background = ColorPalette.LIGHTBLUE
-    m.skipSegmentButton.color = ColorPalette.DARKGREY
+    m.skipSegmentButton.background = ColorPalette.WHITE
+    m.skipSegmentButton.color = "0x000000FF"
     m.skipSegmentButton.focusBackground = chainLookupReturn(m.global.session, "user.settings.colorCursor", ColorPalette.HIGHLIGHT)
     m.skipSegmentButton.focusColor = ColorPalette.WHITE
 
@@ -842,13 +842,18 @@ end sub
 
 sub onPlaybackErrorButtonSelected(msg)
     sourceNode = msg.getRoSGNode()
+    if sourceNode.buttonSelected = 0
+        group = CreateObject("roSGNode", "FeedbackScreen")
+        group.errorCode = "playback"
+        m.global.sceneManager.callFunc("pushScene", group)
+    end if
     sourceNode.close = true
 end sub
 
 sub showPlaybackErrorDialog(errorMessage as string)
     dialog = createObject("roSGNode", "Dialog")
     dialog.title = tr("Error During Playback")
-    dialog.buttons = [tr("OK")]
+    dialog.buttons = [tr("Report a Problem"), tr("OK")]
     dialog.message = errorMessage
     dialog.observeField("buttonSelected", "onPlaybackErrorButtonSelected")
     dialog.observeField("wasClosed", "onPlaybackErrorDialogClosed")
@@ -1279,7 +1284,8 @@ sub displaySegmentSkipButton(segmentType as string, endticks as double)
     if m.castPopup.visible then return
 
     ' Check if button is already showing
-    if isStringEqual(m.skipSegmentButton.text, tr(`Skip ${segmentType}`)) then return
+    skipLabel = skipSegmentLabel(segmentType)
+    if isStringEqual(m.skipSegmentButton.text, skipLabel) then return
 
     if isStringEqual(segmentType, MediaSegmentType.OUTRO)
         if m.nextupbuttonseconds = 0 then return ' is the button disabled?
@@ -1289,7 +1295,7 @@ sub displaySegmentSkipButton(segmentType as string, endticks as double)
     end if
 
     m.skipSegmentButton.visible = true
-    m.skipSegmentButton.text = tr(`Skip ${segmentType}`)
+    m.skipSegmentButton.text = skipLabel
     if not m.osd.visible ' Only take focus if OSD is not visible
         setSkipSegmentButtonFocus()
     end if
@@ -1641,8 +1647,12 @@ sub onState(msg)
         end if
 
         if m.playReported = false
+            if chainLookupReturn(m.global, "showShufflePlayback", false)
+                m.top.seek = 0
+            end if
             ReportPlayback("start")
             m.playReported = true
+            recordShowShufflePlayback()
             createOSDMediaSegmentMarkers()
         else
             ReportPlayback()
@@ -1953,6 +1963,8 @@ end function
 '
 ' Report playback to server
 sub ReportPlayback(state = "update" as string)
+    ' Show-Shuffle must never write Jellyfin watch state, resume, Continue Watching, or Next Up.
+    if chainLookupReturn(m.global, "showShufflePlayback", false) then return
 
     if m.top.position = invalid then return
 
@@ -2096,7 +2108,31 @@ sub applyPendingSubtitleTrack()
     m.pendingSubtitle = invalid
 end sub
 
+function skipSegmentLabel(segmentType as string) as string
+    if isStringEqual(segmentType, MediaSegmentType.INTRO) then return tr("Skip Intro")
+    if isStringEqual(segmentType, MediaSegmentType.RECAP) then return tr("Skip Recap")
+    if isStringEqual(segmentType, MediaSegmentType.OUTRO) then return tr("Next Episode")
+    return tr(`Skip ${segmentType}`)
+end function
+
+sub recordShowShufflePlayback()
+    if not chainLookupReturn(m.global, "showShufflePlayback", false) then return
+    if not isValidAndNotEmpty(m.top.id) then return
+
+    m.showShuffleHistoryTask = CreateObject("roSGNode", "BetterfinApiTask")
+    m.showShuffleHistoryTask.action = "shufflehistory"
+    m.showShuffleHistoryTask.payload = { episodeId: m.top.id }
+    m.showShuffleHistoryTask.control = "RUN"
+end sub
+
 sub skipCurrentSegment()
+    if isStringEqual(m.currentSegmentType, MediaSegmentType.OUTRO)
+        if m.global.queueManager.callFunc("getPosition") < m.global.queueManager.callFunc("getCount") - 1
+            handleItemSkipAction("itemnext")
+            return
+        end if
+    end if
+
     seekPosition = m.currentSegmentEndTicks / 10000000#
 
     if seekPosition > (m.osd.progressDuration - 2)
@@ -2886,7 +2922,10 @@ end sub
 ' Types handled: "play", "pause", "playpause", "seek"
 '
 sub restoreKeptWatchAnchor()
+    wasShowShuffle = chainLookupReturn(m.global, "showShufflePlayback", false)
     m.global.showShufflePlayback = false
+    if wasShowShuffle then return
+
     anchor = m.global.keepWatchAnchor
     if not isValid(anchor) or not anchor.DoesExist("id") then return
 

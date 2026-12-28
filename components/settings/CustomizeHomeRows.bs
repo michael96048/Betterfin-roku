@@ -1,0 +1,68 @@
+import "pkg:/source/enums/KeyCode.bs"
+import "pkg:/source/utils/homeRowsConfig.bs"
+import "pkg:/source/utils/misc.bs"
+
+sub init()
+    m.top.optionsAvailable = false
+    m.rows = homeRowsConfig.loadRows()
+    m.rowList = m.top.findNode("rowList")
+    renderRows()
+    m.rowList.setFocus(true)
+end sub
+
+sub renderRows()
+    content = CreateObject("roSGNode", "ContentNode")
+    for each row in m.rows
+        item = content.createChild("ContentNode")
+        visibility = "Hidden"
+        if row.visible = true then visibility = "Shown"
+        item.title = row.title + "  •  " + visibility
+    end for
+    focused = m.rowList.itemFocused
+    m.rowList.content = content
+    if focused >= 0 and focused < content.getChildCount()
+        m.rowList.jumpToItem = focused
+    end if
+end sub
+
+sub moveRow(delta as integer)
+    index = m.rowList.itemFocused
+    target = index + delta
+    if index < 0 or target < 0 or target >= m.rows.count() then return
+    current = m.rows[index]
+    m.rows[index] = m.rows[target]
+    m.rows[target] = current
+    renderRows()
+    m.rowList.jumpToItem = target
+end sub
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    if not press then return false
+
+    if key = KeyCode.OK
+        index = m.rowList.itemFocused
+        if index >= 0 and index < m.rows.count()
+            m.rows[index].visible = not m.rows[index].visible
+            renderRows()
+        end if
+        return true
+    end if
+
+    if key = KeyCode.LEFT
+        moveRow(-1)
+        return true
+    end if
+
+    if key = KeyCode.RIGHT
+        moveRow(1)
+        return true
+    end if
+
+    if key = KeyCode.BACK
+        homeRowsConfig.saveRows(m.rows)
+        m.global.sceneManager.callFunc("popScene")
+        return true
+    end if
+
+    return false
+end function

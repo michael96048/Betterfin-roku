@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="WhosWatching" extends="JFScreen">
+  <interface>
+    <field id="profiles" type="array" onChange="onProfilesChanged" />
+    <field id="selectedUserId" type="string" alwaysNotify="true" />
+    <field id="addProfile" type="boolean" alwaysNotify="true" />
+    <field id="manageMode" type="boolean" value="false" />
+  </interface>
+  <children>
+    <Rectangle width="1920" height="1080" color="0x070B14FF" />
+    <Label id="title" text="Who's watching?" translation="[0, 140]" width="1920" height="70" horizAlign="center" font="font:LargeBoldSystemFont" />
+    <Label id="help" text="Only accounts that signed in on this Roku are shown. Press * to remove a profile from this device." translation="[160, 220]" width="1600" height="60" horizAlign="center" wrap="true" font="font:SmallSystemFont" />
+    <MarkupList id="profileList" translation="[360, 320]" itemComponentName="WhosWatchingItem" itemSize="[1200, 90]" numRows="6" />
+    <Label id="status" text="" translation="[160, 920]" width="1600" height="50" horizAlign="center" font="font:SmallSystemFont" />
+  </children>
+</component>

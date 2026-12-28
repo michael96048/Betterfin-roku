@@ -1,0 +1,103 @@
+import "pkg:/source/enums/KeyCode.bs"
+import "pkg:/source/utils/betterfinTrial.bs"
+import "pkg:/source/utils/misc.bs"
+
+sub init()
+    m.top.optionsAvailable = false
+    m.top.overhangVisible = false
+    m.codeValue = m.top.findNode("codeValue")
+    m.status = m.top.findNode("status")
+    m.buttons = m.top.findNode("buttons")
+    m.enteredCode = ""
+
+    content = CreateObject("roSGNode", "ContentNode")
+    redeem = content.createChild("ContentNode")
+    redeem.title = tr("Redeem Unlock Code")
+    m.buttons.content = content
+    m.buttons.setFocus(true)
+
+    m.redeemTask = CreateObject("roSGNode", "BetterfinApiTask")
+    m.redeemTask.observeField("done", "onRedeemDone")
+end sub
+
+sub openCodeKeyboard()
+    dialog = CreateObject("roSGNode", "StandardKeyboardDialog")
+    dialog.title = tr("Redeem Unlock Code")
+    dialog.keyboardDomain = "generic"
+    dialog.textEditBox.voiceEnabled = true
+    dialog.textEditBox.voiceEntryType = "generic"
+    dialog.buttons = [tr("Redeem"), tr("Cancel")]
+    dialog.observeField("buttonSelected", "onCodeDialogButton")
+    dialog.observeField("wasClosed", "onCodeDialogClosed")
+    m.codeDialog = dialog
+    m.top.getScene().dialog = dialog
+end sub
+
+sub onCodeDialogButton()
+    if not isValid(m.codeDialog) then return
+    if m.codeDialog.buttonSelected = 0
+        m.enteredCode = UCase((m.codeDialog.text ?? "").Trim())
+        m.codeValue.text = m.enteredCode
+        m.codeDialog.close = true
+        submitRedeem()
+    else
+        m.codeDialog.close = true
+    end if
+end sub
+
+sub onCodeDialogClosed()
+    m.codeDialog = invalid
+    m.buttons.setFocus(true)
+end sub
+
+sub submitRedeem()
+    if m.enteredCode = ""
+        m.status.text = tr("Enter an unlock code in the form BF-XXXX-XXXX.")
+        return
+    end if
+
+    m.status.text = tr("Checking unlock code...")
+    m.redeemTask.action = "redeem"
+    m.redeemTask.payload = { code: m.enteredCode }
+    m.redeemTask.done = false
+    m.redeemTask.control = "RUN"
+end sub
+
+sub onRedeemDone()
+    result = m.redeemTask.result
+    body = invalid
+    if isValid(result)
+        body = result.body
+    end if
+
+    if isValid(result) and result.ok = true and isValid(body) and body.LookupCI("ok") = true and LCase(body.LookupCI("status") ?? "") = "unlocked"
+        m.status.text = tr("Betterfin is unlocked on this Roku.")
+        betterfinTrial.persistUnlocked()
+        m.top.unlocked = true
+        return
+    end if
+
+    if isValid(result) and result.offline = true
+        m.status.text = tr("Betterfin could not reach the unlock service. Check the network and try again.")
+        return
+    end if
+
+    m.status.text = tr("That unlock code could not be redeemed. Check the code and try again.")
+end sub
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    if not press then return false
+
+    if key = KeyCode.OK and m.buttons.hasFocus()
+        openCodeKeyboard()
+        return true
+    end if
+
+    if key = KeyCode.BACK
+        m.top.backPressed = true
+        m.global.sceneManager.callFunc("popScene")
+        return true
+    end if
+
+    return false
+end function

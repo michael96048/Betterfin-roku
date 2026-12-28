@@ -1,0 +1,132 @@
+import "pkg:/source/utils/betterfinApi.bs"
+import "pkg:/source/utils/config.bs"
+import "pkg:/source/utils/misc.bs"
+
+namespace betterfinTrial
+    const REGISTRY_SECTION = "Jellyfin"
+    const KEY_UNLOCKED = "betterfin.unlocked"
+    const KEY_FIRST_LAUNCH = "betterfin.trialFirstLaunch"
+    const TRIAL_DAYS = 7
+
+    function isLocallyUnlocked() as boolean
+        return get_setting(KEY_UNLOCKED, "false") = "true"
+    end function
+
+    sub persistUnlocked()
+        set_setting(KEY_UNLOCKED, "true")
+    end sub
+
+    function firstLaunchSeconds() as integer
+        raw = get_setting(KEY_FIRST_LAUNCH, "")
+        if isValidAndNotEmpty(raw)
+            parsed = Val(raw)
+            if parsed > 0 then return Int(parsed)
+        end if
+
+        nowSeconds = CreateObject("roDateTime").AsSeconds()
+        set_setting(KEY_FIRST_LAUNCH, StrI(nowSeconds).Trim())
+        return nowSeconds
+    end function
+
+    function localDaysRemaining() as integer
+        started = firstLaunchSeconds()
+        nowSeconds = CreateObject("roDateTime").AsSeconds()
+        elapsedDays = Int((nowSeconds - started) / 86400)
+        remaining = TRIAL_DAYS - elapsedDays
+        if remaining < 0 then remaining = 0
+        return remaining
+    end function
+
+    function localTrialActive() as boolean
+        return localDaysRemaining() > 0
+    end function
+
+    ' v1.0.0 will check ChannelStore purchases. Keep the hook in place without
+    ' starting a Roku Pay flow during the beta.
+    function rokuPayEntitlementUnlocked() as boolean
+        return false
+    end function
+
+    function fetchStatus() as object
+        return betterfinApiPostJson("/v1/trial/status", {
+            deviceHash: betterfinDeviceHash(),
+            platform: "roku",
+            appVersion: "v0.1.0-beta.5"
+        })
+    end function
+
+    function redeemCode(code as string) as object
+        normalized = UCase(code.Trim())
+        return betterfinApiPostJson("/v1/codes/redeem", {
+            deviceHash: betterfinDeviceHash(),
+            code: normalized,
+            platform: "roku"
+        })
+    end function
+
+    function statusLabel() as string
+        if isLocallyUnlocked() or rokuPayEntitlementUnlocked()
+            return "Betterfin is unlocked on this Roku."
+        end if
+
+        remaining = localDaysRemaining()
+        if remaining > 0
+            return "Free Trial: " + StrI(remaining).Trim() + " days remaining"
+        end if
+
+        return "Free Trial ended"
+    end function
+
+    function ensureAccess() as boolean
+        firstLaunchSeconds()
+
+        if isLocallyUnlocked() or rokuPayEntitlementUnlocked()
+            persistUnlocked()
+            return true
+        end if
+
+        statusResponse = fetchStatus()
+        if statusResponse.ok and isValid(statusResponse.body)
+            remoteStatus = LCase(statusResponse.body.LookupCI("status") ?? "")
+            if remoteStatus = "unlocked"
+                persistUnlocked()
+                return true
+            end if
+            if remoteStatus = "trial_active"
+                return true
+            end if
+            if remoteStatus = "trial_expired"
+                return showUnlockGate()
+            end if
+        end if
+
+        ' Fail open while the local 7-day trial is still active.
+        if localTrialActive() then return true
+
+        return showUnlockGate()
+    end function
+
+    function showUnlockGate() as boolean
+        group = CreateObject("roSGNode", "UnlockScreen")
+        m.global.sceneManager.callFunc("pushScene", group)
+        port = CreateObject("roMessagePort")
+        group.observeField("unlocked", port)
+        group.observeField("backPressed", port)
+
+        while true
+            msg = wait(0, port)
+            if type(msg) = "roSGNodeEvent"
+                if msg.getField() = "unlocked" and group.unlocked = true
+                    persistUnlocked()
+                    m.global.sceneManager.callFunc("popScene")
+                    return true
+                end if
+                if msg.getField() = "backPressed"
+                    return false
+                end if
+            end if
+        end while
+
+        return false
+    end function
+end namespace

@@ -5,6 +5,21 @@ import "pkg:/source/utils/misc.bs"
 sub init()
     group = m.global.sceneManager.callFunc("getActiveScene")
     group.lastFocus = m.top
+    m.top.observeField("itemFocused", "onPlaylistItemFocused")
+end sub
+
+sub onPlaylistItemFocused()
+    updateOptionsFocusHighlight()
+end sub
+
+sub updateOptionsFocusHighlight()
+    if not isValid(m.top.content) then return
+    for i = 0 to m.top.content.getChildCount() - 1
+        item = m.top.content.getChild(i)
+        if isValid(item)
+            item.optionsFocused = (m.top.optionsButtonFocused = true and i = m.top.itemFocused)
+        end if
+    end for
 end sub
 
 sub getData()
@@ -61,7 +76,24 @@ end sub
 function onKeyEvent(key as string, press as boolean) as boolean
     if not press then return false
 
+    if isStringEqual(key, KeyCode.RIGHT)
+        m.top.optionsButtonFocused = true
+        updateOptionsFocusHighlight()
+        return true
+    end if
+
+    if isStringEqual(key, KeyCode.LEFT) and m.top.optionsButtonFocused = true
+        m.top.optionsButtonFocused = false
+        updateOptionsFocusHighlight()
+        return true
+    end if
+
     if isStringEqual(key, KeyCode.OK)
+        if m.top.optionsButtonFocused = true
+            m.top.optionsRequested = not m.top.optionsRequested
+            return true
+        end if
+
         if shouldShowResumePopup()
             displayItemPlaybackOptions()
         else

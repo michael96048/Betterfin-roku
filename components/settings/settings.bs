@@ -8,6 +8,8 @@ import "pkg:/source/utils/config.bs"
 import "pkg:/source/utils/deviceCapabilities.bs"
 import "pkg:/source/utils/misc.bs"
 import "pkg:/source/utils/autoQuality.bs"
+import "pkg:/source/utils/betterfinTrial.bs"
+import "pkg:/source/utils/deviceProfiles.bs"
 
 sub init()
     m.top.optionsAvailable = false
@@ -340,6 +342,9 @@ sub settingSelected()
         if isStringEqual(selectedItem.type, SettingType.SLIDER)
             m.slider.setFocus(true)
         end if
+        if isStringEqual(selectedItem.type, SettingType.ACTION)
+            handleSettingsAction(selectedItem.settingName)
+        end if
         if isStringEqual(selectedItem.type, SettingType.ABOUT)
             m.global.sceneManager.callFunc("standardDialog", tr("About Betterfin"), {
                 data: [
@@ -528,3 +533,57 @@ function onKeyEvent(key as string, press as boolean) as boolean
 
     return false
 end function
+
+sub handleSettingsAction(settingName as string)
+    if isStringEqual(settingName, "customizeHomeRows")
+        group = CreateObject("roSGNode", "CustomizeHomeRows")
+        m.global.sceneManager.callFunc("pushScene", group)
+        return
+    end if
+
+    if isStringEqual(settingName, "reportProblem")
+        group = CreateObject("roSGNode", "FeedbackScreen")
+        m.global.sceneManager.callFunc("pushScene", group)
+        return
+    end if
+
+    if isStringEqual(settingName, "trialStatus")
+        buttons = [tr("OK")]
+        if not betterfinTrial.isLocallyUnlocked()
+            buttons = [tr("Redeem Unlock Code"), tr("OK")]
+        end if
+        m.global.sceneManager.callFunc("optionDialog", "trialStatus", tr("Free Trial / Unlock"), [betterfinTrial.statusLabel()], buttons, { id: "trial" })
+        return
+    end if
+
+    if isStringEqual(settingName, "setProfilePin")
+        dialog = CreateObject("roSGNode", "StandardKeyboardDialog")
+        dialog.title = tr("Set Profile PIN")
+        dialog.keyboardDomain = "generic"
+        dialog.buttons = [tr("Save"), tr("Cancel")]
+        dialog.observeField("buttonSelected", "onProfilePinSaved")
+        m.pinDialog = dialog
+        m.top.getScene().dialog = dialog
+        return
+    end if
+
+    if isStringEqual(settingName, "clearProfilePin")
+        deviceProfiles.savePin(m.global.session.user.id, "")
+        m.global.sceneManager.callFunc("standardDialog", tr("PIN Cleared"), {
+            data: ["<p>" + tr("The PIN for this profile was removed from this Roku.") + "</p>"]
+        })
+    end if
+end sub
+
+sub onProfilePinSaved()
+    if not isValid(m.pinDialog) then return
+    if m.pinDialog.buttonSelected = 0
+        pin = (m.pinDialog.text ?? "").Trim()
+        if Len(pin) = 4
+            deviceProfiles.savePin(m.global.session.user.id, pin)
+        end if
+    end if
+    m.pinDialog.close = true
+    m.pinDialog = invalid
+    m.settingsMenu.setFocus(true)
+end sub

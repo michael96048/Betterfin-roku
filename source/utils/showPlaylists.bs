@@ -11,6 +11,7 @@ import "pkg:/source/enums/ItemType.bs"
 import "pkg:/source/utils/clientPrefs.bs"
 import "pkg:/source/utils/config.bs"
 import "pkg:/source/utils/misc.bs"
+import "pkg:/source/utils/showShuffleHistory.bs"
 
 namespace showPlaylists
     const PREFS_ID = "betterfinshowplaylists"
@@ -402,21 +403,15 @@ namespace showPlaylists
     end function
 
     function lastPlayedSeconds(episode as object, nowSeconds = 0 as integer) as integer
-        raw = chainLookup(episode, "UserData.LastPlayedDate")
-        if isValidAndNotEmpty(raw)
-            playedAt = CreateObject("roDateTime")
-            playedAt.FromISO8601String(raw)
-            parsedSeconds = playedAt.AsSeconds()
-            if parsedSeconds > 0 then return parsedSeconds
+        if nowSeconds < 0 then nowSeconds = 0
+        ' Show-Shuffle uses only its own recently-shuffled timestamps.
+        ' Jellyfin watched status and resume position are ignored here.
+        episodeId = episode.LookupCI("Id")
+        if not isValidAndNotEmpty(episodeId)
+            episodeId = episode.LookupCI("id")
         end if
-
-        ' Played episodes with a missing or unreadable LastPlayedDate still count as
-        ' recently played so a fully watched show stays on the cooldown fallback path.
-        if episodeWasPlayed(episode)
-            if nowSeconds > 0 then return nowSeconds
-            return CreateObject("roDateTime").AsSeconds()
-        end if
-
+        shuffledAt = showShuffleHistory.shuffledAt(episodeId ?? "")
+        if shuffledAt > 0 then return shuffledAt
         return 0
     end function
 

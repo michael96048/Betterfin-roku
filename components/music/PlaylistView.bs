@@ -37,6 +37,7 @@ sub init()
     m.playlist.focusBitmapBlendColor = chainLookupReturn(m.global.session, "user.settings.colorCursor", ColorPalette.HIGHLIGHT)
 
     m.playlist.observeField("doneLoading", "onDoneLoading")
+    m.playlist.observeField("optionsRequested", "onPlaylistOptionsRequested")
 end sub
 
 ' Setup playback buttons, default to Play button selected
@@ -377,6 +378,17 @@ function onKeyEvent(key as string, press as boolean) as boolean
     end if
 
     if key = "options"
+        return openPlaylistItemOptions()
+    end if
+
+    return false
+end function
+
+sub onPlaylistOptionsRequested()
+    openPlaylistItemOptions()
+end sub
+
+function openPlaylistItemOptions() as boolean
         selectedItem = m.playlist.content.getChild(m.playlist.itemFocused)
         if not isValid(selectedItem) then return true
 
@@ -418,9 +430,6 @@ function onKeyEvent(key as string, press as boolean) as boolean
 
         confirmPlaylistAccess(playlistId, selectedItem.LookupCI("id"), selectedItem.LookupCI("title"), selectedItem.LookupCI("PlaylistItemId") ?? "", selectedItem.LookupCI("SeriesId") ?? "", selectedItem.LookupCI("type") ?? "")
         return true
-    end if
-
-    return false
 end function
 
 sub enterEpisodeListFullScreen()

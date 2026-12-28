@@ -5,6 +5,7 @@ import "pkg:/source/enums/KeyCode.bs"
 import "pkg:/source/enums/TaskControl.bs"
 import "pkg:/source/api/Image.bs"
 import "pkg:/source/utils/config.bs"
+import "pkg:/source/utils/homeRowsConfig.bs"
 import "pkg:/source/utils/misc.bs"
 import "pkg:/source/utils/recommendations.bs"
 
@@ -94,6 +95,11 @@ sub processUserSections()
 
     sessionUser = m.global.session.user
 
+    if homeRowsConfig.hasCustomRows()
+        processCustomHomeRows()
+        return
+    end if
+
     ' calculate expected row count by processing homesections
     for i = 0 to 7
         userSection = sessionUser.settings["homesection" + i.toStr()]
@@ -158,6 +164,40 @@ sub processUserSections()
     end if
 
     ' Start the timer for creating the content rows before we set the cursor size
+    m.loadingTimer.control = "start"
+end sub
+
+sub processCustomHomeRows()
+    m.expectedRowCount = 0
+    m.processedRowCount = 0
+    loadedSections = 0
+
+    for each sectionName in homeRowsConfig.visibleSectionIds()
+        if sectionName = "latestmedia"
+            m.filteredLatest = filterNodeArray(m.libraryData, "id", m.global.session.user.configuration.LatestItemsExcludes)
+            for each latestLibrary in m.filteredLatest
+                if latestLibrary.collectionType <> "boxsets" and latestLibrary.collectionType <> "livetv" and latestLibrary.json.CollectionType <> "Program"
+                    m.expectedRowCount++
+                end if
+            end for
+        else
+            m.expectedRowCount++
+        end if
+    end for
+
+    for each sectionName in homeRowsConfig.visibleSectionIds()
+        if addHomeSection(sectionName) then loadedSections++
+        if not m.global.app_loaded and loadedSections = 2
+            m.top.signalBeacon("AppLaunchComplete")
+            m.global.app_loaded = true
+        end if
+    end for
+
+    if loadedSections = 0
+        m.overhang.callFunc("highlightUser")
+        m.overhang.setfocus(true)
+    end if
+
     m.loadingTimer.control = "start"
 end sub
 
@@ -269,6 +309,11 @@ end sub
 ' @param {string} sectionType - Type of section to add
 ' @return {boolean} indicating if the section was handled
 function addHomeSection(sectionType as string) as boolean
+    if sectionType = "recommended"
+        createRecommendedRow()
+        return true
+    end if
+
     ' Poster size library items
     if sectionType = "livetv"
         createLiveTVRow()

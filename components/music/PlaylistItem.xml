@@ -19,10 +19,14 @@
 
       <Text id="position" height="60" horizAlign="right" vertAlign="center" font="font:SmallBoldSystemFont" width="150" />
       <Text id="tracklength" height="60" horizAlign="right" vertAlign="center" font="font:SmallBoldSystemFont" width="150" />
-      <Poster id="itemOptions" uri="pkg:/images/icons/dotDotDot.png" width="36" height="36" translation="[0, 17]" />
+      <Group id="itemOptionsGroup">
+        <Rectangle id="itemOptionsFocus" width="48" height="48" color="0x00000000" translation="[-6, 11]" />
+        <Poster id="itemOptions" uri="pkg:/images/icons/dotDotDot.png" width="36" height="36" translation="[0, 17]" />
+      </Group>
     </LayoutGroup>
   </children>
   <interface>
     <field id="itemContent" type="node" onChange="itemContentChanged" />
+    <field id="optionsFocused" type="boolean" value="false" onChange="onOptionsFocusedChanged" />
   </interface>
 </component>

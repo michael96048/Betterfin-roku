@@ -1,4 +1,5 @@
 import "pkg:/source/enums/ImageType.bs"
+import "pkg:/source/utils/deviceProfiles.bs"
 import "pkg:/source/utils/misc.bs"
 import "pkg:/source/utils/showPlaylists.bs"
 
@@ -38,6 +39,23 @@ function LoginFlow()
     serverVersion = ServerInfo().LookupCI("version")
     if isValidAndNotEmpty(serverVersion)
         ServerVersionCheck(serverVersion)
+    end if
+
+    if deviceProfiles.shouldShowOnLaunch() and m.whosWatchingHandled <> true
+        selectedProfile = CreateWhosWatchingGroup()
+        m.whosWatchingHandled = true
+        if selectedProfile = "backPressed"
+            return false
+        else if selectedProfile = "addProfile"
+            unset_setting("active_user")
+        else if isValidAndNotEmpty(selectedProfile)
+            selectedProfileData = deviceProfiles.profileById(selectedProfile)
+            if isValid(selectedProfileData) and isValidAndNotEmpty(selectedProfileData.serverUrl)
+                set_setting("server", selectedProfileData.serverUrl)
+                session.server.UpdateURL(selectedProfileData.serverUrl)
+            end if
+            set_setting("active_user", selectedProfile)
+        end if
     end if
 
     activeUser = get_setting("active_user")
@@ -215,9 +233,41 @@ function LoginFlow()
     end if
 
     LoadUserAbilities()
+    deviceProfiles.rememberCurrentUser()
     m.global.sceneManager.callFunc("clearScenes")
 
     return true
+end function
+
+function CreateWhosWatchingGroup() as string
+    group = CreateObject("roSGNode", "WhosWatching")
+    group.profiles = deviceProfiles.listSignedInProfiles()
+    m.global.sceneManager.callFunc("pushScene", group)
+
+    port = CreateObject("roMessagePort")
+    group.observeField("selectedUserId", port)
+    group.observeField("addProfile", port)
+    group.observeField("backPressed", port)
+
+    while true
+        msg = wait(0, port)
+        if type(msg) = "roSGNodeEvent"
+            if msg.getField() = "selectedUserId" and isValidAndNotEmpty(group.selectedUserId)
+                selected = group.selectedUserId
+                m.global.sceneManager.callFunc("popScene")
+                return selected
+            end if
+            if msg.getField() = "addProfile" and group.addProfile = true
+                m.global.sceneManager.callFunc("popScene")
+                return "addProfile"
+            end if
+            if msg.getField() = "backPressed"
+                return "backPressed"
+            end if
+        end if
+    end while
+
+    return "backPressed"
 end function
 
 sub ServerVersionCheck(systemVersion as string)
@@ -651,6 +701,7 @@ function CreateHomeGroup()
     sidepanel.observeField("closeSidePanel", m.port)
     new_options = []
     options_buttons = [
+        { "title": "Who's watching?", "id": "whos_watching" },
         { "title": "Change user", "id": "change_user" },
         { "title": "Change server", "id": "change_server" },
         { "title": "Sign out", "id": "sign_out" }

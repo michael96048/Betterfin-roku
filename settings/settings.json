@@ -16,6 +16,25 @@
         "settingName": "global.rememberme",
         "type": "bool",
         "default": "true"
+      },
+      {
+        "title": "Who's watching?",
+        "description": "Show a profile picker on launch when two or more accounts have signed in on this Roku. Only profiles saved on this device are listed.",
+        "settingName": "global.whosWatching",
+        "type": "bool",
+        "default": "true"
+      },
+      {
+        "title": "Set Profile PIN",
+        "description": "Set an optional 4-digit PIN for the signed-in profile on this Roku.",
+        "settingName": "setProfilePin",
+        "type": "action"
+      },
+      {
+        "title": "Clear Profile PIN",
+        "description": "Remove the PIN lock for the signed-in profile on this Roku.",
+        "settingName": "clearProfilePin",
+        "type": "action"
       }
     ]
   },
@@ -1525,6 +1544,24 @@
         ]
       }
     ]
+  },
+  {
+    "title": "Customize Home Rows",
+    "description": "Reorder Home rows and show or hide Continue Watching, Next Up, Pinned Playlists, Recommended For You, Libraries, and other rows for this user.",
+    "settingName": "customizeHomeRows",
+    "type": "action"
+  },
+  {
+    "title": "Report a Problem / Suggest a Feature",
+    "description": "Send a bug report or feature suggestion. No personal information, server details, or watch history will ever be transmitted.",
+    "settingName": "reportProblem",
+    "type": "action"
+  },
+  {
+    "title": "Free Trial / Unlock",
+    "description": "See free trial status or redeem a single-use unlock code.",
+    "settingName": "trialStatus",
+    "type": "action"
   },
   {
     "title": "About",

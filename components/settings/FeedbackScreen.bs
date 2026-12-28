@@ -1,0 +1,122 @@
+import "pkg:/source/enums/KeyCode.bs"
+import "pkg:/source/utils/misc.bs"
+
+sub init()
+    m.top.optionsAvailable = false
+    m.typeList = m.top.findNode("typeList")
+    m.keyboard = m.top.findNode("keyboard")
+    m.diagnosticsList = m.top.findNode("diagnosticsList")
+    m.buttons = m.top.findNode("buttons")
+    m.status = m.top.findNode("status")
+
+    typeContent = CreateObject("roSGNode", "ContentNode")
+    bug = typeContent.createChild("ContentNode")
+    bug.title = tr("Bug / Crash Report")
+    feature = typeContent.createChild("ContentNode")
+    feature.title = tr("Feature Suggestion")
+    m.typeList.content = typeContent
+    m.typeList.checkedItem = 0
+
+    diagnostics = CreateObject("roSGNode", "ContentNode")
+    attach = diagnostics.createChild("ContentNode")
+    attach.title = tr("Attach safe non-personal diagnostics")
+    m.diagnosticsList.content = diagnostics
+    m.diagnosticsList.checkedItem = -1
+
+    m.keyboard.textEditBox.voiceEnabled = true
+    m.keyboard.textEditBox.voiceEntryType = "generic"
+    m.keyboard.textEditBox.hintText = tr("Describe the problem or idea")
+
+    buttons = CreateObject("roSGNode", "ContentNode")
+    submit = buttons.createChild("ContentNode")
+    submit.title = tr("Submit")
+    m.buttons.content = buttons
+
+    m.feedbackTask = CreateObject("roSGNode", "BetterfinApiTask")
+    m.feedbackTask.observeField("done", "onFeedbackDone")
+
+    m.typeList.setFocus(true)
+end sub
+
+sub submitFeedback()
+    message = (m.keyboard.text ?? "").Trim()
+    if message = ""
+        m.status.text = tr("Enter a message before submitting.")
+        return
+    end if
+
+    feedbackType = "bug"
+    if m.typeList.checkedItem = 1 then feedbackType = "feature"
+
+    payload = {
+        type: feedbackType,
+        platform: "roku",
+        message: message
+    }
+
+    if m.diagnosticsList.checkedItem = 0
+        device = CreateObject("roDeviceInfo")
+        payload.appVersion = m.global.app.displayVersion
+        osVersion = device.GetOSVersion()
+        payload.osVersion = StrI(osVersion.major).Trim() + "." + StrI(osVersion.minor).Trim() + "." + StrI(osVersion.revision).Trim()
+        payload.deviceModel = device.GetModelDisplayName()
+        payload.errorCode = m.top.errorCode
+    end if
+
+    m.status.text = tr("Sending...")
+    m.feedbackTask.action = "feedback"
+    m.feedbackTask.payload = payload
+    m.feedbackTask.done = false
+    m.feedbackTask.control = "RUN"
+end sub
+
+sub onFeedbackDone()
+    result = m.feedbackTask.result
+    if isValid(result) and result.ok = true
+        m.status.text = tr("Thank you. Your message was sent.")
+        return
+    end if
+    m.status.text = tr("Betterfin could not send that message. Please try again.")
+end sub
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    if not press then return false
+
+    if key = KeyCode.DOWN
+        if m.typeList.hasFocus()
+            m.keyboard.setFocus(true)
+            return true
+        else if m.keyboard.isInFocusChain()
+            m.diagnosticsList.setFocus(true)
+            return true
+        else if m.diagnosticsList.hasFocus()
+            m.buttons.setFocus(true)
+            return true
+        end if
+    end if
+
+    if key = KeyCode.UP
+        if m.buttons.hasFocus()
+            m.diagnosticsList.setFocus(true)
+            return true
+        else if m.diagnosticsList.hasFocus()
+            m.keyboard.setFocus(true)
+            return true
+        else if m.keyboard.isInFocusChain()
+            m.typeList.setFocus(true)
+            return true
+        end if
+    end if
+
+    if key = KeyCode.OK and m.buttons.hasFocus()
+        submitFeedback()
+        return true
+    end if
+
+    if key = KeyCode.BACK
+        m.global.sceneManager.callFunc("popScene")
+        return true
+    end if
+
+    return false
+end function

@@ -1,0 +1,83 @@
+' Central Betterfin service URL. Change this one constant to move the API
+' to a custom domain before v1.0.0.
+import "pkg:/source/utils/misc.bs"
+
+const BETTERFIN_API_BASE_URL = "https://betterfin-api.garner6583.workers.dev"
+
+function betterfinApiUrl(path as string) as string
+    baseUrl = BETTERFIN_API_BASE_URL
+    if Right(baseUrl, 1) = "/"
+        baseUrl = Left(baseUrl, Len(baseUrl) - 1)
+    end if
+    if Left(path, 1) <> "/"
+        path = "/" + path
+    end if
+    return baseUrl + path
+end function
+
+function betterfinApiPostJson(path as string, body as object) as object
+    result = {
+        ok: false,
+        offline: false,
+        code: 0,
+        body: invalid
+    }
+
+    req = CreateObject("roUrlTransfer")
+    if not isValid(req)
+        result.offline = true
+        return result
+    end if
+
+    req.SetUrl(betterfinApiUrl(path))
+    req.SetCertificatesFile("common:/certs/ca-bundle.crt")
+    req.AddHeader("Content-Type", "application/json")
+    req.SetMessagePort(CreateObject("roMessagePort"))
+
+    if not req.AsyncPostFromString(FormatJson(body))
+        result.offline = true
+        return result
+    end if
+
+    resp = wait(15000, req.GetMessagePort())
+    if type(resp) <> "roUrlEvent"
+        result.offline = true
+        return result
+    end if
+
+    code = resp.GetResponseCode()
+    result.code = code
+    if code < 0
+        result.offline = true
+        return result
+    end if
+
+    raw = resp.GetString()
+    if isValid(raw) and raw <> ""
+        result.body = ParseJson(raw)
+    end if
+
+    result.ok = (code >= 200 and code <= 299)
+    return result
+end function
+
+function betterfinDeviceHash() as string
+    deviceInfo = CreateObject("roDeviceInfo")
+    clientId = ""
+    if isValid(deviceInfo)
+        clientId = deviceInfo.GetChannelClientId()
+    end if
+    if not isValid(clientId) then clientId = ""
+
+    digest = CreateObject("roEVPDigest")
+    digest.Setup("sha256")
+    digest.Update(clientId + ":betterfin-roku-v1")
+    return LCase(digest.Final())
+end function
+
+function betterfinSha256(value as string) as string
+    digest = CreateObject("roEVPDigest")
+    digest.Setup("sha256")
+    digest.Update(value)
+    return LCase(digest.Final())
+end function

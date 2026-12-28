@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="CustomizeHomeRows" extends="JFScreen">
+  <children>
+    <Label text="Customize Home Rows" translation="[120, 120]" width="1600" height="60" font="font:LargeBoldSystemFont" />
+    <Label text="OK toggles show or hide. Left and Right move the focused row. Back saves." translation="[120, 190]" width="1600" height="50" font="font:SmallSystemFont" />
+    <LabelList id="rowList" translation="[120, 270]" itemSize="[1200, 60]" numRows="10" />
+  </children>
+</component>

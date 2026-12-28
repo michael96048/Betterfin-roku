@@ -1,0 +1,136 @@
+import "pkg:/source/utils/betterfinApi.bs"
+import "pkg:/source/utils/config.bs"
+import "pkg:/source/utils/misc.bs"
+
+namespace deviceProfiles
+    const REGISTRY_SECTION = "Jellyfin"
+    const KEY_PROFILES = "betterfin.deviceProfiles"
+    const KEY_WHOS_WATCHING = "global.whosWatching"
+    const KEY_PIN_PREFIX = "betterfin.pin."
+
+    function loadProfiles() as object
+        raw = get_setting(KEY_PROFILES, "[]")
+        parsed = ParseJson(raw)
+        if type(parsed) = "roArray" or type(parsed) = "Array"
+            return parsed
+        end if
+        return []
+    end function
+
+    sub saveProfiles(profiles as object)
+        set_setting(KEY_PROFILES, FormatJson(profiles))
+    end sub
+
+    function findProfileIndex(profiles as object, userId as string) as integer
+        if not isValid(profiles) then return -1
+        for i = 0 to profiles.count() - 1
+            if isStringEqual(profiles[i].id, userId)
+                return i
+            end if
+        end for
+        return -1
+    end function
+
+    sub rememberCurrentUser()
+        userId = chainLookupReturn(m.global, "session.user.id", "")
+        username = chainLookupReturn(m.global, "session.user.name", "")
+        serverId = chainLookupReturn(m.global, "session.server.id", "")
+        serverUrl = chainLookupReturn(m.global, "session.server.url", "")
+        if not isValidAndNotEmpty(userId) or not isValidAndNotEmpty(username) then return
+
+        profiles = loadProfiles()
+        entry = {
+            id: userId,
+            username: username,
+            serverId: serverId,
+            serverUrl: serverUrl
+        }
+
+        index = findProfileIndex(profiles, userId)
+        if index >= 0
+            profiles[index] = entry
+        else
+            profiles.push(entry)
+        end if
+        saveProfiles(profiles)
+    end sub
+
+    function listSignedInProfiles() as object
+        ' Only accounts that previously signed in on THIS Roku.
+        profiles = loadProfiles()
+        visible = []
+        for each profile in profiles
+            userId = profile.LookupCI("id")
+            if not isValidAndNotEmpty(userId) then continue for
+            token = registry_read("token", userId)
+            username = registry_read("username", userId)
+            if isValidAndNotEmpty(token) and isValidAndNotEmpty(username)
+                visible.push({
+                    id: userId,
+                    username: username,
+                    serverId: registry_read("serverId", userId) ?? profile.LookupCI("serverId") ?? "",
+                    serverUrl: profile.LookupCI("serverUrl") ?? ""
+                })
+            end if
+        end for
+        return visible
+    end function
+
+    function profileById(userId as string) as object
+        for each profile in listSignedInProfiles()
+            if isStringEqual(profile.id, userId) then return profile
+        end for
+        return invalid
+    end function
+
+    function shouldShowOnLaunch() as boolean
+        enabled = get_setting(KEY_WHOS_WATCHING, "true")
+        if enabled = "false" then return false
+        return listSignedInProfiles().count() >= 2
+    end function
+
+    sub removeProfileFromDevice(userId as string)
+        if not isValidAndNotEmpty(userId) then return
+
+        registry_delete("token", userId)
+        registry_delete("username", userId)
+        registry_delete("serverId", userId)
+        unset_setting(KEY_PIN_PREFIX + userId)
+
+        remaining = []
+        for each profile in loadProfiles()
+            if not isStringEqual(profile.LookupCI("id"), userId)
+                remaining.push(profile)
+            end if
+        end for
+        saveProfiles(remaining)
+
+        if isStringEqual(get_setting("active_user", ""), userId)
+            unset_setting("active_user")
+        end if
+    end sub
+
+    function pinHash(userId as string, pin as string) as string
+        return betterfinSha256(userId + ":" + pin + ":betterfin-pin-v1")
+    end function
+
+    function hasPin(userId as string) as boolean
+        stored = get_setting(KEY_PIN_PREFIX + userId, "")
+        return isValidAndNotEmpty(stored)
+    end function
+
+    function verifyPin(userId as string, pin as string) as boolean
+        stored = get_setting(KEY_PIN_PREFIX + userId, "")
+        if not isValidAndNotEmpty(stored) then return true
+        return stored = pinHash(userId, pin)
+    end function
+
+    sub savePin(userId as string, pin as string)
+        if not isValidAndNotEmpty(userId) then return
+        if not isValidAndNotEmpty(pin)
+            unset_setting(KEY_PIN_PREFIX + userId)
+            return
+        end if
+        set_setting(KEY_PIN_PREFIX + userId, pinHash(userId, pin))
+    end sub
+end namespace

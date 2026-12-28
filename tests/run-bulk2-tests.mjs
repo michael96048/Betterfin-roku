@@ -495,8 +495,8 @@ const seriesDetailsSource = read("components/tvshows/TVSeriesDetails.bs");
 assert(!movieDetailsSource.includes("watchState."), "Movie details route watch-state actions through Main");
 assert(!seriesDetailsSource.includes("watchState."), "Series details route watch-state actions through Main");
 
-assert(read("manifest").includes("build_version=13"), "manifest build version is 13");
-assert(read("source/utils/globals.bs").includes('displayVersion: "0.1.0-beta.4"'), "About screen displays 0.1.0-beta.4");
+assert(read("manifest").includes("build_version=14"), "manifest build version is 14");
+assert(read("source/utils/globals.bs").includes('displayVersion: "0.1.0-beta.5"'), "About screen displays 0.1.0-beta.5");
 assert(read("settings/settings.json").includes(`"settingName": "playback.autoQuality",
             "type": "bool",
             "default": "true"`), "Auto Quality defaults to enabled");
@@ -835,6 +835,26 @@ assert(read("source/static/whatsNew/0.1.10.json").includes("0.1.0-beta.1"), "Wha
 assert(read("source/static/whatsNew/0.1.11.json").includes("0.1.0-beta.2"), "What's New includes the beta.2 notes");
 assert(read("source/static/whatsNew/0.1.12.json").includes("0.1.0-beta.3"), "What's New includes the beta.3 notes");
 assert(read("source/static/whatsNew/0.1.13.json").includes("0.1.0-beta.4"), "What's New includes the beta.4 notes");
+assert(read("source/static/whatsNew/0.1.14.json").includes("0.1.0-beta.5"), "What's New includes the beta.5 notes");
+assert(read("source/utils/betterfinApi.bs").includes('const BETTERFIN_API_BASE_URL = "https://betterfin-api.garner6583.workers.dev"'), "Betterfin API base URL is a single central constant");
+assert(read("source/utils/betterfinApi.bs").includes('GetChannelClientId()'), "device hash uses GetChannelClientId");
+assert(read("source/utils/betterfinApi.bs").includes(":betterfin-roku-v1"), "device hash salts the channel client id");
+assert(read("components/music/PlaylistItems.bs").includes("optionsButtonFocused"), "playlist rows can focus the 3-dot options button");
+assert(read("components/music/PlaylistItem.bs").includes("ItemType.SERIES"), "playlist series rows hide empty runtime labels");
+assert(read("components/video/VideoPlayerView.bs").includes("Show-Shuffle must never write Jellyfin watch state"), "Show-Shuffle playback skips Jellyfin playstate reporting");
+assert(read("source/utils/showPlaylists.bs").includes("showShuffleHistory.shuffledAt"), "Show-Shuffle cooldown uses recently-shuffled timestamps");
+assert(read("components/ItemGrid/LoadVideoContentTask.bs").includes("api.MediaSegments.Get(video.id)"), "playback always queries the Media Segments API");
+assert(read("components/video/VideoPlayerView.bs").includes('tr("Skip Recap")'), "Skip Recap is labeled for recap segments");
+assert(read("components/video/VideoPlayerView.bs").includes('tr("Next Episode")'), "Outro segments offer Next Episode");
+assert(read("source/utils/deviceProfiles.bs").includes("listSignedInProfiles"), "Who's watching lists only device-local signed-in profiles");
+assert(!read("source/ShowScenes.bs").includes("GetPublicUsers()") || read("source/ShowScenes.bs").includes("CreateWhosWatchingGroup"), "Who's watching is available from the login flow");
+assert(read("components/profiles/WhosWatching.bs").includes("Add Profile / Sign In"), "Who's watching includes an Add Profile tile");
+assert(read("source/utils/homeRowsConfig.bs").includes("betterfin.homeRows"), "Home row customization is persisted per user");
+assert(read("components/settings/FeedbackScreen.xml").includes("No personal information, server details, or watch history will ever be transmitted."), "feedback screen shows the required privacy notice");
+assert(read("components/settings/FeedbackScreen.bs").includes("voiceEnabled = true"), "feedback entry supports Roku voice remote input");
+assert(read("PRIVACY.md").includes("one-way anonymous device hash"), "PRIVACY.md documents anonymous trial and unlock verification");
+assert(read("source/Main.bs").includes("betterfinTrial.ensureAccess()"), "startup checks trial or unlock status before login");
+assert(read("source/utils/betterfinTrial.bs").includes("rokuPayEntitlementUnlocked"), "Roku Pay entitlement hook is stubbed for v1.0.0");
 
 const keyboardSources = [
   "components/config/FormList.bs",

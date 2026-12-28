@@ -2931,5 +2931,37 @@
             <source>Starring</source>
             <translation>Starring</translation>
         </message>
+        <message>
+            <source>Skip Recap</source>
+            <translation>Skip Recap</translation>
+        </message>
+        <message>
+            <source>Next Episode</source>
+            <translation>Next Episode</translation>
+        </message>
+        <message>
+            <source>Who's watching?</source>
+            <translation>Who's watching?</translation>
+        </message>
+        <message>
+            <source>Add Profile / Sign In</source>
+            <translation>Add Profile / Sign In</translation>
+        </message>
+        <message>
+            <source>Remove from Who's watching</source>
+            <translation>Remove from Who's watching</translation>
+        </message>
+        <message>
+            <source>Redeem Unlock Code</source>
+            <translation>Redeem Unlock Code</translation>
+        </message>
+        <message>
+            <source>Report a Problem</source>
+            <translation>Report a Problem</translation>
+        </message>
+        <message>
+            <source>No personal information, server details, or watch history will ever be transmitted.</source>
+            <translation>No personal information, server details, or watch history will ever be transmitted.</translation>
+        </message>
     </context>
 </TS>

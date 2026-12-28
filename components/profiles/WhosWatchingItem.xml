@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="WhosWatchingItem" extends="Group">
+  <interface>
+    <field id="itemContent" type="node" onChange="onItemContentChanged" />
+  </interface>
+  <children>
+    <Rectangle id="background" width="1200" height="80" color="0x1B2433FF" />
+    <Label id="name" translation="[30, 18]" width="1140" height="44" font="font:MediumSystemFont" />
+  </children>
+</component>

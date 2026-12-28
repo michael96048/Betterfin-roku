@@ -76,7 +76,7 @@
       </LayoutGroup>
     </Rectangle>
 
-    <StandardButton id="skipSegment" visible="false" height="85" width="275" translation="[1500, 950]" />
+    <StandardButton id="skipSegment" visible="false" height="72" width="280" translation="[1540, 960]" />
 
     <Rectangle id="subtitleTimingButtons" height="120" width="560" translation="[100, 900]" visible="false">
       <Text id="subtitleSyncValue" translation="[10, 20]" />

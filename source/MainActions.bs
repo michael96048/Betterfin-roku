@@ -260,6 +260,10 @@ namespace MainAction
     sub playItem(item as dynamic, params = {} as object)
         if not isValid(item) then return
 
+        if chainLookupReturn(m.global, "showShufflePlayback", false)
+            item.startingPoint = 0
+        end if
+
         if not chainLookupReturn(params, "skipJumpPrompt", false)
             if maybePromptEpisodeJump(item, params)
                 return
