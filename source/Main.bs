@@ -162,6 +162,8 @@ sub Main (args as dynamic) as void
             onPlaySeriesFromStartEvent(msg)
         else if isNodeEvent(msg, "addShowToPlaylist")
             onAddShowToPlaylistEvent(msg)
+        else if isNodeEvent(msg, "openParentsGuide")
+            onOpenParentsGuideEvent(msg)
         else if isNodeEvent(msg, "shuffleShowPlaylist")
             onShuffleShowPlaylistEvent(msg)
         else if isNodeEvent(msg, "cancelShuffleShowPlaylist")

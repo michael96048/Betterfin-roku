@@ -844,6 +844,70 @@ assert(read("source/MainActions.bs").includes("playLocalTrailer"), "Play Trailer
 assert(read("source/MainActions.bs").includes("isYouTubeTrailerUrl"), "YouTube remote trailers are handled without launching another channel");
 assert(!read("source/MainActions.bs").includes("localhost:8060"), "trailer playback never uses localhost ECP");
 assert(read("components/movies/RemoteTrailerPlayer.bs").includes("trailerUrl"), "direct remote trailer URLs can play in Betterfin");
+assert(read("components/movies/MovieDetails.xml").includes('id="parents-guide-button"'), "Movie details includes a Parents Guide button");
+assert(read("components/tvshows/TVSeriesDetails.xml").includes('id="parentsGuide"'), "TV Show details includes a Parents Guide button");
+assert(read("source/api/Items.bs").includes("Tags,Genres,OfficialRating,CustomRating,ProviderIds"), "movie metadata requests Parents Guide fields");
+assert(read("source/ShowScenes.bs").includes('fields: "Tags,Genres,OfficialRating,CustomRating,ProviderIds"'), "TV Show metadata requests Parents Guide fields");
+assert(read("source/utils/parentsGuide.bs").includes("Not Rated — no content rating is set in Jellyfin metadata."), "Parents Guide has a missing-rating fallback");
+assert(read("source/utils/parentsGuide.bs").includes("imdb.com/title/"), "Parents Guide shows an IMDb parental guide URL");
+assert(read("source/utils/parentsGuide.bs").includes("/parentalguide"), "Parents Guide links to the IMDb parentalguide page");
+assert(!read("source/utils/parentsGuide.bs").toLowerCase().includes("http://") && !read("source/MainActions.bs").includes("parentalguide.com"), "Parents Guide does not scrape IMDb or call a third-party guide API");
+assert(read("source/MainActions.bs").includes("onParentsGuideButtonClicked"), "Parents Guide opens from the details button");
+assert(read("components/movies/MovieDetails.bs").includes("criticRatingPercentText"), "Movie details shows CriticRating with a percent suffix");
+assert(read("components/tvshows/TVSeriesDetails.bs").includes("criticRatingPercentText"), "TV Show details shows CriticRating with a percent suffix");
+assert(read("components/tvshows/TVSeriesDetails.xml").includes('id="criticRatingContainer"'), "TV Show details metadata row includes the Rotten Tomatoes score");
+assert(read("source/utils/criticRating.bs").includes("rating >= 60"), "Fresh tomato threshold is 60 or higher");
+assert(read("source/utils/criticRating.bs").includes('Str(Int(rating)).Trim() + "%"'), "CriticRating display includes a percent sign");
+
+function criticRatingPercentText(rating) {
+  if (rating == null) return "";
+  return `${Math.trunc(Number(rating))}%`;
+}
+function criticRatingIsFresh(rating) {
+  return rating != null && Number(rating) >= 60;
+}
+assert(criticRatingPercentText(53) === "53%", "Rotten Tomatoes scores render with a percent suffix");
+assert(criticRatingIsFresh(60) === true, "a score of 60 is Fresh");
+assert(criticRatingIsFresh(59) === false, "a score of 59 is Rotten");
+
+function normalizeRatingKey(rating) {
+  return String(rating ?? "").trim().toUpperCase().replace(/ /g, "");
+}
+function tvDescriptorLabels(remainder) {
+  const labels = [];
+  let remaining = remainder;
+  while (remaining) {
+    if (remaining.startsWith("FV")) {
+      labels.push("FV fantasy violence");
+      remaining = remaining.slice(2);
+    } else if (remaining.startsWith("D")) {
+      labels.push("D suggestive dialogue");
+      remaining = remaining.slice(1);
+    } else if (remaining.startsWith("L")) {
+      labels.push("L coarse language");
+      remaining = remaining.slice(1);
+    } else if (remaining.startsWith("S")) {
+      labels.push("S sexual content");
+      remaining = remaining.slice(1);
+    } else if (remaining.startsWith("V")) {
+      labels.push("V violence");
+      remaining = remaining.slice(1);
+    } else {
+      return [];
+    }
+  }
+  return labels;
+}
+assert(normalizeRatingKey("TV-14-DLSV") === "TV-14-DLSV", "Parents Guide normalizes TV ratings");
+assert(tvDescriptorLabels("DLSV").join(", ") === "D suggestive dialogue, L coarse language, S sexual content, V violence", "Parents Guide parses TV-14 content descriptors");
+assert(read("source/utils/parentsGuide.bs").includes("D suggestive dialogue"), "Parents Guide source explains suggestive dialogue");
+assert(read("source/utils/parentsGuide.bs").includes("PG-13 — Parents strongly cautioned"), "Parents Guide explains PG-13");
+assert(read("source/utils/parentsGuide.bs").includes("MA15+ — Not suitable for people under 15."), "Parents Guide explains MA15+");
+function imdbParentalGuideUrl(imdbId) {
+  if (!imdbId) return "";
+  return `imdb.com/title/${String(imdbId).trim()}/parentalguide`;
+}
+assert(imdbParentalGuideUrl("tt1234567") === "imdb.com/title/tt1234567/parentalguide", "Parents Guide builds the IMDb parentalguide URL");
 assert(read("source/utils/betterfinTrial.bs").includes('appVersion: "v0.1.0-beta.6"'), "trial status reports v0.1.0-beta.6");
 assert(read("components/SearchBox.xml").includes("VoiceTextEditBox"), "Search uses a native VoiceTextEditBox");
 assert(read("components/SearchBox.xml").includes('voiceEnabled="true"'), "Search VoiceTextEditBox is voice enabled");

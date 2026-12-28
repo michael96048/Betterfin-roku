@@ -1532,6 +1532,11 @@ sub onButtonSelectedEvent(msg)
         return
     end if
 
+    if isStringEqual(btn, "parents-guide-button")
+        MainAction.onParentsGuideButtonClicked(activeScene)
+        return
+    end if
+
     ' Toggle watched state
     if isStringEqual(btn, "watched-button")
         MainAction.onWatchedButtonClicked(activeScene)
@@ -2509,6 +2514,11 @@ function getPlayablePlaylistIndex(listData as object, selectedIndex as integer) 
 
     return 0
 end function
+
+sub onOpenParentsGuideEvent(msg)
+    activeScene = msg.getRoSGNode()
+    MainAction.onParentsGuideButtonClicked(activeScene)
+end sub
 
 sub onAddShowToPlaylistEvent(msg)
     activeScene = msg.getRoSGNode()

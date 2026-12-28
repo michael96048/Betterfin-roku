@@ -9,6 +9,7 @@ import "pkg:/source/utils/watchState.bs"
 import "pkg:/source/utils/showPlaylists.bs"
 import "pkg:/source/api/Items.bs"
 import "pkg:/source/utils/trailers.bs"
+import "pkg:/source/utils/parentsGuide.bs"
 
 namespace MainAction
     sub onPlayButtonClicked(activeScene as object)
@@ -139,6 +140,15 @@ namespace MainAction
         if isChainValid(activeScene, "lastFocus")
             activeScene.lastFocus.setFocus(true)
         end if
+    end sub
+
+    sub onParentsGuideButtonClicked(activeScene as object)
+        itemJson = chainLookup(activeScene, "itemContent.json")
+        lines = parentsGuideDialogLines(itemJson)
+        m.global.sceneManager.callFunc("standardDialog", tr("Parents Guide"), {
+            data: lines
+        })
+        restoreTrailerButtonFocus(activeScene)
     end sub
 
     sub onWatchedButtonClicked(activeScene as object)

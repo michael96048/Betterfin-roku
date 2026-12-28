@@ -218,7 +218,7 @@ function ItemMetaData(id as string)
     url = Substitute("Items/{0}", id)
     resp = APIRequest(url, {
         userid: m.global.session.user.id,
-        fields: "Chapters,Trickplay,RemoteTrailers,LocalTrailerCount"
+        fields: "Chapters,Trickplay,RemoteTrailers,LocalTrailerCount,Tags,Genres,OfficialRating,CustomRating,ProviderIds"
     })
     data = getJson(resp)
     if not isValidAndNotEmpty(data) then return invalid

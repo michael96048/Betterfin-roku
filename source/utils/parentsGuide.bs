@@ -1,0 +1,220 @@
+import "pkg:/source/utils/misc.bs"
+
+function parentsGuideNotRatedText() as string
+    return "Not Rated — no content rating is set in Jellyfin metadata."
+end function
+
+function normalizeRatingKey(rating as dynamic) as string
+    if not isValidAndNotEmpty(rating) then return ""
+    key = UCase(rating.Trim())
+    key = key.Replace(" ", "")
+    return key
+end function
+
+function officialRatingFromItem(itemJson as object) as string
+    if not isValid(itemJson) then return ""
+    rating = itemJson.LookupCI("OfficialRating")
+    if isValidAndNotEmpty(rating) then return rating.Trim()
+    return ""
+end function
+
+function customRatingFromItem(itemJson as object) as string
+    if not isValid(itemJson) then return ""
+    rating = itemJson.LookupCI("CustomRating")
+    if isValidAndNotEmpty(rating) then return rating.Trim()
+    return ""
+end function
+
+function explainContentRating(rating as dynamic) as string
+    key = normalizeRatingKey(rating)
+    if key = "" then return parentsGuideNotRatedText()
+
+    if key = "G"
+        return "G — General audiences. All ages admitted."
+    else if key = "PG"
+        return "PG — Parental guidance suggested. Some material may not be suitable for children."
+    else if key = "PG-13" or key = "PG13"
+        return "PG-13 — Parents strongly cautioned. Some material may be inappropriate for children under 13."
+    else if key = "R"
+        return "R — Restricted. Under 17 requires an accompanying parent or adult guardian."
+    else if key = "NC-17" or key = "NC17"
+        return "NC-17 — Adults only. No one 17 and under admitted."
+    else if key = "NR" or key = "UNRATED" or key = "NOTRATED" or key = "UR"
+        return "NR / Unrated — this title has no official content rating."
+    else if key = "TV-Y" or key = "TVY"
+        return "TV-Y — Appropriate for all children."
+    else if key = "TV-Y7-FV" or key = "TVY7FV" or key = "TV-Y7FV"
+        return "TV-Y7-FV — Directed to older children age 7 and above. Fantasy violence may be more intense."
+    else if key = "TV-Y7" or key = "TVY7"
+        return "TV-Y7 — Directed to older children age 7 and above."
+    else if key = "TV-G" or key = "TVG"
+        return "TV-G — Suitable for all ages."
+    else if key = "TV-PG" or key = "TVPG"
+        return "TV-PG — Parental guidance suggested. Some material may not be suitable for younger children."
+    else if key = "TV-14" or key = "TV14"
+        return "TV-14 — Parents strongly cautioned. May be unsuitable for children under 14."
+    else if key = "TV-MA" or key = "TVMA"
+        return "TV-MA — Mature audiences only. May be unsuitable for children under 17."
+    else if key = "U"
+        return "U — Suitable for all audiences."
+    else if key = "12A" or key = "12"
+        return "12A / 12 — Suitable for viewers age 12 and over. Younger children may need an accompanying adult."
+    else if key = "15"
+        return "15 — Suitable only for viewers age 15 and over."
+    else if key = "18"
+        return "18 — Suitable only for adults."
+    else if key = "14A"
+        return "14A — Suitable for viewers age 14 and over."
+    else if key = "18A"
+        return "18A — Suitable for viewers age 18 and over."
+    else if key = "M"
+        return "M — Mature. Recommended for mature audiences."
+    else if key = "MA15+" or key = "MA15"
+        return "MA15+ — Not suitable for people under 15."
+    else if key = "R18+" or key = "R18"
+        return "R18+ — Restricted to adults 18 and over."
+    end if
+
+    tvExplanation = explainTvRatingWithDescriptors(key)
+    if tvExplanation <> "" then return tvExplanation
+
+    return `${rating} — this rating is stored in Jellyfin metadata. Check local guidelines for its meaning.`
+end function
+
+function explainTvRatingWithDescriptors(key as string) as string
+    bases = ["TV-Y7-FV", "TV-Y7", "TV-MA", "TV-PG", "TV-14", "TV-G", "TV-Y"]
+    for each base in bases
+        if Left(key, Len(base)) = base
+            remainder = Mid(key, Len(base) + 1)
+            if Left(remainder, 1) = "-"
+                remainder = Mid(remainder, 2)
+            end if
+            descriptors = tvDescriptorLabels(remainder)
+            explanation = explainContentRating(base)
+            if descriptors.count() = 0
+                if remainder = "" then return explanation
+                return ""
+            end if
+            return explanation + " Content descriptors: " + descriptors.Join(", ") + "."
+        end if
+    end for
+    return ""
+end function
+
+function tvDescriptorLabels(remainder as string) as object
+    labels = []
+    if not isValidAndNotEmpty(remainder) then return labels
+
+    remaining = remainder
+    while remaining <> ""
+        if Left(remaining, 2) = "FV"
+            labels.push("FV fantasy violence")
+            remaining = Mid(remaining, 3)
+        else if Left(remaining, 1) = "D"
+            labels.push("D suggestive dialogue")
+            remaining = Mid(remaining, 2)
+        else if Left(remaining, 1) = "L"
+            labels.push("L coarse language")
+            remaining = Mid(remaining, 2)
+        else if Left(remaining, 1) = "S"
+            labels.push("S sexual content")
+            remaining = Mid(remaining, 2)
+        else if Left(remaining, 1) = "V"
+            labels.push("V violence")
+            remaining = Mid(remaining, 2)
+        else
+            return []
+        end if
+    end while
+
+    return labels
+end function
+
+function joinGuideList(values as object) as string
+    if not isValid(values) then return ""
+
+    parts = []
+    for each value in values
+        if isValidAndNotEmpty(value)
+            cleaned = value.Trim().Replace("<", "").Replace(">", "")
+            if cleaned <> ""
+                parts.push(cleaned)
+            end if
+        end if
+    end for
+
+    if parts.count() = 0 then return ""
+    return parts.Join(", ")
+end function
+
+function tagsFromItem(itemJson as object) as string
+    if not isValid(itemJson) then return ""
+    return joinGuideList(itemJson.LookupCI("Tags"))
+end function
+
+function genresFromItem(itemJson as object) as string
+    if not isValid(itemJson) then return ""
+    return joinGuideList(itemJson.LookupCI("Genres"))
+end function
+
+function imdbIdFromItem(itemJson as object) as string
+    if not isValid(itemJson) then return ""
+
+    providers = itemJson.LookupCI("ProviderIds")
+    if not isValid(providers) then return ""
+
+    imdbId = providers.LookupCI("Imdb")
+    if not isValidAndNotEmpty(imdbId) then return ""
+    return imdbId.Trim()
+end function
+
+function imdbParentalGuideUrl(imdbId as string) as string
+    if not isValidAndNotEmpty(imdbId) then return ""
+    return "imdb.com/title/" + imdbId.Trim() + "/parentalguide"
+end function
+
+function parentsGuideDialogLines(itemJson as object) as object
+    lines = []
+    lines.push("<header>Content Rating &amp; Guidance</header>")
+
+    officialRating = officialRatingFromItem(itemJson)
+    customRating = customRatingFromItem(itemJson)
+    displayRating = officialRating
+    if displayRating = ""
+        displayRating = customRating
+    end if
+
+    if displayRating = ""
+        lines.push("<p>" + parentsGuideNotRatedText() + "</p>")
+    else
+        lines.push("<p>" + explainContentRating(displayRating) + "</p>")
+        if customRating <> "" and officialRating <> "" and LCase(customRating) <> LCase(officialRating)
+            lines.push("<p>Custom rating: " + customRating.Replace("<", "").Replace(">", "") + " — " + explainContentRating(customRating) + "</p>")
+        end if
+    end if
+
+    lines.push("<header>Content Advisories &amp; Genres</header>")
+    tags = tagsFromItem(itemJson)
+    genres = genresFromItem(itemJson)
+    if tags = ""
+        lines.push("<p>Tags: none listed in Jellyfin metadata.</p>")
+    else
+        lines.push("<p>Tags: " + tags + "</p>")
+    end if
+    if genres = ""
+        lines.push("<p>Genres: none listed in Jellyfin metadata.</p>")
+    else
+        lines.push("<p>Genres: " + genres + "</p>")
+    end if
+
+    lines.push("<header>Full Scene-by-Scene Guide</header>")
+    imdbId = imdbIdFromItem(itemJson)
+    guideUrl = imdbParentalGuideUrl(imdbId)
+    if guideUrl = ""
+        lines.push("<p>No IMDb ID is set in Jellyfin metadata, so a community scene-by-scene guide link is unavailable.</p>")
+    else
+        lines.push("<p>View community scene-by-scene notes on your phone or computer at " + guideUrl + ". Betterfin does not scrape IMDb or call third-party guide services.</p>")
+    end if
+
+    return lines
+end function

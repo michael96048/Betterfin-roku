@@ -897,7 +897,8 @@ function CreateSeriesDetailsGroup(seriesID as string) as dynamic
         userId: m.global.session.user.id,
         enableImageTypes: `${ImageType.PRIMARY}, ${ImageType.BACKDROP}, ${ImageType.THUMB}`,
         imageTypeLimit: 1,
-        enableTotalRecordCount: false
+        enableTotalRecordCount: false,
+        fields: "Tags,Genres,OfficialRating,CustomRating,ProviderIds"
     })
 
     seriesData = CreateObject("roSGNode", "SeriesData")
@@ -929,6 +930,7 @@ function CreateSeriesDetailsGroup(seriesID as string) as dynamic
     ' watch for button presses
     group.observeField("playSeriesFromStart", m.port)
     group.observeField("addShowToPlaylist", m.port)
+    group.observeField("openParentsGuide", m.port)
     group.observeField("seasonSelected", m.port)
     group.observeField("quickPlayNode", m.port)
     seasonGrid = group.findNode("seasons")
