@@ -99,6 +99,17 @@ sub loadResults()
     m.searchAlphabox.translation = "[470, 85]"
 end sub
 
+sub focusSearchVoiceInput()
+    searchBox = m.top.findNode("SearchBox")
+    if isValid(searchBox)
+        searchBox.callFunc("focusVoiceSearch")
+        group = m.global.sceneManager.callFunc("getActiveScene")
+        if isValid(group)
+            group.lastFocus = searchBox.findNode("voiceSearchBox")
+        end if
+    end if
+end sub
+
 function onKeyEvent(key as string, press as boolean) as boolean
     m.searchAlphabox = m.top.findNode("search_Key")
     if isValid(m.searchAlphabox) and m.searchAlphabox.textEditBox.hasFocus()
@@ -115,9 +126,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
     if not press then return false
 
     if key = "left" and m.searchRow.isinFocusChain()
-        m.searchAlphabox.setFocus(true)
-        group = m.global.sceneManager.callFunc("getActiveScene")
-        group.lastFocus = m.searchAlphabox
+        focusSearchVoiceInput()
         return true
     else if key = "right" and m.searchRow.content <> invalid and m.searchRow.content.getChildCount() > 0
         m.searchRow.setFocus(true)
@@ -156,8 +165,7 @@ sub OnScreenShown()
         m.top.lastFocus.setFocus(true)
         group.lastFocus = m.top.lastFocus
     else
-        m.top.setFocus(true)
-        group.lastFocus = m.top
+        focusSearchVoiceInput()
     end if
 
     if isStringEqual(m.loadStatus, ViewLoadStatus.INIT)

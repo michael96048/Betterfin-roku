@@ -3,7 +3,9 @@ import "pkg:/source/utils/misc.bs"
 
 sub init()
     m.top.optionsAvailable = false
+    m.syncingMessageText = false
     m.typeList = m.top.findNode("typeList")
+    m.voiceMessageBox = m.top.findNode("voiceMessageBox")
     m.keyboard = m.top.findNode("keyboard")
     m.diagnosticsList = m.top.findNode("diagnosticsList")
     m.buttons = m.top.findNode("buttons")
@@ -23,9 +25,15 @@ sub init()
     m.diagnosticsList.content = diagnostics
     m.diagnosticsList.checkedItem = -1
 
+    m.voiceMessageBox.voiceEnabled = true
+    m.voiceMessageBox.voiceEntryType = "generic"
+    m.voiceMessageBox.hintText = tr("Describe the problem or idea")
+    m.voiceMessageBox.observeField("text", "onVoiceMessageText")
+
     m.keyboard.textEditBox.voiceEnabled = true
     m.keyboard.textEditBox.voiceEntryType = "generic"
     m.keyboard.textEditBox.hintText = tr("Describe the problem or idea")
+    m.keyboard.observeField("text", "onKeyboardMessageText")
 
     buttons = CreateObject("roSGNode", "ContentNode")
     submit = buttons.createChild("ContentNode")
@@ -38,8 +46,39 @@ sub init()
     m.typeList.setFocus(true)
 end sub
 
+sub onVoiceMessageText()
+    if m.syncingMessageText then return
+    m.syncingMessageText = true
+    if isValid(m.keyboard) and m.keyboard.text <> m.voiceMessageBox.text
+        m.keyboard.text = m.voiceMessageBox.text
+    end if
+    m.syncingMessageText = false
+end sub
+
+sub onKeyboardMessageText()
+    if m.syncingMessageText then return
+    m.syncingMessageText = true
+    if isValid(m.voiceMessageBox) and m.voiceMessageBox.text <> m.keyboard.text
+        m.voiceMessageBox.text = m.keyboard.text
+    end if
+    m.syncingMessageText = false
+end sub
+
+function currentFeedbackMessage() as string
+    voiceText = ""
+    keyboardText = ""
+    if isValid(m.voiceMessageBox) and isValid(m.voiceMessageBox.text)
+        voiceText = m.voiceMessageBox.text.Trim()
+    end if
+    if isValid(m.keyboard) and isValid(m.keyboard.text)
+        keyboardText = m.keyboard.text.Trim()
+    end if
+    if voiceText <> "" then return voiceText
+    return keyboardText
+end function
+
 sub submitFeedback()
-    message = (m.keyboard.text ?? "").Trim()
+    message = currentFeedbackMessage()
     if message = ""
         m.status.text = tr("Enter a message before submitting.")
         return
@@ -84,15 +123,18 @@ function onKeyEvent(key as string, press as boolean) as boolean
 
     if key = KeyCode.DOWN
         if m.typeList.hasFocus()
-            m.keyboard.setFocus(true)
+            m.voiceMessageBox.setFocus(true)
             return true
-        else if m.keyboard.isInFocusChain()
-            m.diagnosticsList.setFocus(true)
+        else if m.voiceMessageBox.hasFocus()
+            m.keyboard.setFocus(true)
+            m.keyboard.textEditBox.active = true
             return true
         else if m.diagnosticsList.hasFocus()
             m.buttons.setFocus(true)
             return true
         end if
+        ' Let the on-screen keyboard handle its own Down navigation.
+        return false
     end if
 
     if key = KeyCode.UP
@@ -103,6 +145,9 @@ function onKeyEvent(key as string, press as boolean) as boolean
             m.keyboard.setFocus(true)
             return true
         else if m.keyboard.isInFocusChain()
+            m.voiceMessageBox.setFocus(true)
+            return true
+        else if m.voiceMessageBox.hasFocus()
             m.typeList.setFocus(true)
             return true
         end if

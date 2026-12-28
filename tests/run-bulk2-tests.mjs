@@ -495,8 +495,8 @@ const seriesDetailsSource = read("components/tvshows/TVSeriesDetails.bs");
 assert(!movieDetailsSource.includes("watchState."), "Movie details route watch-state actions through Main");
 assert(!seriesDetailsSource.includes("watchState."), "Series details route watch-state actions through Main");
 
-assert(read("manifest").includes("build_version=14"), "manifest build version is 14");
-assert(read("source/utils/globals.bs").includes('displayVersion: "0.1.0-beta.5"'), "About screen displays 0.1.0-beta.5");
+assert(read("manifest").includes("build_version=15"), "manifest build version is 15");
+assert(read("source/utils/globals.bs").includes('displayVersion: "0.1.0-beta.6"'), "About screen displays 0.1.0-beta.6");
 assert(read("settings/settings.json").includes(`"settingName": "playback.autoQuality",
             "type": "bool",
             "default": "true"`), "Auto Quality defaults to enabled");
@@ -836,6 +836,14 @@ assert(read("source/static/whatsNew/0.1.11.json").includes("0.1.0-beta.2"), "Wha
 assert(read("source/static/whatsNew/0.1.12.json").includes("0.1.0-beta.3"), "What's New includes the beta.3 notes");
 assert(read("source/static/whatsNew/0.1.13.json").includes("0.1.0-beta.4"), "What's New includes the beta.4 notes");
 assert(read("source/static/whatsNew/0.1.14.json").includes("0.1.0-beta.5"), "What's New includes the beta.5 notes");
+assert(read("source/static/whatsNew/0.1.15.json").includes("0.1.0-beta.6"), "What's New includes the beta.6 notes");
+assert(read("source/utils/betterfinTrial.bs").includes('appVersion: "v0.1.0-beta.6"'), "trial status reports v0.1.0-beta.6");
+assert(read("components/SearchBox.xml").includes("VoiceTextEditBox"), "Search uses a native VoiceTextEditBox");
+assert(read("components/SearchBox.xml").includes('voiceEnabled="true"'), "Search VoiceTextEditBox is voice enabled");
+assert(read("components/search/SearchResults.bs").includes("focusVoiceSearch"), "Search focuses the voice text box on launch");
+assert(read("components/settings/FeedbackScreen.xml").includes("VoiceTextEditBox"), "Feedback uses a native VoiceTextEditBox");
+assert(read("components/settings/FeedbackScreen.xml").includes('voiceEnabled="true"'), "Feedback VoiceTextEditBox is voice enabled");
+assert(read("components/settings/FeedbackScreen.bs").includes('voiceEntryType = "generic"'), "Feedback voice entry uses the generic dictation domain");
 assert(read("source/utils/betterfinApi.bs").includes('const BETTERFIN_API_BASE_URL = "https://betterfin-api.garner6583.workers.dev"'), "Betterfin API base URL is a single central constant");
 assert(read("source/utils/betterfinApi.bs").includes('GetChannelClientId()'), "device hash uses GetChannelClientId");
 assert(read("source/utils/betterfinApi.bs").includes(":betterfin-roku-v1"), "device hash salts the channel client id");
