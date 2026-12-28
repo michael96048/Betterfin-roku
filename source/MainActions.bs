@@ -6,6 +6,8 @@ import "pkg:/source/enums/String.bs"
 import "pkg:/source/utils/misc.bs"
 import "pkg:/source/api/sdk.bs"
 import "pkg:/source/utils/watchState.bs"
+import "pkg:/source/utils/showPlaylists.bs"
+import "pkg:/source/api/Items.bs"
 
 namespace MainAction
     sub onPlayButtonClicked(activeScene as object)
@@ -458,12 +460,23 @@ namespace MainAction
         end if
     end sub
 
-    ' Remove item from playlist
-    sub removeItemFromPlaylist(playlistID as string, itemID as string)
-        if isValidAndNotEmpty(playlistID) and isValidAndNotEmpty(itemID)
-            api.playlists.Remove(playlistID, {
-                entryIds: itemID
-            })
+    ' Remove item from playlist using Jellyfin PlaylistItemId values.
+    function removeItemFromPlaylist(playlistID as string, itemID as string, playlistItemId = "" as string, seriesId = "" as string, removeWholeSeries = false as boolean) as boolean
+        if not isValidAndNotEmpty(playlistID) then return false
+
+        if removeWholeSeries and isValidAndNotEmpty(itemID)
+            showPlaylists.removeSeries(playlistID, itemID)
         end if
-    end sub
+
+        entryIds = playlistEntryIdsForRemoval(playlistID, itemID, playlistItemId, seriesId, removeWholeSeries)
+        if not isValidAndNotEmpty(entryIds)
+            ' Show-shuffle playlists store series IDs in Betterfin prefs, not as
+            ' native Jellyfin playlist entries.
+            return removeWholeSeries
+        end if
+
+        return api.playlists.Remove(playlistID, {
+            entryIds: entryIds
+        })
+    end function
 end namespace

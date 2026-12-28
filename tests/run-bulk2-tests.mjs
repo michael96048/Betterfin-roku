@@ -295,7 +295,20 @@ assert(backwardResetIds(jumpSeries.filter((episode) => episode.ParentIndexNumber
 
 const itemsSource = read("source/api/Items.bs");
 assert(!itemsSource.includes("searchTitleIndex"), "search no longer scans the full library");
-assert(itemsSource.includes('IncludeItemTypes": "Movie,Series"'), "search stays limited to movies and series");
+assert(itemsSource.includes('searchItemsByType(query, "Series", limit)'), "home search queries TV series separately");
+assert(itemsSource.includes('searchItemsByType(query, "Movie", limit)'), "home search queries movies separately");
+assert(itemsSource.includes("Do not cache empty pages"), "home search does not cache empty result pages");
+assert(searchTitleScore("Gilmore girls", "Gilmore Girls") >= 75, "home search matches Gilmore Girls");
+assert(itemsSource.includes('tmp.PlaylistItemId = item.LookupCI("PlaylistItemId")'), "playlist items keep Jellyfin PlaylistItemId values");
+assert(itemsSource.includes("function playlistEntryIdsForRemoval("), "playlist removal collects PlaylistItemId entry IDs");
+assert(read("source/MainActions.bs").includes("entryIds: entryIds"), "playlist removal sends PlaylistItemId entryIds");
+assert(!read("source/MainActions.bs").includes("entryIds: itemID"), "playlist removal no longer sends the media Id as entryIds");
+assert(read("source/api/baserequest.bs").includes('req.SetRequest("DELETE")'), "playlist deletes use HTTP DELETE");
+assert(read("source/api/baserequest.bs").includes("code >= 200 and code <= 299"), "playlist deletes accept 204 No Content");
+assert(read("components/music/PlaylistItem.xml").includes("pkg:/images/icons/dotDotDot.png"), "playlist rows show a 3-dot Options affordance");
+assert(read("components/music/PlaylistView.bs").includes('selectedItem.LookupCI("PlaylistItemId")'), "playlist Options passes PlaylistItemId into the remove action");
+assert(read("source/MainEventHandlers.bs").includes("refreshPlaylistData"), "playlist view refreshes after a successful removal");
+assert(read("source/MainActions.bs").includes("removeWholeSeries"), "removing a TV show deletes every matching playlist entry");
 
 function mergeCandidates(exact, fallback) {
   const seen = new Set();
@@ -481,8 +494,8 @@ const seriesDetailsSource = read("components/tvshows/TVSeriesDetails.bs");
 assert(!movieDetailsSource.includes("watchState."), "Movie details route watch-state actions through Main");
 assert(!seriesDetailsSource.includes("watchState."), "Series details route watch-state actions through Main");
 
-assert(read("manifest").includes("build_version=12"), "manifest build version is 12");
-assert(read("source/utils/globals.bs").includes('displayVersion: "0.1.0-beta.3"'), "About screen displays 0.1.0-beta.3");
+assert(read("manifest").includes("build_version=13"), "manifest build version is 13");
+assert(read("source/utils/globals.bs").includes('displayVersion: "0.1.0-beta.4"'), "About screen displays 0.1.0-beta.4");
 assert(read("settings/settings.json").includes(`"settingName": "playback.autoQuality",
             "type": "bool",
             "default": "true"`), "Auto Quality defaults to enabled");
@@ -820,6 +833,7 @@ assert(read("package.json").includes("zip -9 -r ../../betterfin-roku.zip . -x '*
 assert(read("source/static/whatsNew/0.1.10.json").includes("0.1.0-beta.1"), "What's New includes the beta.1 notes");
 assert(read("source/static/whatsNew/0.1.11.json").includes("0.1.0-beta.2"), "What's New includes the beta.2 notes");
 assert(read("source/static/whatsNew/0.1.12.json").includes("0.1.0-beta.3"), "What's New includes the beta.3 notes");
+assert(read("source/static/whatsNew/0.1.13.json").includes("0.1.0-beta.4"), "What's New includes the beta.4 notes");
 
 const keyboardSources = [
   "components/config/FormList.bs",

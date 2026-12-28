@@ -2772,6 +2772,18 @@
             <translation>Unable To Add Show</translation>
         </message>
         <message>
+            <source>Unable To Remove From Playlist</source>
+            <translation>Unable To Remove From Playlist</translation>
+        </message>
+        <message>
+            <source>Betterfin could not remove that item from the playlist. Please try again.</source>
+            <translation>Betterfin could not remove that item from the playlist. Please try again.</translation>
+        </message>
+        <message>
+            <source>Remove From Playlist</source>
+            <translation>Remove From Playlist</translation>
+        </message>
+        <message>
             <source>Betterfin could not create the playlist or save the TV show. Please try again.</source>
             <translation>Betterfin could not create the playlist or save the TV show. Please try again.</translation>
         </message>

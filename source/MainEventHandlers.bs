@@ -1957,7 +1957,7 @@ sub onDataReturnedEvent(msg)
 
     if isStringEqual(selectedPopupID, "playlist")
         if not isValid(itemID) then return
-        processPlaylistPopup(selectedPopupButton, itemID)
+        processPlaylistPopup(selectedPopupButton, itemID, params)
         return
     end if
 
@@ -2022,7 +2022,7 @@ sub processStillWatchingPopup(selectedPopupButton as string)
     end if
 end sub
 
-sub processPlaylistPopup(selectedPopupButton as string, itemID as string)
+sub processPlaylistPopup(selectedPopupButton as string, itemID as string, params = invalid as object)
     if isStringEqual(selectedPopupButton, tr("Pin to Home")) or isStringEqual(selectedPopupButton, tr("Unpin from Home"))
         activeScene = m.global.sceneManager.callFunc("getActiveScene")
         playlistId = chainLookupReturn(activeScene, "pageContent.id", "")
@@ -2074,17 +2074,23 @@ sub processPlaylistPopup(selectedPopupButton as string, itemID as string)
 
     ' Remove item from playlist
     if isStringEqual(selectedPopupButton, tr("Remove From Playlist"))
-
-        ' Remove item from the item grid
         activeScene = m.global.sceneManager.callFunc("getActiveScene")
         if not isValid(activeScene) then return
 
-        itemGrid = activeScene.findNode("playlist")
-        if not isValid(itemGrid) then return
+        playlistId = chainLookupReturn(activeScene, "pageContent.id", "")
+        playlistItemId = chainLookupReturn(params, "playlistItemId", "")
+        seriesId = chainLookupReturn(params, "seriesId", "")
+        itemType = LCase(chainLookupReturn(params, "itemType", ""))
+        removeWholeSeries = itemType = "series"
 
-        itemGrid.content.removeChildIndex(itemGrid.itemFocused)
-
-        mainAction.removeItemFromPlaylist(activeScene.pageContent.LookupCI("id"), itemID)
+        removed = MainAction.removeItemFromPlaylist(playlistId, itemID, playlistItemId, seriesId, removeWholeSeries)
+        if removed
+            activeScene.refreshPlaylistData = not activeScene.refreshPlaylistData
+        else
+            m.global.sceneManager.callFunc("standardDialog", tr("Unable To Remove From Playlist"), {
+                data: ["<p>" + tr("Betterfin could not remove that item from the playlist. Please try again.") + "</p>"]
+            })
+        end if
 
         return
     end if
@@ -2585,11 +2591,19 @@ sub processShowPlaylistPopup(selectedPopupButton as string, seriesId as string, 
     end if
 
     if isStringEqual(selectedPopupButton, tr("Remove Show From Playlist"))
-        showPlaylists.removeSeries(playlistId, seriesId)
-
+        removed = MainAction.removeItemFromPlaylist(playlistId, seriesId, "", seriesId, true)
         activeScene = m.global.sceneManager.callFunc("getActiveScene")
-        if isValid(activeScene)
-            activeScene.refreshPlaylistData = not activeScene.refreshPlaylistData
+        if removed
+            if isValid(activeScene)
+                activeScene.refreshPlaylistData = not activeScene.refreshPlaylistData
+            end if
+        else
+            m.global.sceneManager.callFunc("standardDialog", tr("Unable To Remove From Playlist"), {
+                data: ["<p>" + tr("Betterfin could not remove that item from the playlist. Please try again.") + "</p>"]
+            })
+            if isValid(activeScene)
+                activeScene.refreshPlaylistData = not activeScene.refreshPlaylistData
+            end if
         end if
     end if
 end sub

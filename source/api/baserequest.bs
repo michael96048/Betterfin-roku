@@ -189,13 +189,22 @@ function postJson(req, data = "" as string)
     return json
 end function
 
-function deleteVoid(req)
+function deleteVoid(req) as boolean
+    if not isValid(req) then return false
+
     req.setMessagePort(CreateObject("roMessagePort"))
     req.AddHeader("Content-Type", "application/json")
     req.SetRequest("DELETE")
-    req.GetToString()
+    if not req.AsyncGetToString()
+        return false
+    end if
 
-    return true
+    resp = wait(30000, req.GetMessagePort())
+    if type(resp) <> "roUrlEvent" then return false
+
+    code = resp.GetResponseCode()
+    ' Jellyfin playlist deletes return 204 No Content.
+    return code >= 200 and code <= 299
 end function
 
 function get_url()
