@@ -495,7 +495,7 @@ const seriesDetailsSource = read("components/tvshows/TVSeriesDetails.bs");
 assert(!movieDetailsSource.includes("watchState."), "Movie details route watch-state actions through Main");
 assert(!seriesDetailsSource.includes("watchState."), "Series details route watch-state actions through Main");
 
-assert(read("manifest").includes("build_version=25"), "manifest build version is 25");
+assert(read("manifest").includes("build_version=26"), "manifest build version is 26");
 assert(read("source/utils/globals.bs").includes('displayVersion: "v0.1.0-beta.15"'), "About screen displays v0.1.0-beta.15");
 assert(read("settings/settings.json").includes(`"settingName": "playback.autoQuality",
             "type": "bool",
@@ -1132,6 +1132,7 @@ assert(read("package.json").includes('"version": "0.1.0-beta.15"'), "package ver
 assert(read("CHANGELOG.md").includes("v0.1.0-beta.15"), "CHANGELOG includes beta.15");
 assert(read("source/static/whatsNew/0.1.24.json").includes("0.1.0-beta.15"), "What's New includes the beta.15 notes");
 assert(read("source/static/whatsNew/0.1.25.json").includes("0.1.0-beta.15"), "What's New includes the 0.1.25 Home crash fix notes");
+assert(read("source/static/whatsNew/0.1.26.json").includes("0.1.0-beta.15"), "What's New includes the 0.1.26 error-report default notes");
 
 assert(read("components/home/LoadItemsTask.bs").includes("tmp.coverArtOnly = true"), "Next Up items request series or movie cover art");
 assert(read("components/home/HomeItem.bs").includes('chainLookupReturn(itemData, "coverArtOnly", false)'), "Next Up Home tiles ignore mid-episode snapshots");
@@ -1148,6 +1149,11 @@ assert(read("source/utils/homeSnapshots.bs").includes("function decodeItems("), 
 assert(read("source/utils/userInitials.bs").includes("function userInitialsFromName("), "profile initials helper exists");
 assert(read("settings/settings.json").includes('"settingName": "playback.lowBandwidthMode"'), "Low Bandwidth Mode is a settings toggle");
 assert(read("settings/settings.json").includes('"settingName": "ui.autoErrorReports"'), "automatic error reports are a settings toggle");
+assert(read("settings/settings.json").includes(`"settingName": "ui.autoErrorReports",
+    "type": "bool",
+    "default": "true"`), "automatic error reports default to on during beta");
+assert(!read("settings/settings.json").includes("Default is off."), "automatic error reports description no longer says Default is off");
+assert(read("settings/settings.json").includes("You can turn this off anytime."), "automatic error reports description says the toggle can be turned off anytime");
 assert(read("source/utils/lowBandwidth.bs").includes("return 3000000"), "Low Bandwidth Mode caps bitrate at 3 Mbps");
 assert(read("components/home/HomeRows.bs").includes('startHomeLoadTimeout("recommended", 20000)'), "Recommended For You uses a 20s timeout");
 assert(read("components/home/LoadItemsTask.bs").includes("loadGenreFallbackRecommendations"), "Recommended For You falls back to recent genres");
@@ -1232,7 +1238,8 @@ assert(miscSource.includes('valueType = "String" or valueType = "roString"'), "t
 assert(miscSource.includes('LCase(value.Trim())'), "toBool compares strings case-insensitively");
 
 assert(read("source/utils/lowBandwidth.bs").includes("return toBool(value, false)"), "Low Bandwidth Mode uses toBool");
-assert(read("source/utils/errorReports.bs").includes("return toBool(value, false)"), "automatic error reports use toBool");
+assert(read("source/utils/errorReports.bs").includes("return toBool(value, true)"), "automatic error reports treat a never-set value as on");
+assert(read("source/utils/errorReports.bs").includes('chainLookupReturn(m.global, "session.user.settings.`ui.autoErrorReports`", true)'), "automatic error reports look up a missing setting as true");
 assert(read("source/utils/autoQuality.bs").includes("return toBool(value, defaultValue)"), "Auto Quality setting reads use toBool");
 assert(read("source/utils/autoQuality.bs").includes('toBool(chainLookupReturn(m.global, "session.user.settings.`playback.lowBandwidthMode`", false), false)'), "Auto Quality bitrate cap uses toBool for Low Bandwidth Mode");
 assert(read("source/utils/homeRowsConfig.bs").includes("visible = toBool(row.visible, true)"), "custom Home row visibility uses toBool");
