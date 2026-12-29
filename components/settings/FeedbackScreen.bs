@@ -1,80 +1,140 @@
+import "pkg:/source/enums/ColorPalette.bs"
 import "pkg:/source/enums/KeyCode.bs"
 import "pkg:/source/utils/misc.bs"
 
 sub init()
     m.top.optionsAvailable = false
-    m.syncingMessageText = false
-    m.typeList = m.top.findNode("typeList")
-    m.voiceMessageBox = m.top.findNode("voiceMessageBox")
-    m.keyboard = m.top.findNode("keyboard")
-    m.diagnosticsList = m.top.findNode("diagnosticsList")
-    m.buttons = m.top.findNode("buttons")
+    m.messageValue = ""
+    m.feedbackType = "bug"
+    m.diagnosticsChecked = false
+    m.focusName = "bugType"
+
+    m.bugType = m.top.findNode("bugType")
+    m.featureType = m.top.findNode("featureType")
+    m.messageField = m.top.findNode("messageField")
+    m.messageText = m.top.findNode("messageText")
+    m.diagnosticsOption = m.top.findNode("diagnosticsOption")
+    m.diagnosticsLabel = m.top.findNode("diagnosticsLabel")
+    m.sendButton = m.top.findNode("sendButton")
+    m.cancelButton = m.top.findNode("cancelButton")
     m.status = m.top.findNode("status")
 
-    typeContent = CreateObject("roSGNode", "ContentNode")
-    bug = typeContent.createChild("ContentNode")
-    bug.title = tr("Bug / Crash Report")
-    feature = typeContent.createChild("ContentNode")
-    feature.title = tr("Feature Suggestion")
-    m.typeList.content = typeContent
-    m.typeList.checkedItem = 0
+    m.bugType.focusable = true
+    m.featureType.focusable = true
+    m.messageField.focusable = true
+    m.diagnosticsOption.focusable = true
+    m.sendButton.focusable = true
+    m.cancelButton.focusable = true
 
-    diagnostics = CreateObject("roSGNode", "ContentNode")
-    attach = diagnostics.createChild("ContentNode")
-    attach.title = tr("Attach safe non-personal diagnostics")
-    m.diagnosticsList.content = diagnostics
-    m.diagnosticsList.checkedItem = -1
+    m.bugTypeLabel = m.top.findNode("bugTypeLabel")
+    m.featureTypeLabel = m.top.findNode("featureTypeLabel")
+    m.bugTypeLabel.text = tr("Bug / Crash Report")
+    m.featureTypeLabel.text = tr("Feature Suggestion")
+    m.diagnosticsLabel.text = tr("Attach safe non-personal diagnostics")
+    m.top.findNode("sendLabel").text = tr("Send")
+    m.top.findNode("cancelLabel").text = tr("Cancel")
 
-    m.voiceMessageBox.voiceEnabled = true
-    m.voiceMessageBox.voiceEntryType = "generic"
-    m.voiceMessageBox.hintText = tr("Describe the problem or idea")
-    m.voiceMessageBox.observeField("text", "onVoiceMessageText")
-
-    m.keyboard.textEditBox.voiceEnabled = true
-    m.keyboard.textEditBox.voiceEntryType = "generic"
-    m.keyboard.textEditBox.hintText = tr("Describe the problem or idea")
-    m.keyboard.observeField("text", "onKeyboardMessageText")
-
-    buttons = CreateObject("roSGNode", "ContentNode")
-    submit = buttons.createChild("ContentNode")
-    submit.title = tr("Submit")
-    m.buttons.content = buttons
+    updateMessageField()
+    updateDiagnosticsLabel()
+    selectFeedbackType("bug")
+    focusControl("bugType")
 
     m.feedbackTask = CreateObject("roSGNode", "BetterfinApiTask")
     m.feedbackTask.observeField("done", "onFeedbackDone")
-
-    m.typeList.setFocus(true)
 end sub
 
-sub onVoiceMessageText()
-    if m.syncingMessageText then return
-    m.syncingMessageText = true
-    if isValid(m.keyboard) and m.keyboard.text <> m.voiceMessageBox.text
-        m.keyboard.text = m.voiceMessageBox.text
-    end if
-    m.syncingMessageText = false
+sub OnScreenShown()
+    focusControl(m.focusName)
 end sub
 
-sub onKeyboardMessageText()
-    if m.syncingMessageText then return
-    m.syncingMessageText = true
-    if isValid(m.voiceMessageBox) and m.voiceMessageBox.text <> m.keyboard.text
-        m.voiceMessageBox.text = m.keyboard.text
+function focusColor() as string
+    return chainLookupReturn(m.global.session, "user.settings.colorCursor", ColorPalette.HIGHLIGHT)
+end function
+
+sub setFocusVisual(focusNode as object, focused as boolean)
+    if not isValid(focusNode) then return
+    if focused
+        focusNode.color = focusColor()
+        focusNode.opacity = 0.45
+    else
+        focusNode.color = "0x00000000"
+        focusNode.opacity = 1
     end if
-    m.syncingMessageText = false
+end sub
+
+sub focusControl(name as string)
+    m.focusName = name
+    node = m.top.findNode(name)
+    if isValid(node) then node.setFocus(true)
+
+    setFocusVisual(m.top.findNode("bugTypeFocus"), name = "bugType")
+    setFocusVisual(m.top.findNode("featureTypeFocus"), name = "featureType")
+    setFocusVisual(m.top.findNode("messageFocus"), name = "messageField")
+    setFocusVisual(m.top.findNode("diagnosticsFocus"), name = "diagnosticsOption")
+    setFocusVisual(m.top.findNode("sendFocus"), name = "sendButton")
+    setFocusVisual(m.top.findNode("cancelFocus"), name = "cancelButton")
+end sub
+
+sub updateMessageField()
+    if m.messageValue = ""
+        m.messageText.text = tr("Describe the problem or idea")
+        m.messageText.color = "0xAAAAAAFF"
+    else
+        m.messageText.text = m.messageValue
+        m.messageText.color = "0xFFFFFFFF"
+    end if
+end sub
+
+sub updateDiagnosticsLabel()
+    prefix = "[ ] "
+    if m.diagnosticsChecked then prefix = "[x] "
+    m.diagnosticsLabel.text = prefix + tr("Attach safe non-personal diagnostics")
+end sub
+
+sub selectFeedbackType(feedbackType as string)
+    m.feedbackType = feedbackType
+    if feedbackType = "feature"
+        m.featureTypeLabel.color = "0xFFFFFFFF"
+        m.bugTypeLabel.color = "0xAAAAAAFF"
+    else
+        m.bugTypeLabel.color = "0xFFFFFFFF"
+        m.featureTypeLabel.color = "0xAAAAAAFF"
+    end if
+end sub
+
+sub openMessageKeyboard()
+    dialog = CreateObject("roSGNode", "StandardKeyboardDialog")
+    dialog.title = tr("Describe the problem or idea")
+    dialog.keyboardDomain = "generic"
+    dialog.buttons = [tr("OK"), tr("Cancel")]
+    dialog.text = m.messageValue
+    dialog.textEditBox.voiceEnabled = true
+    dialog.textEditBox.voiceEntryType = "generic"
+    dialog.textEditBox.maxTextLength = 500
+    dialog.observeField("buttonSelected", "onMessageDialogButton")
+    dialog.observeField("wasClosed", "onMessageDialogClosed")
+    m.messageDialog = dialog
+    m.top.getScene().dialog = dialog
+end sub
+
+sub onMessageDialogButton()
+    if not isValid(m.messageDialog) then return
+    if m.messageDialog.buttonSelected = 0
+        entered = m.messageDialog.text ?? ""
+        if Len(entered) > 500 then entered = Left(entered, 500)
+        m.messageValue = entered
+        updateMessageField()
+    end if
+    m.messageDialog.close = true
+end sub
+
+sub onMessageDialogClosed()
+    m.messageDialog = invalid
+    focusControl("messageField")
 end sub
 
 function currentFeedbackMessage() as string
-    voiceText = ""
-    keyboardText = ""
-    if isValid(m.voiceMessageBox) and isValid(m.voiceMessageBox.text)
-        voiceText = m.voiceMessageBox.text.Trim()
-    end if
-    if isValid(m.keyboard) and isValid(m.keyboard.text)
-        keyboardText = m.keyboard.text.Trim()
-    end if
-    if voiceText <> "" then return voiceText
-    return keyboardText
+    return m.messageValue.Trim()
 end function
 
 sub submitFeedback()
@@ -84,16 +144,13 @@ sub submitFeedback()
         return
     end if
 
-    feedbackType = "bug"
-    if m.typeList.checkedItem = 1 then feedbackType = "feature"
-
     payload = {
-        type: feedbackType,
+        type: m.feedbackType,
         platform: "roku",
         message: message
     }
 
-    if m.diagnosticsList.checkedItem = 0
+    if m.diagnosticsChecked
         device = CreateObject("roDeviceInfo")
         payload.appVersion = m.global.app.displayVersion
         osVersion = device.GetOSVersion()
@@ -122,40 +179,74 @@ function onKeyEvent(key as string, press as boolean) as boolean
     if not press then return false
 
     if key = KeyCode.DOWN
-        if m.typeList.hasFocus()
-            m.voiceMessageBox.setFocus(true)
-            return true
-        else if m.voiceMessageBox.hasFocus()
-            m.keyboard.setFocus(true)
-            m.keyboard.textEditBox.active = true
-            return true
-        else if m.diagnosticsList.hasFocus()
-            m.buttons.setFocus(true)
-            return true
+        if m.focusName = "bugType" or m.focusName = "featureType"
+            focusControl("messageField")
+        else if m.focusName = "messageField"
+            focusControl("diagnosticsOption")
+        else if m.focusName = "diagnosticsOption"
+            focusControl("sendButton")
+        else if m.focusName = "sendButton"
+            focusControl("cancelButton")
         end if
-        ' Let the on-screen keyboard handle its own Down navigation.
-        return false
+        return true
     end if
 
     if key = KeyCode.UP
-        if m.buttons.hasFocus()
-            m.diagnosticsList.setFocus(true)
+        if m.focusName = "cancelButton"
+            focusControl("sendButton")
+        else if m.focusName = "sendButton"
+            focusControl("diagnosticsOption")
+        else if m.focusName = "diagnosticsOption"
+            focusControl("messageField")
+        else if m.focusName = "messageField"
+            if m.feedbackType = "feature"
+                focusControl("featureType")
+            else
+                focusControl("bugType")
+            end if
+        end if
+        return true
+    end if
+
+    if key = KeyCode.LEFT or key = KeyCode.RIGHT
+        if m.focusName = "bugType" or m.focusName = "featureType"
+            if key = KeyCode.RIGHT
+                focusControl("featureType")
+            else
+                focusControl("bugType")
+            end if
             return true
-        else if m.diagnosticsList.hasFocus()
-            m.keyboard.setFocus(true)
-            return true
-        else if m.keyboard.isInFocusChain()
-            m.voiceMessageBox.setFocus(true)
-            return true
-        else if m.voiceMessageBox.hasFocus()
-            m.typeList.setFocus(true)
+        else if m.focusName = "sendButton" or m.focusName = "cancelButton"
+            if key = KeyCode.RIGHT
+                focusControl("cancelButton")
+            else
+                focusControl("sendButton")
+            end if
             return true
         end if
     end if
 
-    if key = KeyCode.OK and m.buttons.hasFocus()
-        submitFeedback()
-        return true
+    if key = KeyCode.OK
+        if m.focusName = "bugType"
+            selectFeedbackType("bug")
+            return true
+        else if m.focusName = "featureType"
+            selectFeedbackType("feature")
+            return true
+        else if m.focusName = "messageField"
+            openMessageKeyboard()
+            return true
+        else if m.focusName = "diagnosticsOption"
+            m.diagnosticsChecked = not m.diagnosticsChecked
+            updateDiagnosticsLabel()
+            return true
+        else if m.focusName = "sendButton"
+            submitFeedback()
+            return true
+        else if m.focusName = "cancelButton"
+            m.global.sceneManager.callFunc("popScene")
+            return true
+        end if
     end if
 
     if key = KeyCode.BACK

@@ -287,6 +287,10 @@ sub settingFocused()
         return
     end if
 
+    if isStringEqual(selectedSetting.type, SettingType.ACTION) or isStringEqual(selectedSetting.type, "action")
+        return
+    end if
+
     if isStringEqual(selectedSetting.type, "radio")
         ' Translate user's old setting value to the new value so it doesn't get reset
         if isStringEqual(selectedSetting.settingName, "playback.media.forceTranscode")

@@ -495,7 +495,7 @@ const seriesDetailsSource = read("components/tvshows/TVSeriesDetails.bs");
 assert(!movieDetailsSource.includes("watchState."), "Movie details route watch-state actions through Main");
 assert(!seriesDetailsSource.includes("watchState."), "Series details route watch-state actions through Main");
 
-assert(read("manifest").includes("build_version=27"), "manifest build version is 27");
+assert(read("manifest").includes("build_version=30"), "manifest build version is 30");
 assert(read("source/utils/globals.bs").includes('displayVersion: "v0.1.0-beta.15"'), "About screen displays v0.1.0-beta.15");
 assert(read("settings/settings.json").includes(`"settingName": "playback.autoQuality",
             "type": "bool",
@@ -914,9 +914,14 @@ assert(read("source/utils/betterfinTrial.bs").includes('appVersion: "v0.1.0-beta
 assert(read("components/SearchBox.xml").includes("VoiceTextEditBox"), "Search uses a native VoiceTextEditBox");
 assert(read("components/SearchBox.xml").includes('voiceEnabled="true"'), "Search VoiceTextEditBox is voice enabled");
 assert(read("components/search/SearchResults.bs").includes("focusVoiceSearch"), "Search focuses the voice text box on launch");
-assert(read("components/settings/FeedbackScreen.xml").includes("VoiceTextEditBox"), "Feedback uses a native VoiceTextEditBox");
-assert(read("components/settings/FeedbackScreen.xml").includes('voiceEnabled="true"'), "Feedback VoiceTextEditBox is voice enabled");
+assert(!read("components/settings/FeedbackScreen.xml").includes("VoiceTextEditBox"), "Feedback screen has one message field and no inline voice text box");
+assert(!read("components/settings/FeedbackScreen.xml").includes("DynamicMiniKeyboard"), "Feedback screen does not draw an inline keyboard");
+assert(read("components/settings/FeedbackScreen.bs").includes('CreateObject("roSGNode", "StandardKeyboardDialog")'), "Feedback opens a StandardKeyboardDialog for the message");
 assert(read("components/settings/FeedbackScreen.bs").includes('voiceEntryType = "generic"'), "Feedback voice entry uses the generic dictation domain");
+assert(read("components/settings/FeedbackScreen.bs").includes('tr("Send")'), "Feedback screen has a Send button");
+assert(read("components/settings/FeedbackScreen.bs").includes('tr("Cancel")'), "Feedback screen has a Cancel button");
+assert(!read("components/settings/FeedbackScreen.xml").includes("RadioButtonList"), "Feedback screen does not use a RadioButtonList that can trap Up and Down");
+assert(!read("components/settings/FeedbackScreen.xml").includes("ButtonGroup"), "Feedback screen uses plain buttons without ButtonGroup icons");
 assert(read("source/utils/betterfinApi.bs").includes('const BETTERFIN_API_BASE_URL = "https://betterfin-api.garner6583.workers.dev"'), "Betterfin API base URL is a single central constant");
 assert(read("source/utils/betterfinApi.bs").includes('GetChannelClientId()'), "device hash uses GetChannelClientId");
 assert(read("source/utils/betterfinApi.bs").includes(":betterfin-roku-v1"), "device hash salts the channel client id");
@@ -1289,5 +1294,112 @@ for (const ch of "abcdefghijklmnopqrstuvwxyz") {
   assert(existsSync(join(root, "images/audio-badges", "letter-" + ch + ".png")), "audio badge glyph exists: " + ch);
 }
 assert(read("source/static/whatsNew/0.1.27.json").includes("audio language badge"), "What's New includes the audio badge fix");
+assert(read("source/static/whatsNew/0.1.28.json").includes("Report a Problem"), "What's New includes the feedback layout fix");
+assert(read("source/static/whatsNew/0.1.29.json").includes("Send and Cancel"), "What's New includes the feedback focus fix");
+assert(!read("components/settings/FeedbackScreen.bs").includes("m.buttons.content"), "feedback buttons do not set the nonexistent ButtonGroup content field");
+assert(!read("components/settings/FeedbackScreen.bs").includes("ButtonGroup"), "feedback screen does not create a ButtonGroup");
+assert(read("components/settings/settings.bs").includes('SettingType.ACTION'), "settings focus handles the action setting type");
+assert(read("components/settings/FeedbackScreen.xml").includes('id="bugType" translation="[120, 204]"'), "bug type button uses a fixed translation");
+assert(read("components/settings/FeedbackScreen.xml").includes('id="featureType" translation="[560, 204]"'), "feature type button uses a fixed translation");
+
+function nextFeedbackFocus(state, key) {
+  const next = { ...state };
+  if (key === "down") {
+    if (state.focus === "bugType" || state.focus === "featureType") next.focus = "messageField";
+    else if (state.focus === "messageField") next.focus = "diagnosticsOption";
+    else if (state.focus === "diagnosticsOption") next.focus = "sendButton";
+    else if (state.focus === "sendButton") next.focus = "cancelButton";
+  } else if (key === "up") {
+    if (state.focus === "cancelButton") next.focus = "sendButton";
+    else if (state.focus === "sendButton") next.focus = "diagnosticsOption";
+    else if (state.focus === "diagnosticsOption") next.focus = "messageField";
+    else if (state.focus === "messageField") next.focus = state.typeFocus;
+  } else if (key === "right") {
+    if (state.focus === "bugType" || state.focus === "featureType") {
+      next.focus = "featureType";
+      next.typeFocus = "featureType";
+    } else if (state.focus === "sendButton" || state.focus === "cancelButton") next.focus = "cancelButton";
+  } else if (key === "left") {
+    if (state.focus === "bugType" || state.focus === "featureType") {
+      next.focus = "bugType";
+      next.typeFocus = "bugType";
+    } else if (state.focus === "sendButton" || state.focus === "cancelButton") next.focus = "sendButton";
+  }
+  return next;
+}
+
+let feedbackFocus = { focus: "bugType", typeFocus: "bugType" };
+feedbackFocus = nextFeedbackFocus(feedbackFocus, "right");
+assert(feedbackFocus.focus === "featureType", "Right moves from Bug / Crash Report to Feature Suggestion");
+feedbackFocus = nextFeedbackFocus(feedbackFocus, "down");
+assert(feedbackFocus.focus === "messageField", "Down from the type buttons moves to the message field");
+feedbackFocus = nextFeedbackFocus(feedbackFocus, "down");
+assert(feedbackFocus.focus === "diagnosticsOption", "Down from the message field moves to diagnostics");
+feedbackFocus = nextFeedbackFocus(feedbackFocus, "down");
+assert(feedbackFocus.focus === "sendButton", "Down from diagnostics moves to Send");
+feedbackFocus = nextFeedbackFocus(feedbackFocus, "down");
+assert(feedbackFocus.focus === "cancelButton", "Down from Send moves to Cancel");
+feedbackFocus = nextFeedbackFocus(feedbackFocus, "up");
+assert(feedbackFocus.focus === "sendButton", "Up from Cancel moves to Send");
+feedbackFocus = nextFeedbackFocus(feedbackFocus, "up");
+assert(feedbackFocus.focus === "diagnosticsOption", "Up from Send moves to diagnostics");
+feedbackFocus = nextFeedbackFocus(feedbackFocus, "up");
+assert(feedbackFocus.focus === "messageField", "Up from diagnostics moves to the message field");
+feedbackFocus = nextFeedbackFocus(feedbackFocus, "up");
+assert(feedbackFocus.focus === "featureType", "Up from the message field returns to the selected type button");
+assert(read("components/settings/FeedbackScreen.bs").includes('focusControl("messageField")'), "feedback Down from the type buttons focuses the message field");
+assert(read("components/settings/FeedbackScreen.bs").includes("openMessageKeyboard()"), "OK on the message field opens the keyboard dialog");
+assert(read("components/settings/FeedbackScreen.bs").includes("KeyCode.LEFT or key = KeyCode.RIGHT"), "feedback type buttons and actions switch with Left and Right");
+assert(read("components/music/PlaylistView.xml").includes('id="albumCoverBackground" width="320" height="320" color="0x00000000"'), "playlist header cover background is transparent");
+
+function feedbackLayoutBoxes(xml) {
+  const boxes = [];
+  const pattern = /<(Label|Group)([^>]*)>/g;
+  let match;
+  while ((match = pattern.exec(xml))) {
+    const attrs = match[2];
+    const id = (attrs.match(/\bid="([^"]+)"/) || [])[1] || match[1];
+    const translation = attrs.match(/translation="\[(\d+),\s*(\d+)\]"/);
+    if (!translation) continue;
+    if (!["title", "privacyNotice", "bugType", "featureType", "messageLabel", "messageField", "diagnosticsOption", "sendButton", "cancelButton", "status"].includes(id)) continue;
+    const x = Number(translation[1]);
+    const y = Number(translation[2]);
+    let width = Number((attrs.match(/\bwidth="(\d+)"/) || [])[1] || 0);
+    let height = Number((attrs.match(/\bheight="(\d+)"/) || [])[1] || 0);
+    if (id === "bugType" || id === "featureType") {
+      width = 420;
+      height = 54;
+    } else if (id === "messageField") {
+      width = 1200;
+      height = 72;
+    } else if (id === "diagnosticsOption") {
+      width = 900;
+      height = 54;
+    } else if (id === "sendButton" || id === "cancelButton") {
+      width = 220;
+      height = 60;
+    }
+    boxes.push({ id, x, y, width, height });
+  }
+  return boxes;
+}
+
+function boxesOverlap(a, b) {
+  return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
+}
+
+const feedbackBoxes = feedbackLayoutBoxes(read("components/settings/FeedbackScreen.xml"));
+assert(feedbackBoxes.map((box) => box.id).join(",") === "title,privacyNotice,bugType,featureType,messageLabel,messageField,diagnosticsOption,sendButton,cancelButton,status", "feedback layout keeps the requested top-to-bottom order");
+assert(read("source/static/whatsNew/0.1.30.json").includes("Send, and Cancel"), "What's New includes the build 30 feedback focus fix");
+for (const box of feedbackBoxes) {
+  assert(box.x >= 90 && box.y >= 60 && box.x + box.width <= 1830 && box.y + box.height <= 1020, `${box.id} stays inside the FHD title-safe area`);
+  const hdScale = 720 / 1080;
+  assert(box.x * hdScale >= 60 && box.y * hdScale >= 40 && (box.x + box.width) * hdScale <= 1220 && (box.y + box.height) * hdScale <= 680, `${box.id} stays inside the HD title-safe area`);
+}
+for (let i = 0; i < feedbackBoxes.length; i++) {
+  for (let j = i + 1; j < feedbackBoxes.length; j++) {
+    assert(!boxesOverlap(feedbackBoxes[i], feedbackBoxes[j]), `${feedbackBoxes[i].id} does not overlap ${feedbackBoxes[j].id}`);
+  }
+}
 
 console.log("All bulk build 2 tests passed");

@@ -30,6 +30,10 @@ sub init()
     setupButtons()
 
     m.albumCover = m.top.findNode("albumCover")
+    m.albumCoverBackground = m.top.findNode("albumCoverBackground")
+    if isValid(m.albumCoverBackground)
+        m.albumCoverBackground.color = ColorPalette.TRANSPARENT
+    end if
     m.playlist = m.top.findNode("playlist")
     m.songListRect = m.top.FindNode("songListRect")
     m.songListRect.color = ColorPalette.ELEMENTBACKGROUND
@@ -157,8 +161,15 @@ end sub
 
 ' Set poster image on screen
 sub setPosterImage(posterURL)
-    if isValid(posterURL)
+    if isValid(m.albumCoverBackground)
+        m.albumCoverBackground.color = ColorPalette.TRANSPARENT
+    end if
+    if isValidAndNotEmpty(posterURL)
+        m.albumCover.visible = true
         m.albumCover.uri = posterURL
+    else
+        m.albumCover.uri = ""
+        m.albumCover.visible = false
     end if
 end sub
 
