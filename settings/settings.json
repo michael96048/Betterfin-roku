@@ -121,6 +121,13 @@
         ]
       },
       {
+        "title": "Low Bandwidth Mode",
+        "description": "Cap streaming bitrate to 3 Mbps and request smaller images. This is a manual toggle and does not inspect the network type.",
+        "settingName": "playback.lowBandwidthMode",
+        "type": "bool",
+        "default": "false"
+      },
+      {
         "title": "Burn In Subtitles",
         "description": "Burn in all subtitles when transcoding is triggered. This ensures subtitle synchronization after transcoding at the cost of reduced transcoding speed.",
         "settingName": "playback.subs.burnin",
@@ -1550,6 +1557,13 @@
     "description": "Reorder Home rows and show or hide Continue Watching, Next Up, Pinned Playlists, Recommended For You, Libraries, and other rows for this user.",
     "settingName": "customizeHomeRows",
     "type": "action"
+  },
+  {
+    "title": "Automatically Send Error Reports",
+    "description": "Send sanitized crash and playback error reports. Server URLs, usernames, tokens, and IP addresses are removed. You can turn this off anytime.",
+    "settingName": "ui.autoErrorReports",
+    "type": "bool",
+    "default": "true"
   },
   {
     "title": "Report a Problem / Suggest a Feature",

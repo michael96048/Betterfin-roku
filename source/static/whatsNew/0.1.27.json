@@ -1,0 +1,10 @@
+[
+  {
+    "description": "Betterfin 0.1.0-beta.15 fixes the playback audio language badge and aligns it with the bottom of the speaker icon.",
+    "author": "Betterfin"
+  },
+  {
+    "description": "Betterfin 0.1.0-beta.15 sends sanitized automatic error reports by default during beta. You can turn Automatically Send Error Reports off anytime in Settings.",
+    "author": "Betterfin"
+  }
+]

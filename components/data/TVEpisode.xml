@@ -3,5 +3,6 @@
     <interface>
         <function name="setWatched" />
         <field id="fullNameWithShowTitle" type="string" />
+        <field id="preferSeriesCover" type="boolean" value="false" />
     </interface>
 </component>

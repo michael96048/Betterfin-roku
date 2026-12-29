@@ -1,0 +1,120 @@
+' Audio track badge helpers for the video player OSD.
+import "pkg:/source/utils/misc.bs"
+
+function audioLanguageBadge(language as dynamic) as string
+    if not isValidAndNotEmpty(language) then return ""
+
+    code = LCase(language.Trim())
+    if code = "" or code = "und" or code = "unknown" then return ""
+
+    mapping = {
+        eng: "EN",
+        english: "EN",
+        en: "EN",
+        jpn: "JP",
+        ja: "JP",
+        jp: "JP",
+        spa: "SP",
+        es: "SP",
+        sp: "SP",
+        fra: "FR",
+        fre: "FR",
+        fr: "FR",
+        deu: "DE",
+        ger: "DE",
+        de: "DE",
+        ita: "IT",
+        it: "IT",
+        por: "PT",
+        pt: "PT",
+        kor: "KO",
+        ko: "KO",
+        zho: "ZH",
+        chi: "ZH",
+        zh: "ZH",
+        rus: "RU",
+        ru: "RU",
+        nld: "NL",
+        dut: "NL",
+        nl: "NL",
+        swe: "SV",
+        sv: "SV",
+        nor: "NO",
+        nb: "NO",
+        dan: "DA",
+        da: "DA",
+        fin: "FI",
+        fi: "FI",
+        pol: "PL",
+        pl: "PL",
+        tur: "TR",
+        tr: "TR",
+        ara: "AR",
+        ar: "AR",
+        hin: "HI",
+        hi: "HI",
+        tha: "TH",
+        th: "TH",
+        vie: "VI",
+        vi: "VI",
+        ces: "CS",
+        cze: "CS",
+        cs: "CS",
+        hun: "HU",
+        hu: "HU",
+        ron: "RO",
+        rum: "RO",
+        ro: "RO",
+        ell: "EL",
+        gre: "EL",
+        el: "EL",
+        heb: "HE",
+        he: "HE",
+        ukr: "UK",
+        uk: "UK"
+    }
+
+    mapped = mapping.LookupCI(code)
+    if isValidAndNotEmpty(mapped) then return mapped
+
+    if Len(code) = 2 then return UCase(code)
+    if Len(code) >= 2 then return UCase(Left(code, 2))
+    return ""
+end function
+
+function audioTrackBadgeText(audioData as object, audioIndex as dynamic) as string
+    if not isValid(audioData) or audioData.count() = 0 then return "1"
+
+    selected = invalid
+    selectedPosition = 1
+    position = 1
+    for each track in audioData
+        trackIndex = track.LookupCI("Index")
+        if isValid(audioIndex) and isValid(trackIndex) and trackIndex = audioIndex
+            selected = track
+            selectedPosition = position
+            exit for
+        end if
+        position++
+    end for
+
+    if not isValid(selected)
+        selected = audioData[0]
+        selectedPosition = 1
+        if isValid(audioIndex)
+            for i = 0 to audioData.count() - 1
+                if audioData[i].LookupCI("Index") = audioIndex
+                    selected = audioData[i]
+                    selectedPosition = i + 1
+                    exit for
+                end if
+            end for
+        end if
+    end if
+
+    language = selected.LookupCI("Language")
+    badge = audioLanguageBadge(language)
+    if isValidAndNotEmpty(badge) then return badge
+
+    return StrI(selectedPosition).Trim()
+end function

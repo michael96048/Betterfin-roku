@@ -1,0 +1,105 @@
+' Compact per-user Home row snapshots stored in the channel registry.
+import "pkg:/source/utils/config.bs"
+import "pkg:/source/utils/misc.bs"
+
+namespace homeSnapshots
+    const SECTION = "betterfin.home"
+    const MAX_ITEMS = 16
+    const MAX_JSON_CHARS = 6000
+
+    function cacheKey(kind as string) as string
+        userId = chainLookupReturn(m.global, "session.user.id", "")
+        serverId = chainLookupReturn(m.global, "session.server.id", "")
+        if serverId = "" then serverId = "local"
+        if userId = "" then return ""
+        return kind + "." + LCase(userId) + "." + LCase(Left(serverId, 24))
+    end function
+
+    function compactItem(item as object) as object
+        json = item
+        if isChainValid(item, "json") then json = item.json
+        if not isValid(json) then return invalid
+
+        userData = json.LookupCI("UserData")
+        compactUserData = {}
+        if isValid(userData)
+            compactUserData = {
+                Played: userData.LookupCI("Played") = true,
+                PlaybackPositionTicks: userData.LookupCI("PlaybackPositionTicks") ?? 0,
+                PlayedPercentage: userData.LookupCI("PlayedPercentage") ?? 0,
+                LastPlayedDate: userData.LookupCI("LastPlayedDate") ?? ""
+            }
+        end if
+
+        return {
+            Id: json.LookupCI("Id") ?? json.LookupCI("id") ?? "",
+            Name: json.LookupCI("Name") ?? json.LookupCI("name") ?? "",
+            Type: json.LookupCI("Type") ?? json.LookupCI("type") ?? "",
+            SeriesId: json.LookupCI("SeriesId") ?? "",
+            SeriesName: json.LookupCI("SeriesName") ?? "",
+            SeasonId: json.LookupCI("SeasonId") ?? "",
+            ParentIndexNumber: json.LookupCI("ParentIndexNumber") ?? 0,
+            IndexNumber: json.LookupCI("IndexNumber") ?? 0,
+            ProductionYear: json.LookupCI("ProductionYear"),
+            ImageTags: json.LookupCI("ImageTags"),
+            BackdropImageTags: json.LookupCI("BackdropImageTags"),
+            SeriesPrimaryImageTag: json.LookupCI("SeriesPrimaryImageTag") ?? "",
+            ParentBackdropItemId: json.LookupCI("ParentBackdropItemId") ?? "",
+            ParentBackdropImageTags: json.LookupCI("ParentBackdropImageTags"),
+            ParentThumbItemId: json.LookupCI("ParentThumbItemId") ?? "",
+            ParentThumbImageTag: json.LookupCI("ParentThumbImageTag") ?? "",
+            UserData: compactUserData,
+            RecommendationReason: json.LookupCI("RecommendationReason") ?? ""
+        }
+    end function
+
+    function encodeItems(items as object) as string
+        compact = []
+        if isValid(items)
+            for each item in items
+                if compact.count() >= MAX_ITEMS then exit for
+                packed = compactItem(item)
+                if isValid(packed) and isValidAndNotEmpty(packed.Id)
+                    compact.push(packed)
+                end if
+            end for
+        end if
+
+        raw = FormatJson(compact)
+        if Len(raw) > MAX_JSON_CHARS
+            while compact.count() > 1 and Len(FormatJson(compact)) > MAX_JSON_CHARS
+                compact.pop()
+            end while
+            raw = FormatJson(compact)
+        end if
+        return raw
+    end function
+
+    function decodeItems(raw as dynamic) as object
+        if not isValidAndNotEmpty(raw) then return []
+        parsed = ParseJson(raw)
+        if type(parsed) <> "roArray" and type(parsed) <> "Array" then return []
+
+        items = []
+        for each entry in parsed
+            if not isValid(entry) then continue for
+            itemId = entry.LookupCI("Id")
+            if not isValidAndNotEmpty(itemId) then continue for
+            items.push(entry)
+        end for
+        return items
+    end function
+
+    sub writeSnapshot(kind as string, items as object)
+        key = cacheKey(kind)
+        if key = "" then return
+        registry_write(key, encodeItems(items), SECTION)
+    end sub
+
+    function readSnapshot(kind as string) as object
+        key = cacheKey(kind)
+        if key = "" then return []
+        raw = registry_read(key, SECTION)
+        return decodeItems(raw)
+    end function
+end namespace

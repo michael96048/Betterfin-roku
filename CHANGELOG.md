@@ -1,0 +1,50 @@
+# Changelog
+
+## v0.1.0-beta.15
+
+- Fixed the playback audio language badge so it shows the full language code, aligned with the bottom of the speaker icon.
+- Automatically Send Error Reports is on by default during beta and can be turned off anytime.
+- Fixed Home startup so boolean settings no longer crash the screen or freeze the remote.
+- Home rows keep loading if one row fails.
+- Removed unused third-party icon attribution.
+
+## v0.1.0-beta.14
+
+- Bottom-aligned the player audio language badge with the speaker icon.
+
+## v0.1.0-beta.13
+
+- Guarded Home snapshot restore so corrupt or missing registry data cannot crash launch.
+- Profile photos fall back to two-letter user initials.
+- Aligned the player audio language badge with the audio icon.
+
+## v0.1.0-beta.12
+
+- Continue Watching and Recommended For You stay visible if one Home request fails.
+- Both rows restore immediately from on-device snapshots.
+- Recommended For You falls back to unwatched titles from recent genres.
+
+## v0.1.0-beta.11
+
+- Faster Home startup with batched Continue Watching timestamps.
+- Cached Recommended For You that refreshes in the background.
+- Instant Mark as Watched and Mark as Unwatched on Home.
+
+## v0.1.0-beta.10
+
+- Continue Watching removal asks once and updates the Home row immediately.
+- Options menus use Mark as Watched and Mark as Unwatched.
+- Removed the 3-dot overflow hint from Home cards. The `*` Options key opens the card menu.
+
+## v0.1.0-beta.9
+
+- Unified Continue Watching row with Next Up, sorted by last watched.
+- Optional auto-send of sanitized error reports.
+- Low Bandwidth Mode caps streaming bitrate and requests smaller images.
+
+## v0.1.0-beta.8
+
+- Next Up uses series or movie cover art.
+- Continue Watching removal asks for confirmation and does not mark items watched.
+- Removed library shuffle from Home, TV Shows, and Movies.
+- Player audio badge and 3-dot playback options menu.

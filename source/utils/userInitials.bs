@@ -1,0 +1,37 @@
+' Two-letter profile initials used when a user has no profile image.
+
+function userInitialsFromName(name as dynamic) as string
+    if not isValid(name) then return "?"
+
+    trimmed = name.Trim()
+    if trimmed = "" then return "?"
+
+    words = []
+    for each part in trimmed.Tokenize(" ")
+        if part <> "" then words.push(part)
+    end for
+
+    if words.count() = 0 then return "?"
+
+    if words.count() >= 2
+        return UCase(Left(words[0], 1) + Left(words[1], 1))
+    end if
+
+    word = words[0]
+    uppercaseLetters = ""
+    hasLower = false
+    for i = 1 to Len(word)
+        ch = Mid(word, i, 1)
+        if ch = UCase(ch) and ch <> LCase(ch)
+            uppercaseLetters = uppercaseLetters + ch
+        else if ch = LCase(ch) and ch <> UCase(ch)
+            hasLower = true
+        end if
+    end for
+
+    if Len(uppercaseLetters) >= 2 and hasLower
+        return Left(uppercaseLetters, 2)
+    end if
+
+    return UCase(Left(word, 2))
+end function

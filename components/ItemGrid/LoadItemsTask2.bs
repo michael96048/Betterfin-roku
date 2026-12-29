@@ -301,7 +301,7 @@ sub loadItems()
     else if LCase(m.top.ItemType) = "nextup"
         url = "Shows/NextUp"
         params.limit = 100 ' If you have more than 100 in your Next Up queue, maybe go outside a bit more.
-        params.append({ ImageTypeLimit: 1 })
+        params.append({ ImageTypeLimit: 4 })
         params.append({ EnableImageTypes: "Primary,Backdrop,Banner,Thumb,Logo" })
     else if isStringEqual(m.top.ItemType, "mylist")
         data = api.GetUserViews({ "userId": m.global.session.user.id })
@@ -451,6 +451,7 @@ sub loadItems()
 
                     if LCase(m.top.ItemType) = "nextup"
                         tmp.type = "Episode"
+                        tmp.preferSeriesCover = true
                     end if
                 else if LCase(item.Type) = "recording"
                     tmp = CreateObject("roSGNode", "RecordingData")

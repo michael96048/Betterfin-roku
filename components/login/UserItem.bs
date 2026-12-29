@@ -15,7 +15,8 @@ sub onPosterLoadStatusChanged()
     end if
 
     if isStringEqual(m.profileImage.loadStatus, PosterLoadStatus.FAILED)
-        m.profileImage.uri = "pkg:/images/baseline_person_white_48dp.png"
+        avatar = m.top.findNode("profileAvatar")
+        if isValid(avatar) then avatar.imageUri = ""
     end if
 end sub
 
@@ -40,10 +41,10 @@ sub itemContentChanged()
 
     m.top.findNode("profileType").text = itemData.isPublic ? tr("Public Profile") : tr("Saved Profile")
 
-    if itemData.imageURL = ""
-        m.profileImage.uri = "pkg:/images/baseline_person_white_48dp.png"
-    else
-        m.profileImage.uri = itemData.imageURL
+    avatar = m.top.findNode("profileAvatar")
+    if isValid(avatar)
+        avatar.userName = itemData.name
+        avatar.imageUri = itemData.imageURL
     end if
 
     profileName.text = itemData.name

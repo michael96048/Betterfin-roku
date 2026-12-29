@@ -1006,16 +1006,21 @@ function onKeyEvent(key as string, press as boolean) as boolean
     if key = KeyCode.OPTIONS
         resolvedType = LCase(chainLookupReturn(m.top.itemContent, "json.Type", chainLookupReturn(m.top.itemContent, "type", "")))
         resumeTicks = chainLookupReturn(m.top.itemContent, "json.UserData.PlaybackPositionTicks", 0)
-        if resumeTicks > 0 and inArray([ItemType.MOVIE, ItemType.EPISODE], resolvedType)
-            removeLabel = tr("Remove from Continue Watching")
-            if isStringEqual(resolvedType, ItemType.EPISODE)
-                removeLabel = tr("Remove from Next Up")
+        if inArray([ItemType.MOVIE, ItemType.EPISODE], resolvedType)
+            dialogButtons = [tr("Playback Options")]
+            if resumeTicks > 0
+                dialogButtons.push(tr("Remove from Continue Watching"))
+            else if isStringEqual(resolvedType, ItemType.EPISODE)
+                dialogButtons.push(tr("Remove from Next Up"))
             end if
-            m.global.sceneManager.callFunc("optionDialog", "detailWatchOptions", tr("Options"), [], [tr("Playback Options"), removeLabel], {
-                id: m.top.itemContent.id,
-                SeriesId: chainLookupReturn(m.top.itemContent, "json.SeriesId", "")
-            })
-            return true
+            if dialogButtons.count() > 1
+                m.global.sceneManager.callFunc("optionDialog", "detailWatchOptions", tr("Options"), [], dialogButtons, {
+                    id: m.top.itemContent.id,
+                    SeriesId: chainLookupReturn(m.top.itemContent, "json.SeriesId", ""),
+                    returnHome: true
+                })
+                return true
+            end if
         end if
 
         if m.buttonGrp.hasFocus()

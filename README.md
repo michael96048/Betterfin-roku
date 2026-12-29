@@ -2,14 +2,14 @@
 
 <h1 align="center">Betterfin for Roku</h1>
 <p align="center">A polished, independent Roku streaming app for self-hosted media servers compatible with Jellyfin.</p>
-<p align="center">Current version: <strong>v0.1.0-beta.7</strong></p>
+<p align="center">Current version: <strong>v0.1.0-beta.15</strong></p>
 
 Betterfin for Roku is a living-room client for libraries you already host. Connect the app to your own media server, browse movies and TV, and play them on Roku with Betterfin’s watch-state, playlist, and home-screen tools.
 
 ## Features
 
 - **Show-Shuffle playlists:** add TV series without expanding every episode, then shuffle-play with equal odds per show. Playback skips Season 0, applies a 30-day recently-played cooldown, and keeps its own watch state so regular Continue Watching stays untouched. Show membership syncs across Betterfin clients, including Fire TV and Android.
-- **Smart Continue Watching and Next Up:** remove items without marking them watched. Jumping forward or backward by two or more episodes prompts you to move the watch point and can mark prior episodes played.
+- **Smart Continue Watching and Next Up:** Next Up shows series or movie cover art. Remove items from Home Options or details after a confirmation that does not mark them watched. Jumping forward or backward by two or more episodes prompts you to move the watch point and can mark prior episodes played.
 - **One-click Series Rewatch Reset:** mark a series unwatched and clear resume progress from series Options.
 - **Who's watching?:** a per-device profile switcher with optional 4-digit PINs, plus customizable Home rows for each signed-in user.
 - **Recommended For You:** a per-user Home row built from stock server recommendation and similar-item endpoints. No custom server plugin is required.
@@ -18,14 +18,14 @@ Betterfin for Roku is a living-room client for libraries you already host. Conne
 - **Skip Intro and Skip Credits:** playback uses the server Media Segments API to offer Skip Intro, Skip Recap, and Skip Credits.
 - **Session-only Auto Quality:** steps the current playback session down the bandwidth ladder when the connection stalls, shows an on-screen notice, and can be toggled without changing the saved bitrate.
 - **Movie and TV details:** Play Trailer, Parents Guide, Rotten Tomatoes critic scores, and CAM/low-quality warnings with **Remind When Upgraded to Full Quality**.
-- **In-app Feedback and Crash Reports:** send a problem report or feature idea. No personal information, server details, or watch history is transmitted.
+- **In-app Feedback and Crash Reports:** send a problem report or feature idea with **Report a Problem / Suggest a Feature**. During beta, **Automatically Send Error Reports** is on by default and can be turned off in Settings. Reports are sanitized and do not include server addresses, usernames, passwords or tokens, IP addresses, or watch history.
 - **7-day free trial:** Friends and Family unlock codes can unlock Betterfin after the trial.
 
 Show-Shuffle playlist design is documented in [docs/SHOW_SHUFFLE_PLAYLISTS.md](docs/SHOW_SHUFFLE_PLAYLISTS.md).
 
 ## Privacy and Terms
 
-Betterfin has no telemetry and no third-party tracking. Optional feedback and anonymous trial or unlock checks are described in [PRIVACY.md](PRIVACY.md). Usage terms are in [TERMS.md](TERMS.md).
+Betterfin has no advertising and no third-party tracking. During beta, automatic error reports are on by default and can be turned off in Betterfin Settings under **Automatically Send Error Reports**. Those reports, and optional reports from **Report a Problem / Suggest a Feature**, are sanitized: no server addresses, usernames, passwords or tokens, IP addresses, or watch history. They are sent to the Betterfin API, a Cloudflare Worker. Betterfin otherwise talks only to your own Jellyfin server. Anonymous trial or unlock checks are also described in [PRIVACY.md](PRIVACY.md). Usage terms are in [TERMS.md](TERMS.md).
 
 ## Development
 

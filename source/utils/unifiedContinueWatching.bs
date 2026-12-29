@@ -1,0 +1,54 @@
+' Merge Resume and Next Up into one Continue Watching row.
+import "pkg:/source/utils/misc.bs"
+
+function continueWatchingSeriesId(item as object) as string
+    if not isValid(item) then return ""
+    seriesId = item.LookupCI("SeriesId")
+    if isValidAndNotEmpty(seriesId) then return LCase(seriesId)
+    seriesId = chainLookupReturn(item, "json.SeriesId", "")
+    if isValidAndNotEmpty(seriesId) then return LCase(seriesId)
+    return ""
+end function
+
+function continueWatchingLastPlayed(item as object) as string
+    if not isValid(item) then return ""
+    lastPlayed = chainLookupReturn(item, "UserData.LastPlayedDate", "")
+    if isValidAndNotEmpty(lastPlayed) then return lastPlayed
+    lastPlayed = chainLookupReturn(item, "json.UserData.LastPlayedDate", "")
+    if isValidAndNotEmpty(lastPlayed) then return lastPlayed
+    return ""
+end function
+
+function mergeUnifiedContinueWatching(resumeItems as object, nextUpItems as object) as object
+    merged = []
+    resumeSeriesIds = {}
+
+    if isValid(resumeItems)
+        for each item in resumeItems
+            merged.push(item)
+            seriesId = continueWatchingSeriesId(item)
+            if seriesId <> "" then resumeSeriesIds[seriesId] = true
+        end for
+    end if
+
+    if isValid(nextUpItems)
+        for each item in nextUpItems
+            seriesId = continueWatchingSeriesId(item)
+            if seriesId <> "" and resumeSeriesIds.DoesExist(seriesId) then continue for
+            merged.push(item)
+        end for
+    end if
+
+    ' Insertion sort keeps the newest LastPlayedDate on the left.
+    for i = 1 to merged.count() - 1
+        current = merged[i]
+        j = i - 1
+        while j >= 0 and continueWatchingLastPlayed(merged[j]) < continueWatchingLastPlayed(current)
+            merged[j + 1] = merged[j]
+            j = j - 1
+        end while
+        merged[j + 1] = current
+    end for
+
+    return merged
+end function

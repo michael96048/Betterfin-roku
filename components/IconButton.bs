@@ -4,10 +4,14 @@ sub init()
     m.buttonBackground = m.top.findNode("buttonBackground")
     m.buttonIcon = m.top.findNode("buttonIcon")
     m.buttonText = m.top.findNode("buttonText")
+    m.buttonBadge = m.top.findNode("buttonBadge")
+    m.badgeGlyphs = m.top.findNode("badgeGlyphs")
+    m.badgeGlyphMap = invalid
 
     m.top.observeField("background", "onBackgroundChanged")
     m.top.observeField("icon", "onIconChanged")
     m.top.observeField("text", "onTextChanged")
+    m.top.observeField("badge", "onBadgeChanged")
     m.top.observeField("height", "onHeightChanged")
     m.top.observeField("width", "onWidthChanged")
     m.top.observeField("padding", "onPaddingChanged")
@@ -41,10 +45,141 @@ end sub
 
 sub onIconChanged()
     m.buttonIcon.uri = m.top.icon
+    setIconSize()
 end sub
 
 sub onTextChanged()
     m.buttonText.text = m.top.text
+end sub
+
+sub onBadgeChanged()
+    if not isValid(m.buttonBadge) then return
+    setIconSize()
+end sub
+
+function getBadgeGlyphMap() as object
+    if m.badgeGlyphMap = invalid
+        m.badgeGlyphMap = {
+        lA: { uri: "pkg:/images/audio-badges/letter-a.png", width: 20 },
+        lB: { uri: "pkg:/images/audio-badges/letter-b.png", width: 18 },
+        lC: { uri: "pkg:/images/audio-badges/letter-c.png", width: 19 },
+        lD: { uri: "pkg:/images/audio-badges/letter-d.png", width: 19 },
+        lE: { uri: "pkg:/images/audio-badges/letter-e.png", width: 17 },
+        lF: { uri: "pkg:/images/audio-badges/letter-f.png", width: 16 },
+        lG: { uri: "pkg:/images/audio-badges/letter-g.png", width: 20 },
+        lH: { uri: "pkg:/images/audio-badges/letter-h.png", width: 18 },
+        lI: { uri: "pkg:/images/audio-badges/letter-i.png", width: 5 },
+        lJ: { uri: "pkg:/images/audio-badges/letter-j.png", width: 14 },
+        lK: { uri: "pkg:/images/audio-badges/letter-k.png", width: 19 },
+        lL: { uri: "pkg:/images/audio-badges/letter-l.png", width: 16 },
+        lM: { uri: "pkg:/images/audio-badges/letter-m.png", width: 21 },
+        lN: { uri: "pkg:/images/audio-badges/letter-n.png", width: 18 },
+        lO: { uri: "pkg:/images/audio-badges/letter-o.png", width: 20 },
+        lP: { uri: "pkg:/images/audio-badges/letter-p.png", width: 17 },
+        lQ: { uri: "pkg:/images/audio-badges/letter-q.png", width: 20 },
+        lR: { uri: "pkg:/images/audio-badges/letter-r.png", width: 19 },
+        lS: { uri: "pkg:/images/audio-badges/letter-s.png", width: 18 },
+        lT: { uri: "pkg:/images/audio-badges/letter-t.png", width: 17 },
+        lU: { uri: "pkg:/images/audio-badges/letter-u.png", width: 18 },
+        lV: { uri: "pkg:/images/audio-badges/letter-v.png", width: 19 },
+        lW: { uri: "pkg:/images/audio-badges/letter-w.png", width: 27 },
+        lX: { uri: "pkg:/images/audio-badges/letter-x.png", width: 19 },
+        lY: { uri: "pkg:/images/audio-badges/letter-y.png", width: 19 },
+        lZ: { uri: "pkg:/images/audio-badges/letter-z.png", width: 17 },
+        d0: { uri: "pkg:/images/audio-badges/digit-0.png", width: 14 },
+        d1: { uri: "pkg:/images/audio-badges/digit-1.png", width: 14 },
+        d2: { uri: "pkg:/images/audio-badges/digit-2.png", width: 15 },
+        d3: { uri: "pkg:/images/audio-badges/digit-3.png", width: 15 },
+        d4: { uri: "pkg:/images/audio-badges/digit-4.png", width: 16 },
+        d5: { uri: "pkg:/images/audio-badges/digit-5.png", width: 15 },
+        d6: { uri: "pkg:/images/audio-badges/digit-6.png", width: 14 },
+        d7: { uri: "pkg:/images/audio-badges/digit-7.png", width: 14 },
+        d8: { uri: "pkg:/images/audio-badges/digit-8.png", width: 15 },
+        d9: { uri: "pkg:/images/audio-badges/digit-9.png", width: 15 }
+        }
+    end if
+    return m.badgeGlyphMap
+end function
+
+sub positionBadge()
+    count = m.badgeGlyphs.getChildCount()
+    if count > 0 then m.badgeGlyphs.removeChildrenIndex(count, 0)
+    m.badgeGlyphs.visible = false
+    m.buttonBadge.visible = false
+    badgeText = m.top.badge
+    if not isValidAndNotEmpty(badgeText) then return
+
+    width = m.buttonBackground.width
+    height = m.buttonBackground.height
+    if width <= 0 or height <= 0 then return
+
+    glyphs = getBadgeGlyphMap()
+    selected = []
+    supported = true
+    totalWidth = 0
+    for i = 1 to Len(badgeText)
+        ch = UCase(Mid(badgeText, i, 1))
+        code = Asc(ch)
+        key = ""
+        if code >= 65 and code <= 90
+            key = "l" + ch
+        else if code >= 48 and code <= 57
+            key = "d" + ch
+        end if
+        if key = ""
+            supported = false
+        else
+            if selected.count() > 0 then totalWidth += 2
+            glyph = glyphs.LookupCI(key)
+            selected.push(glyph)
+            totalWidth += glyph.width
+        end if
+    end for
+
+    if not supported or selected.count() = 0
+        m.buttonBadge.text = badgeText
+        m.buttonBadge.visible = true
+        m.buttonBadge.width = width
+        m.buttonBadge.height = height
+        m.buttonBadge.translation = [0, 0]
+        return
+    end if
+
+    leftFraction = 0
+    rightFraction = 1
+    bottomFraction = 1
+    if m.top.icon = "pkg:/images/icons/audioSpeaker.png"
+        ' Visible bounds of the 64x64 speaker artwork, excluding transparent padding.
+        leftFraction = 10 / 64.0
+        rightFraction = 56 / 64.0
+        bottomFraction = 52 / 64.0
+    end if
+
+    iconWidth = m.buttonIcon.width
+    iconHeight = m.buttonIcon.height
+    visibleWidth = iconWidth * (rightFraction - leftFraction)
+    gap = 12
+    total = visibleWidth + gap + totalWidth
+    groupLeft = (width - total) / 2.0
+    if groupLeft < 4 then groupLeft = 4
+
+    iconX = groupLeft - iconWidth * leftFraction
+    iconY = m.buttonIcon.translation[1]
+    m.buttonIcon.translation = [iconX, iconY]
+
+    ' Each glyph image has its baseline 24 pixels from the top.
+    glyphBottom = iconY + iconHeight * bottomFraction
+    m.badgeGlyphs.translation = [Int(groupLeft + visibleWidth + gap + 0.5), Int(glyphBottom - 24 + 0.5)]
+    x = 0
+    for each item in selected
+        poster = m.badgeGlyphs.createChild("Poster")
+        poster.uri = item.uri
+        poster.width = item.width
+        poster.height = 32
+        poster.translation = [x, 0]
+        x += item.width + 2
+    end for
+    m.badgeGlyphs.visible = true
 end sub
 
 sub setIconSize()
@@ -63,6 +198,7 @@ sub setIconSize()
         m.buttonIcon.translation = [((width - m.buttonIcon.width) / 2), ((height - m.buttonIcon.height) / 2)]
         m.buttonText.translation = [0, height + 10]
         m.buttonText.width = width
+        positionBadge()
     end if
 end sub
 

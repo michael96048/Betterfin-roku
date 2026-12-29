@@ -188,7 +188,7 @@ sub LoadMenu(configSection, appendPath = true as boolean)
     result = CreateObject("roSGNode", "ContentNode")
     m.settingsMenu.content = result
 
-    useWebSectionArrangement = chainLookupReturn(m.global, "session.user.settings.`ui.home.useWebSectionArrangement`", true)
+    useWebSectionArrangement = toBool(chainLookupReturn(m.global, "session.user.settings.`ui.home.useWebSectionArrangement`", true), true)
 
     for each item in configSection.children
         settingName = chainLookupReturn(item, "settingName", string.EMPTY)

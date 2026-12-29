@@ -1,4 +1,5 @@
 import "pkg:/source/enums/ItemType.bs"
+import "pkg:/source/utils/autoQuality.bs"
 import "pkg:/source/enums/MediaPlaybackState.bs"
 import "pkg:/source/enums/String.bs"
 import "pkg:/source/enums/SubtitleSelection.bs"
@@ -83,6 +84,8 @@ sub CreateVideoPlayerView()
     m.view.observeField("selectSubtitlePressed", "onSelectSubtitlePressed")
     m.view.observeField("selectAudioPressed", "onSelectAudioPressed")
     m.view.observeField("selectSpeedPressed", "onSelectSpeedPressed")
+    m.view.observeField("selectPlaybackOptionsPressed", "onSelectPlaybackOptionsPressed")
+    m.view.observeField("selectQualityPressed", "onSelectQualityPressed")
 
     ' Start VoiceInputTask to receive voice transport commands
     m.voiceInputTask = CreateObject("roSGNode", "VoiceInputTask")
@@ -106,6 +109,66 @@ end sub
 ' Event Handlers
 ' -----------------
 
+
+sub onSelectPlaybackOptionsPressed()
+    buttons = [tr("Quality"), tr("Subtitles"), tr("Audio"), tr("Playback Speed"), tr("Playback Info"), tr("Auto Quality Downgrade")]
+    if chainLookupReturn(m.global.session, "user.settings.`playback.subs.custom`", false)
+        buttons.push(tr("Subtitle Timing"))
+    end if
+    m.global.sceneManager.callFunc("optionDialog", "playbackOptions", tr("Playback Options"), [], buttons, { id: "playback" })
+end sub
+
+sub onSelectQualityPressed()
+    qualityData = {
+        data: []
+    }
+
+    currentBitrate = parsePositiveInt(m.global.sessionMaxStreamingBitrate)
+    autoEnabled = applySessionAutoQuality(autoQualitySettingEnabled(chainLookupReturn(m.global.session, "user.settings.`playback.autoQuality`", true), true))
+
+    options = [
+        { id: "auto", title: tr("Auto"), bitrate: 0 },
+        { id: "original", title: tr("Original"), bitrate: 0 },
+        { id: "1080p", title: "1080p", bitrate: 10000000 },
+        { id: "720p", title: "720p", bitrate: 4000000 },
+        { id: "480p", title: "480p", bitrate: 2000000 }
+    ]
+
+    selectedId = "original"
+    if autoEnabled and currentBitrate = 0
+        selectedId = "auto"
+    else if currentBitrate = 10000000
+        selectedId = "1080p"
+    else if currentBitrate = 4000000
+        selectedId = "720p"
+    else if currentBitrate = 2000000
+        selectedId = "480p"
+    else if currentBitrate = 0
+        selectedId = "original"
+    end if
+
+    index = 0
+    for each option in options
+        qualityItem = {
+            "Index": index,
+            "QualityId": option.id,
+            "Bitrate": option.bitrate,
+            "IsExternal": false,
+            "Type": "qualityselection",
+            "Track": {
+                "description": option.title
+            }
+        }
+        if isStringEqual(option.id, selectedId)
+            qualityItem.selected = true
+        end if
+        qualityData.data.push(qualityItem)
+        index++
+    end for
+
+    m.global.sceneManager.callFunc("radioDialog", tr("Quality"), qualityData)
+    m.global.sceneManager.observeField("returnData", "onSelectionMade")
+end sub
 
 ' onSelectAudioPressed: Display audio selection dialog
 '
@@ -259,6 +322,32 @@ sub onSelectionMade()
     if isStringEqual(chainLookup(m.global.sceneManager, "returnData.type"), "speedselection")
         processSpeedSelection()
         return
+    end if
+
+    if isStringEqual(chainLookup(m.global.sceneManager, "returnData.type"), "qualityselection")
+        processQualitySelection()
+        return
+    end if
+end sub
+
+sub processQualitySelection()
+    selectedQuality = m.global.sceneManager.returnData
+    qualityId = chainLookupReturn(selectedQuality, "QualityId", "original")
+    bitrate = chainLookupReturn(selectedQuality, "Bitrate", 0)
+
+    if isStringEqual(qualityId, "auto")
+        m.global.autoQualitySessionEnabled = "true"
+        m.global.sessionMaxStreamingBitrate = 0
+    else if isStringEqual(qualityId, "original")
+        m.global.autoQualitySessionEnabled = "false"
+        m.global.sessionMaxStreamingBitrate = 0
+    else
+        m.global.autoQualitySessionEnabled = "false"
+        m.global.sessionMaxStreamingBitrate = bitrate
+    end if
+
+    if isValid(m.view)
+        m.view.callFunc("reloadPlaybackForQuality")
     end if
 end sub
 

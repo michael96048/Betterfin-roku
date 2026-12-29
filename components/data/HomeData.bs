@@ -45,12 +45,16 @@ sub setData()
     else if resolvedType = "Episode" or resolvedTypeLower = "recording" or resolvedType = "MusicVideo"
         m.top.isWatched = datum.UserData.Played
 
+        coverArtUrl = CoverArtImageURL(datum, imageSizes.HOME_TILE)
+        m.top.posterURL = coverArtUrl
+
         ' Episodes without their own image use the series image
         m.top.thumbnailURL = ItemImageURL(datum, ImageType.PRIMARY, imageSizes.HOME_TILE)
 
-        ' Add Wide Poster (Series Thumb or Backdrop), falling back to the thumbnail
+        ' Add Wide Poster (Series Thumb or Backdrop), falling back to series cover art
         m.top.widePosterUrl = InheritedItemImageURL(datum, ImageType.THUMB, imageSizes.HOME_TILE)
         if not isValidAndNotEmpty(m.top.widePosterUrl) then m.top.widePosterUrl = InheritedItemImageURL(datum, ImageType.BACKDROP, imageSizes.HOME_TILE)
+        if not isValidAndNotEmpty(m.top.widePosterUrl) then m.top.widePosterUrl = coverArtUrl
         if not isValidAndNotEmpty(m.top.widePosterUrl) then m.top.widePosterUrl = m.top.thumbnailURL
 
     else if resolvedTypeLower = "series"

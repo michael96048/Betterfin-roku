@@ -130,6 +130,18 @@ sub popScene()
     stopLoadingSpinner()
 end sub
 
+' Pop detail screens until Home is active again.
+function popToHome() as boolean
+    while m.groups.count() > 0
+        activeScene = m.groups.peek()
+        if isValid(activeScene) and activeScene.isSubType("Home")
+            return true
+        end if
+        popScene()
+    end while
+    return false
+end function
+
 '
 ' Return group at top of stack without removing
 function getActiveScene() as object

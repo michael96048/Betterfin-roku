@@ -16,6 +16,11 @@ sub onProfileImageUriChange()
     end if
 
     m.profileImage.uri = m.top.profileImageUri
+    avatar = m.top.findNode("overlayCurrentUserAvatar")
+    if isValid(avatar)
+        avatar.imageUri = m.top.profileImageUri
+        avatar.userName = m.top.user
+    end if
 end sub
 
 sub onPosterLoadStatusChanged()
@@ -102,6 +107,12 @@ sub onUserChange()
         username_field.value = get_setting("username")
     else
         username_field.value = m.top.user
+    end if
+
+    avatar = m.top.findNode("overlayCurrentUserAvatar")
+    if isValid(avatar)
+        avatar.userName = username_field.value
+        avatar.imageUri = m.top.profileImageUri
     end if
 
     ' Username has been provided, focus on password field

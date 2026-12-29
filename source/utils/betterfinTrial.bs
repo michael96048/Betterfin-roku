@@ -9,7 +9,7 @@ namespace betterfinTrial
     const TRIAL_DAYS = 7
 
     function isLocallyUnlocked() as boolean
-        return get_setting(KEY_UNLOCKED, "false") = "true"
+        return toBool(get_setting(KEY_UNLOCKED, "false"), false)
     end function
 
     sub persistUnlocked()
@@ -51,7 +51,7 @@ namespace betterfinTrial
         return betterfinApiPostJson("/v1/trial/status", {
             deviceHash: betterfinDeviceHash(),
             platform: "roku",
-            appVersion: "v0.1.0-beta.7"
+            appVersion: "v0.1.0-beta.15"
         })
     end function
 

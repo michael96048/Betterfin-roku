@@ -13,9 +13,9 @@ body:
       label: "This issue respects the following points:"
       description: All conditions are **required**.
       options:
-        - label: This issue is **not** already reported on [GitHub](https://github.com/jellyfin/jellyfin-roku/issues?q=is%3Aissue) _(I've searched open and closed issues)_.
+        - label: This issue is **not** already reported on [Betterfin for Roku issues](https://github.com/michael96048/Betterfin-roku/issues?q=is%3Aissue) _(I've searched open and closed issues)_. You can also use **Report a Problem / Suggest a Feature** in the app.
           required: true
-        - label: I agree to follow Jellyfin's [Code of Conduct](https://jellyfin.org/docs/general/community-standards.html#code-of-conduct).
+        - label: This report does not include server URLs, passwords, tokens, or other private data.
           required: true
         - label: This report addresses only a single issue; If you encounter multiple issues, kindly create separate reports for each one.
           required: true

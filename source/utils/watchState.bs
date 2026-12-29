@@ -61,13 +61,13 @@ namespace watchState
     function clearResumePosition(itemId as string) as boolean
         if not isValidAndNotEmpty(itemId) then return false
 
-        api.users.UpdateUserData(itemId, {
+        result = api.users.UpdateUserData(itemId, {
             userId: m.global.session.user.id
         }, {
             PlaybackPositionTicks: 0,
             Played: false
         })
-        return true
+        return isValid(result)
     end function
 
     function removeFromContinueWatching(itemId as string) as boolean

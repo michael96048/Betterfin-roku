@@ -47,7 +47,7 @@ namespace homeRowsConfig
             end if
             visible = true
             if row.DoesExist("visible")
-                visible = row.visible = true or row.visible = "true"
+                visible = toBool(row.visible, true)
             end if
             merged.push({ id: rowId, title: title, visible: visible })
             seen[rowId] = true

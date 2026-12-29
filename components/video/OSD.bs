@@ -78,6 +78,8 @@ sub init()
     m.top.observeField("nextItemTitleText", "onNextItemTitleTextChanged")
 
     m.top.observeField("playbackSpeed", "onPlaybackSpeedChanged")
+    m.top.observeField("audioTrackBadge", "onAudioTrackBadgeChanged")
+    onAudioTrackBadgeChanged()
 
     m.top.defaultButtonIndex = 2
     m.focusedButtonIndex = 2
@@ -351,6 +353,13 @@ end sub
 '
 sub onNextItemIconChanged()
     m.nextItem.icon = m.top.nextItemIcon
+end sub
+
+sub onAudioTrackBadgeChanged()
+    audioButton = m.top.findNode("showAudioMenu")
+    if isValid(audioButton)
+        audioButton.badge = m.top.audioTrackBadge
+    end if
 end sub
 
 ' onPlaybackSpeedChanged: Handler for changes to m.top.playbackSpeed param.

@@ -1,6 +1,7 @@
 import "pkg:/source/api/sdk.bs"
 import "pkg:/source/constants/ImageSizes.bs"
 import "pkg:/source/enums/ImageType.bs"
+import "pkg:/source/utils/lowBandwidth.bs"
 import "pkg:/source/utils/misc.bs"
 
 ' Returns the id and tag of an item's image, or invalid when the server reports none.
@@ -111,13 +112,46 @@ end function
 function imageSourceURL(source as dynamic, imgType as string, params as object) as string
     if not isValid(source) then return ""
 
-    urlParams = {}
-    urlParams.Append(params)
+    urlParams = params
+    try
+        urlParams = lowBandwidthImageParams(params)
+    catch e
+        urlParams = params
+    end try
     urlParams.Tag = source.tag
 
     url = ImageURL(source.id, imgType, urlParams)
     if not isValid(url) then return ""
     return url
+end function
+
+' Series/movie cover art for Next Up. Never uses an episode Primary snapshot.
+function CoverArtImageURL(item as object, params = {} as object) as string
+    if not isValid(item) then return ""
+
+    itemType = LCase(item.LookupCI("Type") ?? item.LookupCI("type") ?? "")
+    if itemType = "movie" or itemType = "video" or itemType = "musicvideo"
+        url = FirstItemImageURL(item, [ImageType.PRIMARY, ImageType.BACKDROP, ImageType.THUMB], params, false)
+        if isValidAndNotEmpty(url) then return url
+        return ItemImageURL(item, ImageType.PRIMARY, params, true)
+    end if
+
+    backdropUrl = InheritedItemImageURL(item, ImageType.BACKDROP, params)
+    if isValidAndNotEmpty(backdropUrl) then return backdropUrl
+
+    thumbUrl = InheritedItemImageURL(item, ImageType.THUMB, params)
+    if isValidAndNotEmpty(thumbUrl) then return thumbUrl
+
+    seriesId = item.LookupCI("SeriesId")
+    seriesTag = item.LookupCI("SeriesPrimaryImageTag")
+    seriesPoster = imageSourceURL(imageSource(seriesId, seriesTag), ImageType.PRIMARY, params)
+    if isValidAndNotEmpty(seriesPoster) then return seriesPoster
+
+    if itemType = "series"
+        return FirstItemImageURL(item, [ImageType.PRIMARY, ImageType.BACKDROP, ImageType.THUMB], params, false)
+    end if
+
+    return ""
 end function
 
 ' Returns the URL for the first image type in imgTypes that the item has, or "" when it has none.

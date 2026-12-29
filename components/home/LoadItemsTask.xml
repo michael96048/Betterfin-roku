@@ -9,5 +9,6 @@
     <field id="metadata" type="assocarray" />
     <field id="peopleList" type="array" />
     <field id="content" type="array" />
+    <field id="loadFailed" type="boolean" value="false" />
   </interface>
 </component>

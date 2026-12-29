@@ -13,6 +13,8 @@
     <field id="imageWidth" type="integer" value="464" />
     <field id="PlayedPercentage" type="float" value="0" />
     <field id="usePoster" type="bool" value="false" />
+    <field id="coverArtOnly" type="bool" value="false" />
+    <field id="showOptionsHint" type="bool" value="false" />
     <field id="isWatched" type="bool" value="false" />
     <field id="selectedAudioStreamIndex" type="integer" value="0" />
     <field id="startingPoint" type="longinteger" value="0" />

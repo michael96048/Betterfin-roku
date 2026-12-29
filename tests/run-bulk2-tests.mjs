@@ -1,5 +1,5 @@
-import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { readdirSync, readFileSync, existsSync, statSync } from "node:fs";
+import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -495,8 +495,8 @@ const seriesDetailsSource = read("components/tvshows/TVSeriesDetails.bs");
 assert(!movieDetailsSource.includes("watchState."), "Movie details route watch-state actions through Main");
 assert(!seriesDetailsSource.includes("watchState."), "Series details route watch-state actions through Main");
 
-assert(read("manifest").includes("build_version=16"), "manifest build version is 16");
-assert(read("source/utils/globals.bs").includes('displayVersion: "v0.1.0-beta.7"'), "About screen displays v0.1.0-beta.7");
+assert(read("manifest").includes("build_version=27"), "manifest build version is 27");
+assert(read("source/utils/globals.bs").includes('displayVersion: "v0.1.0-beta.15"'), "About screen displays v0.1.0-beta.15");
 assert(read("settings/settings.json").includes(`"settingName": "playback.autoQuality",
             "type": "bool",
             "default": "true"`), "Auto Quality defaults to enabled");
@@ -838,6 +838,7 @@ assert(read("source/static/whatsNew/0.1.13.json").includes("0.1.0-beta.4"), "Wha
 assert(read("source/static/whatsNew/0.1.14.json").includes("0.1.0-beta.5"), "What's New includes the beta.5 notes");
 assert(read("source/static/whatsNew/0.1.15.json").includes("0.1.0-beta.6"), "What's New includes the beta.6 notes");
 assert(read("source/static/whatsNew/0.1.16.json").includes("0.1.0-beta.7"), "What's New includes the beta.7 notes");
+assert(read("source/static/whatsNew/0.1.17.json").includes("0.1.0-beta.8"), "What's New includes the beta.8 notes");
 assert(read("components/movies/MovieDetails.xml").includes('id="trailer-button"'), "Movie details includes a Play Trailer button");
 assert(read("source/api/Items.bs").includes("RemoteTrailers,LocalTrailerCount"), "movie metadata requests RemoteTrailers and LocalTrailerCount");
 assert(read("source/api/sdk.bs").includes("/Users/{0}/Items/{1}/LocalTrailers"), "local trailers load from the user items LocalTrailers endpoint");
@@ -909,7 +910,7 @@ function imdbParentalGuideUrl(imdbId) {
   return `imdb.com/title/${String(imdbId).trim()}/parentalguide`;
 }
 assert(imdbParentalGuideUrl("tt1234567") === "imdb.com/title/tt1234567/parentalguide", "Parents Guide builds the IMDb parentalguide URL");
-assert(read("source/utils/betterfinTrial.bs").includes('appVersion: "v0.1.0-beta.7"'), "trial status reports v0.1.0-beta.7");
+assert(read("source/utils/betterfinTrial.bs").includes('appVersion: "v0.1.0-beta.15"'), "trial status reports v0.1.0-beta.15");
 assert(read("components/SearchBox.xml").includes("VoiceTextEditBox"), "Search uses a native VoiceTextEditBox");
 assert(read("components/SearchBox.xml").includes('voiceEnabled="true"'), "Search VoiceTextEditBox is voice enabled");
 assert(read("components/search/SearchResults.bs").includes("focusVoiceSearch"), "Search focuses the voice text box on launch");
@@ -1029,7 +1030,7 @@ assert(recommendedLoadSource.includes("episodeParentSeriesSeed(episode)"), "epis
 assert(recommendedLoadSource.includes("categoryLimit: 2"), "Phase 2 movie recommendations use a smaller category limit");
 assert(read("components/home/HomeRows.bs").includes("cachedRecommendedHomeData()"), "Home renders cached Recommended For You items immediately");
 assert(read("components/home/HomeRows.bs").includes("m.LoadRecommendedTask.observeField(\"content\", \"updateRecommendedItems\")"), "Home keeps observing recommendation refreshes");
-assert(read("components/home/HomeRows.bs").includes("Keep a cached row on screen while Phase 2 is still running."), "Home keeps a cached Recommended For You row during background refresh");
+assert(read("components/home/HomeRows.bs").includes("Keep a cached or snapshot row on screen if the refresh failed or is still empty."), "Home keeps a cached Recommended For You row during background refresh");
 assert(read("source/utils/recommendations.bs").includes("sub writeRecommendationCache("), "Recommended For You writes a per-user local cache");
 assert(read("source/utils/recommendations.bs").includes("betterfin.recommended."), "recommendation cache keys include server and user identity");
 
@@ -1126,7 +1127,167 @@ const playedUpgrade = applyFetchedMovies(
   [{ Id: "cam-1", Type: "Movie", Path: "/movies/Upgraded/Upgraded.1080p.mkv", UserData: { Played: true, LastPlayedDate: "2026-02-01" } }]
 );
 assert(playedUpgrade.pinned.length === 0 && playedUpgrade.remaining.length === 0, "a newly played upgraded movie is removed from the watch list");
-assert(read("README.md").includes("v0.1.0-beta.7"), "README displays v0.1.0-beta.7");
-assert(read("package.json").includes('"version": "0.1.0-beta.7"'), "package version is 0.1.0-beta.7");
+assert(read("README.md").includes("v0.1.0-beta.15"), "README displays v0.1.0-beta.15");
+assert(read("package.json").includes('"version": "0.1.0-beta.15"'), "package version is 0.1.0-beta.15");
+assert(read("CHANGELOG.md").includes("v0.1.0-beta.15"), "CHANGELOG includes beta.15");
+assert(read("source/static/whatsNew/0.1.24.json").includes("0.1.0-beta.15"), "What's New includes the beta.15 notes");
+assert(read("source/static/whatsNew/0.1.25.json").includes("0.1.0-beta.15"), "What's New includes the 0.1.25 Home crash fix notes");
+assert(read("source/static/whatsNew/0.1.26.json").includes("0.1.0-beta.15"), "What's New includes the 0.1.26 error-report default notes");
+
+assert(read("components/home/LoadItemsTask.bs").includes("tmp.coverArtOnly = true"), "Next Up items request series or movie cover art");
+assert(read("components/home/HomeItem.bs").includes('chainLookupReturn(itemData, "coverArtOnly", false)'), "Next Up Home tiles ignore mid-episode snapshots");
+assert(read("source/api/Image.bs").includes("function CoverArtImageURL("), "cover art helper prefers series backdrop, thumb, or poster");
+assert(read("components/data/TVEpisode.bs").includes("preferSeriesCover"), "View All Next Up uses series cover art");
+
+assert(read("source/MainEventHandlers.bs").includes('tr("Remove from Continue Watching?")'), "Continue Watching removal asks for confirmation");
+assert(read("source/MainEventHandlers.bs").includes("does not mark it as watched"), "Continue Watching confirmation says the item is not marked watched");
+assert(read("source/MainEventHandlers.bs").includes('callFunc("popToHome")'), "removing from details returns to Home");
+assert(!read("components/home/HomeItem.xml").includes('id="optionsHint"'), "Home cards have no 3-dot overflow hint");
+assert(read("components/home/Home.bs").includes('tr("Mark as Watched")'), "Home Options uses Mark as Watched");
+assert(read("source/utils/unifiedContinueWatching.bs").includes("function mergeUnifiedContinueWatching("), "Continue Watching merges Resume and Next Up");
+assert(read("source/utils/homeSnapshots.bs").includes("function decodeItems("), "Home snapshots guard corrupt registry JSON");
+assert(read("source/utils/userInitials.bs").includes("function userInitialsFromName("), "profile initials helper exists");
+assert(read("settings/settings.json").includes('"settingName": "playback.lowBandwidthMode"'), "Low Bandwidth Mode is a settings toggle");
+assert(read("settings/settings.json").includes('"settingName": "ui.autoErrorReports"'), "automatic error reports are a settings toggle");
+assert(read("settings/settings.json").includes(`"settingName": "ui.autoErrorReports",
+    "type": "bool",
+    "default": "true"`), "automatic error reports default to on during beta");
+assert(!read("settings/settings.json").includes("Default is off."), "automatic error reports description no longer says Default is off");
+assert(read("settings/settings.json").includes("You can turn this off anytime."), "automatic error reports description says the toggle can be turned off anytime");
+assert(read("source/utils/lowBandwidth.bs").includes("return 3000000"), "Low Bandwidth Mode caps bitrate at 3 Mbps");
+assert(read("components/home/HomeRows.bs").includes('startHomeLoadTimeout("recommended", 20000)'), "Recommended For You uses a 20s timeout");
+assert(read("components/home/LoadItemsTask.bs").includes("loadGenreFallbackRecommendations"), "Recommended For You falls back to recent genres");
+assert(read("components/home/Home.bs").includes('tr("Remove from Continue Watching")'), "Home Options can quick-remove Continue Watching items");
+assert(read("components/movies/MovieDetails.bs").includes("returnHome: true"), "details removal returns to Home after confirmation");
+
+assert(!read("components/home/Home.xml").toLowerCase().includes("shuffle"), "Home screen has no shuffle button");
+assert(!read("components/Libraries/VisualLibraryScene.bs").includes('function setSeriesOptions() as object') || !read("components/Libraries/VisualLibraryScene.bs").split("function setSeriesOptions()")[1].split("function ")[0].includes('tr("Random")'), "TV Shows library sort options omit Random");
+assert(read("components/Libraries/VisualLibraryScene.bs").includes("Movies library shuffle requires a playlist"), "Movies library shuffle is removed in favor of playlists");
+assert(read("components/tvshows/TVSeriesDetails.xml").includes('id="shuffle"'), "individual TV shows keep Shuffle");
+assert(read("components/tvshows/TVSeasonDetails.xml").includes('id="shuffle"'), "individual seasons keep Shuffle");
+assert(read("components/music/PlaylistView.xml").includes('text="Shuffle Playlist"'), "playlists keep Shuffle Playlist");
+assert(read("components/music/PlaylistView.xml").includes('text="Shuffle Shows"'), "playlists keep Shuffle Shows");
+
+assert(read("components/video/OSD.xml").includes("pkg:/images/icons/audioSpeaker.png"), "video player audio button uses the speaker icon");
+assert(read("components/video/OSD.xml").includes('id="showPlaybackOptionsMenu"'), "video player OSD includes a 3-dot options button");
+assert(read("source/utils/audioTracks.bs").includes('spa: "SP"'), "Spanish audio tracks badge as SP");
+assert(read("source/utils/audioTracks.bs").includes('jpn: "JP"'), "Japanese audio tracks badge as JP");
+assert(read("components/manager/ViewCreator.bs").includes('tr("Quality")'), "playback options menu includes Quality");
+assert(read("components/manager/ViewCreator.bs").includes('"1080p"'), "quality picker includes 1080p");
+assert(read("components/manager/ViewCreator.bs").includes("Auto Quality Downgrade") || read("source/MainEventHandlers.bs").includes("Auto Quality Downgrade"), "playback options include Auto Quality Downgrade");
+
+function audioLanguageBadge(language) {
+  const code = String(language ?? "").trim().toLowerCase();
+  if (!code || code === "und" || code === "unknown") return "";
+  const mapping = { eng: "EN", en: "EN", jpn: "JP", ja: "JP", spa: "SP", es: "SP", fra: "FR", fr: "FR", deu: "DE", de: "DE" };
+  if (mapping[code]) return mapping[code];
+  if (code.length === 2) return code.toUpperCase();
+  if (code.length >= 2) return code.slice(0, 2).toUpperCase();
+  return "";
+}
+assert(audioLanguageBadge("eng") === "EN", "eng maps to EN");
+assert(audioLanguageBadge("jpn") === "JP", "jpn maps to JP");
+assert(audioLanguageBadge("spa") === "SP", "spa maps to SP");
+assert(audioLanguageBadge("") === "", "missing language falls back to the track number");
+
+function userInitialsFromName(name) {
+  const trimmed = String(name ?? "").trim();
+  if (!trimmed) return "?";
+  const words = trimmed.split(/\s+/).filter(Boolean);
+  if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
+  const word = words[0];
+  const uppercaseLetters = [...word].filter((ch) => ch === ch.toUpperCase() && ch !== ch.toLowerCase()).join("");
+  const hasLower = [...word].some((ch) => ch === ch.toLowerCase() && ch !== ch.toUpperCase());
+  if (uppercaseLetters.length >= 2 && hasLower) return uppercaseLetters.slice(0, 2);
+  return word.slice(0, 2).toUpperCase();
+}
+assert(userInitialsFromName("Alex Example") === "AE", "two-word names use the first letter of each word");
+assert(userInitialsFromName("TestUser") === "TU", "camel-case single words use the first two capitals");
+assert(userInitialsFromName("Alex") === "AL", "single words use the first two letters");
+assert(userInitialsFromName(" ") === "?", "blank names fall back to ?");
+
+function mergeUnifiedContinueWatching(resumeItems, nextUpItems) {
+  const resumeSeriesIds = new Set(resumeItems.map((item) => String(item.SeriesId ?? "").toLowerCase()).filter(Boolean));
+  const merged = [...resumeItems, ...nextUpItems.filter((item) => !resumeSeriesIds.has(String(item.SeriesId ?? "").toLowerCase()))];
+  return merged.sort((a, b) => String(b.UserData?.LastPlayedDate ?? "").localeCompare(String(a.UserData?.LastPlayedDate ?? "")));
+}
+const unified = mergeUnifiedContinueWatching(
+  [{ Id: "e1", SeriesId: "s1", UserData: { LastPlayedDate: "2026-02-01" } }],
+  [
+    { Id: "e2", SeriesId: "s1", UserData: { LastPlayedDate: "2026-03-01" } },
+    { Id: "e3", SeriesId: "s2", UserData: { LastPlayedDate: "2026-01-15" } },
+  ],
+);
+assert(unified.map((item) => item.Id).join(",") === "e1,e3", "unified Continue Watching drops Next Up for a series already in Resume and sorts by last played");
+
+function decodeSnapshot(raw) {
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((item) => item && item.Id) : [];
+  } catch {
+    return [];
+  }
+}
+assert(decodeSnapshot("{bad").length === 0, "corrupt Home snapshots fall back to empty");
+assert(decodeSnapshot('[{"Id":"m1"}]').length === 1, "valid Home snapshots restore items");
+
+const miscSource = read("source/utils/misc.bs");
+assert(miscSource.includes("function toBool("), "toBool helper exists");
+assert(miscSource.includes('valueType = "Boolean" or valueType = "roBoolean"'), "toBool checks boolean types before comparing");
+assert(miscSource.includes('valueType = "String" or valueType = "roString"'), "toBool checks string types before comparing");
+assert(miscSource.includes('LCase(value.Trim())'), "toBool compares strings case-insensitively");
+
+assert(read("source/utils/lowBandwidth.bs").includes("return toBool(value, false)"), "Low Bandwidth Mode uses toBool");
+assert(read("source/utils/errorReports.bs").includes("return toBool(value, true)"), "automatic error reports treat a never-set value as on");
+assert(read("source/utils/errorReports.bs").includes('chainLookupReturn(m.global, "session.user.settings.`ui.autoErrorReports`", true)'), "automatic error reports look up a missing setting as true");
+assert(read("source/utils/autoQuality.bs").includes("return toBool(value, defaultValue)"), "Auto Quality setting reads use toBool");
+assert(read("source/utils/autoQuality.bs").includes('toBool(chainLookupReturn(m.global, "session.user.settings.`playback.lowBandwidthMode`", false), false)'), "Auto Quality bitrate cap uses toBool for Low Bandwidth Mode");
+assert(read("source/utils/homeRowsConfig.bs").includes("visible = toBool(row.visible, true)"), "custom Home row visibility uses toBool");
+
+function collectBrightScriptFiles(dir, files = []) {
+  for (const entry of readdirSync(dir)) {
+    const full = join(dir, entry);
+    if (statSync(full).isDirectory()) {
+      collectBrightScriptFiles(full, files);
+    } else if (entry.endsWith(".bs") || entry.endsWith(".brs")) {
+      files.push(full);
+    }
+  }
+  return files;
+}
+
+const mixedBoolString = /=\s*true\s+or\s+\w+\s*=\s*"true"|=\s*false\s+or\s+\w+\s*=\s*"false"|=\s*"true"\s+or\s+\w+\s*=\s*true|=\s*"false"\s+or\s+\w+\s*=\s*false/;
+const mixedHits = [];
+for (const file of [...collectBrightScriptFiles(join(root, "source")), ...collectBrightScriptFiles(join(root, "components"))]) {
+  const text = readFileSync(file, "utf8");
+  if (mixedBoolString.test(text) || text.includes('= true or') && text.includes('= "true"')) {
+    const lines = text.split("\n");
+    lines.forEach((line, index) => {
+      if (mixedBoolString.test(line) || (line.includes("= true or") && line.includes('= "true"')) || (line.includes("= false or") && line.includes('= "false"'))) {
+        mixedHits.push(`${relative(root, file)}:${index + 1}: ${line.trim()}`);
+      }
+    });
+  }
+}
+assert(mixedHits.length === 0, `no mixed boolean/string comparisons remain:\n${mixedHits.join("\n")}`);
+assert(!read("source/utils/lowBandwidth.bs").includes('= true or'), "lowBandwidthEnabled does not mix boolean and string comparisons");
+assert(!read("source/utils/autoQuality.bs").includes('lowBandwidth = true or'), "autoQuality does not mix boolean and string comparisons for Low Bandwidth Mode");
+assert(!read("source/utils/errorReports.bs").includes('= true or'), "error reports do not mix boolean and string comparisons");
+
+assert(read("components/home/HomeRows.bs").includes("function addHomeSectionUnsafe("), "Home section creation is wrapped so one row failure cannot freeze Home");
+assert(read("components/home/HomeRows.bs").includes('print "Home section failed: "'), "Home section failures are logged");
+assert(read("components/home/HomeRows.bs").includes('print "Continue Watching snapshot hydrate failed: "'), "Continue Watching snapshot hydrate is guarded");
+assert(read("components/home/HomeRows.bs").includes('print "Recommended For You hydrate failed: "'), "Recommended For You hydrate is guarded");
+assert(read("components/home/LoadItemsTask.bs").includes('print "Continue Watching load failed: "'), "Continue Watching task load is guarded");
+assert(read("components/home/LoadItemsTask.bs").includes('print "Recommended For You load failed: "'), "Recommended For You task load is guarded");
+
+
+const audioButtonSource = read("components/IconButton.bs");
+assert(audioButtonSource.includes("bottomFraction = 52 / 64.0"), "audio badge aligns with the visible speaker bottom");
+assert(read("components/video/OSD.xml").includes('id="showAudioMenu" padding="16" icon="pkg:/images/icons/audioSpeaker.png" height="65" width="150"'), "audio button has room for the language badge");
+for (const ch of "abcdefghijklmnopqrstuvwxyz") {
+  assert(existsSync(join(root, "images/audio-badges", "letter-" + ch + ".png")), "audio badge glyph exists: " + ch);
+}
+assert(read("source/static/whatsNew/0.1.27.json").includes("audio language badge"), "What's New includes the audio badge fix");
 
 console.log("All bulk build 2 tests passed");
