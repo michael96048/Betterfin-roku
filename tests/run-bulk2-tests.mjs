@@ -495,7 +495,7 @@ const seriesDetailsSource = read("components/tvshows/TVSeriesDetails.bs");
 assert(!movieDetailsSource.includes("watchState."), "Movie details route watch-state actions through Main");
 assert(!seriesDetailsSource.includes("watchState."), "Series details route watch-state actions through Main");
 
-assert(read("manifest").includes("build_version=29"), "manifest build version is 29");
+assert(read("manifest").includes("build_version=30"), "manifest build version is 30");
 assert(read("source/utils/globals.bs").includes('displayVersion: "v0.1.0-beta.15"'), "About screen displays v0.1.0-beta.15");
 assert(read("settings/settings.json").includes(`"settingName": "playback.autoQuality",
             "type": "bool",
@@ -920,6 +920,8 @@ assert(read("components/settings/FeedbackScreen.bs").includes('CreateObject("roS
 assert(read("components/settings/FeedbackScreen.bs").includes('voiceEntryType = "generic"'), "Feedback voice entry uses the generic dictation domain");
 assert(read("components/settings/FeedbackScreen.bs").includes('tr("Send")'), "Feedback screen has a Send button");
 assert(read("components/settings/FeedbackScreen.bs").includes('tr("Cancel")'), "Feedback screen has a Cancel button");
+assert(!read("components/settings/FeedbackScreen.xml").includes("RadioButtonList"), "Feedback screen does not use a RadioButtonList that can trap Up and Down");
+assert(!read("components/settings/FeedbackScreen.xml").includes("ButtonGroup"), "Feedback screen uses plain buttons without ButtonGroup icons");
 assert(read("source/utils/betterfinApi.bs").includes('const BETTERFIN_API_BASE_URL = "https://betterfin-api.garner6583.workers.dev"'), "Betterfin API base URL is a single central constant");
 assert(read("source/utils/betterfinApi.bs").includes('GetChannelClientId()'), "device hash uses GetChannelClientId");
 assert(read("source/utils/betterfinApi.bs").includes(":betterfin-roku-v1"), "device hash salts the channel client id");
@@ -1295,81 +1297,87 @@ assert(read("source/static/whatsNew/0.1.27.json").includes("audio language badge
 assert(read("source/static/whatsNew/0.1.28.json").includes("Report a Problem"), "What's New includes the feedback layout fix");
 assert(read("source/static/whatsNew/0.1.29.json").includes("Send and Cancel"), "What's New includes the feedback focus fix");
 assert(!read("components/settings/FeedbackScreen.bs").includes("m.buttons.content"), "feedback buttons do not set the nonexistent ButtonGroup content field");
-assert(read("components/settings/FeedbackScreen.bs").includes("m.buttons.buttons = [tr(\"Send\"), tr(\"Cancel\")]"), "feedback buttons use the ButtonGroup buttons field");
+assert(!read("components/settings/FeedbackScreen.bs").includes("ButtonGroup"), "feedback screen does not create a ButtonGroup");
 assert(read("components/settings/settings.bs").includes('SettingType.ACTION'), "settings focus handles the action setting type");
-assert(read("components/settings/FeedbackScreen.xml").includes('itemSpacing="[0, 12]"'), "feedback type selector accounts for item spacing");
-assert(read("components/settings/FeedbackScreen.xml").includes('numRows="2"'), "feedback type selector shows both rows without scrolling");
+assert(read("components/settings/FeedbackScreen.xml").includes('id="bugType" translation="[120, 204]"'), "bug type button uses a fixed translation");
+assert(read("components/settings/FeedbackScreen.xml").includes('id="featureType" translation="[560, 204]"'), "feature type button uses a fixed translation");
 
 function nextFeedbackFocus(state, key) {
   const next = { ...state };
   if (key === "down") {
-    if (state.focus === "type") {
-      if (state.typeIndex < 1) next.typeIndex = state.typeIndex + 1;
-      else next.focus = "message";
-    } else if (state.focus === "message") next.focus = "diagnostics";
-    else if (state.focus === "diagnostics") next.focus = "buttons";
+    if (state.focus === "bugType" || state.focus === "featureType") next.focus = "messageField";
+    else if (state.focus === "messageField") next.focus = "diagnosticsOption";
+    else if (state.focus === "diagnosticsOption") next.focus = "sendButton";
+    else if (state.focus === "sendButton") next.focus = "cancelButton";
   } else if (key === "up") {
-    if (state.focus === "buttons") next.focus = "diagnostics";
-    else if (state.focus === "diagnostics") next.focus = "message";
-    else if (state.focus === "message") {
-      next.focus = "type";
-      next.typeIndex = 1;
-    } else if (state.focus === "type" && state.typeIndex > 0) next.typeIndex = state.typeIndex - 1;
-  } else if (key === "right" && state.focus === "buttons") next.buttonIndex = 1;
-  else if (key === "left" && state.focus === "buttons") next.buttonIndex = 0;
+    if (state.focus === "cancelButton") next.focus = "sendButton";
+    else if (state.focus === "sendButton") next.focus = "diagnosticsOption";
+    else if (state.focus === "diagnosticsOption") next.focus = "messageField";
+    else if (state.focus === "messageField") next.focus = state.typeFocus;
+  } else if (key === "right") {
+    if (state.focus === "bugType" || state.focus === "featureType") {
+      next.focus = "featureType";
+      next.typeFocus = "featureType";
+    } else if (state.focus === "sendButton" || state.focus === "cancelButton") next.focus = "cancelButton";
+  } else if (key === "left") {
+    if (state.focus === "bugType" || state.focus === "featureType") {
+      next.focus = "bugType";
+      next.typeFocus = "bugType";
+    } else if (state.focus === "sendButton" || state.focus === "cancelButton") next.focus = "sendButton";
+  }
   return next;
 }
 
-let feedbackFocus = { focus: "type", typeIndex: 0, buttonIndex: 0 };
-feedbackFocus = nextFeedbackFocus(feedbackFocus, "down");
-assert(feedbackFocus.focus === "type" && feedbackFocus.typeIndex === 1, "Down moves from the first report type to the second");
-feedbackFocus = nextFeedbackFocus(feedbackFocus, "down");
-assert(feedbackFocus.focus === "message", "Down from the last report type moves to the message field");
-feedbackFocus = nextFeedbackFocus(feedbackFocus, "down");
-assert(feedbackFocus.focus === "diagnostics", "Down from the message field moves to diagnostics");
-feedbackFocus = nextFeedbackFocus(feedbackFocus, "down");
-assert(feedbackFocus.focus === "buttons" && feedbackFocus.buttonIndex === 0, "Down from diagnostics moves to Send");
+let feedbackFocus = { focus: "bugType", typeFocus: "bugType" };
 feedbackFocus = nextFeedbackFocus(feedbackFocus, "right");
-assert(feedbackFocus.buttonIndex === 1, "Right moves from Send to Cancel");
-feedbackFocus = nextFeedbackFocus(feedbackFocus, "left");
-assert(feedbackFocus.buttonIndex === 0, "Left moves from Cancel to Send");
+assert(feedbackFocus.focus === "featureType", "Right moves from Bug / Crash Report to Feature Suggestion");
+feedbackFocus = nextFeedbackFocus(feedbackFocus, "down");
+assert(feedbackFocus.focus === "messageField", "Down from the type buttons moves to the message field");
+feedbackFocus = nextFeedbackFocus(feedbackFocus, "down");
+assert(feedbackFocus.focus === "diagnosticsOption", "Down from the message field moves to diagnostics");
+feedbackFocus = nextFeedbackFocus(feedbackFocus, "down");
+assert(feedbackFocus.focus === "sendButton", "Down from diagnostics moves to Send");
+feedbackFocus = nextFeedbackFocus(feedbackFocus, "down");
+assert(feedbackFocus.focus === "cancelButton", "Down from Send moves to Cancel");
 feedbackFocus = nextFeedbackFocus(feedbackFocus, "up");
-assert(feedbackFocus.focus === "diagnostics", "Up from the buttons moves to diagnostics");
+assert(feedbackFocus.focus === "sendButton", "Up from Cancel moves to Send");
 feedbackFocus = nextFeedbackFocus(feedbackFocus, "up");
-assert(feedbackFocus.focus === "message", "Up from diagnostics moves to the message field");
+assert(feedbackFocus.focus === "diagnosticsOption", "Up from Send moves to diagnostics");
 feedbackFocus = nextFeedbackFocus(feedbackFocus, "up");
-assert(feedbackFocus.focus === "type" && feedbackFocus.typeIndex === 1, "Up from the message field returns to the last report type");
-assert(read("components/settings/FeedbackScreen.bs").includes("typeListHasFocus()"), "feedback focus checks whether the type list is in the focus chain");
-assert(read("components/settings/FeedbackScreen.bs").includes("m.typeList.jumpToItem"), "feedback type list moves between its two options");
-assert(read("components/settings/FeedbackScreen.bs").includes("KeyCode.LEFT or key = KeyCode.RIGHT"), "feedback buttons switch with Left and Right");
+assert(feedbackFocus.focus === "messageField", "Up from diagnostics moves to the message field");
+feedbackFocus = nextFeedbackFocus(feedbackFocus, "up");
+assert(feedbackFocus.focus === "featureType", "Up from the message field returns to the selected type button");
+assert(read("components/settings/FeedbackScreen.bs").includes('focusControl("messageField")'), "feedback Down from the type buttons focuses the message field");
+assert(read("components/settings/FeedbackScreen.bs").includes("openMessageKeyboard()"), "OK on the message field opens the keyboard dialog");
+assert(read("components/settings/FeedbackScreen.bs").includes("KeyCode.LEFT or key = KeyCode.RIGHT"), "feedback type buttons and actions switch with Left and Right");
 assert(read("components/music/PlaylistView.xml").includes('id="albumCoverBackground" width="320" height="320" color="0x00000000"'), "playlist header cover background is transparent");
 
 function feedbackLayoutBoxes(xml) {
   const boxes = [];
-  const pattern = /<(Label|RadioButtonList|Group|ButtonGroup)([^>]*)>/g;
+  const pattern = /<(Label|Group)([^>]*)>/g;
   let match;
   while ((match = pattern.exec(xml))) {
     const attrs = match[2];
     const id = (attrs.match(/\bid="([^"]+)"/) || [])[1] || match[1];
     const translation = attrs.match(/translation="\[(\d+),\s*(\d+)\]"/);
     if (!translation) continue;
-    if (!["title", "privacyNotice", "typeList", "messageLabel", "messageField", "diagnosticsList", "buttons", "status"].includes(id)) continue;
+    if (!["title", "privacyNotice", "bugType", "featureType", "messageLabel", "messageField", "diagnosticsOption", "sendButton", "cancelButton", "status"].includes(id)) continue;
     const x = Number(translation[1]);
     const y = Number(translation[2]);
     let width = Number((attrs.match(/\bwidth="(\d+)"/) || [])[1] || 0);
     let height = Number((attrs.match(/\bheight="(\d+)"/) || [])[1] || 0);
-    if (id === "typeList") {
-      width = 700;
-      height = 54 * 2 + 12;
+    if (id === "bugType" || id === "featureType") {
+      width = 420;
+      height = 54;
     } else if (id === "messageField") {
       width = 1200;
       height = 72;
-    } else if (id === "diagnosticsList") {
+    } else if (id === "diagnosticsOption") {
       width = 900;
       height = 54;
-    } else if (id === "buttons") {
-      width = 500;
-      height = 70;
+    } else if (id === "sendButton" || id === "cancelButton") {
+      width = 220;
+      height = 60;
     }
     boxes.push({ id, x, y, width, height });
   }
@@ -1381,7 +1389,8 @@ function boxesOverlap(a, b) {
 }
 
 const feedbackBoxes = feedbackLayoutBoxes(read("components/settings/FeedbackScreen.xml"));
-assert(feedbackBoxes.map((box) => box.id).join(",") === "title,privacyNotice,typeList,messageLabel,messageField,diagnosticsList,buttons,status", "feedback layout keeps the requested top-to-bottom order");
+assert(feedbackBoxes.map((box) => box.id).join(",") === "title,privacyNotice,bugType,featureType,messageLabel,messageField,diagnosticsOption,sendButton,cancelButton,status", "feedback layout keeps the requested top-to-bottom order");
+assert(read("source/static/whatsNew/0.1.30.json").includes("Send, and Cancel"), "What's New includes the build 30 feedback focus fix");
 for (const box of feedbackBoxes) {
   assert(box.x >= 90 && box.y >= 60 && box.x + box.width <= 1830 && box.y + box.height <= 1020, `${box.id} stays inside the FHD title-safe area`);
   const hdScale = 720 / 1080;

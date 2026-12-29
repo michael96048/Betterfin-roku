@@ -2,6 +2,7 @@
 
 ## v0.1.0-beta.15
 
+- Fixed Report a Problem so focus can leave the type buttons and reach the message field, diagnostics option, Send, and Cancel.
 - Fixed Report a Problem so Send and Cancel appear and the remote can move through every control.
 - Fixed the Report a Problem screen layout so the message field, diagnostics option, and buttons stay on screen without overlapping.
 - Removed the stray white box beside the playlist header.

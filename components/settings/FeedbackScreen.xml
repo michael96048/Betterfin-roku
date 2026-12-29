@@ -6,15 +6,37 @@
   <children>
     <Label id="title" text="Report a Problem / Suggest a Feature" translation="[120, 72]" width="1680" height="52" font="font:LargeBoldSystemFont" />
     <Label id="privacyNotice" text="No personal information, server details, or watch history will ever be transmitted." translation="[120, 132]" width="1680" height="56" wrap="true" font="font:SmallBoldSystemFont" color="0xFFE08AFF" />
-    <RadioButtonList id="typeList" translation="[120, 204]" itemSize="[700, 54]" itemSpacing="[0, 12]" numRows="2" />
-    <Label id="messageLabel" text="Message" translation="[120, 344]" width="400" height="36" font="font:SmallBoldSystemFont" />
-    <Group id="messageField" translation="[120, 392]">
+    <Group id="bugType" translation="[120, 204]">
+      <Rectangle id="bugTypeBackground" width="420" height="54" color="0x2A2A2AFF" />
+      <Rectangle id="bugTypeFocus" width="420" height="54" color="0x00000000" />
+      <Label id="bugTypeLabel" translation="[16, 0]" width="388" height="54" vertAlign="center" font="font:SmallBoldSystemFont" text="Bug / Crash Report" />
+    </Group>
+    <Group id="featureType" translation="[560, 204]">
+      <Rectangle id="featureTypeBackground" width="420" height="54" color="0x2A2A2AFF" />
+      <Rectangle id="featureTypeFocus" width="420" height="54" color="0x00000000" />
+      <Label id="featureTypeLabel" translation="[16, 0]" width="388" height="54" vertAlign="center" font="font:SmallBoldSystemFont" text="Feature Suggestion" />
+    </Group>
+    <Label id="messageLabel" text="Message" translation="[120, 286]" width="400" height="36" font="font:SmallBoldSystemFont" />
+    <Group id="messageField" translation="[120, 330]">
       <Rectangle id="messageBackground" width="1200" height="72" color="0x2A2A2AFF" />
       <Rectangle id="messageFocus" width="1200" height="72" color="0x00000000" />
       <Label id="messageText" translation="[20, 0]" width="1160" height="72" vertAlign="center" font="font:SmallSystemFont" color="0xFFFFFFFF" text="Describe the problem or idea" />
     </Group>
-    <RadioButtonList id="diagnosticsList" translation="[120, 488]" itemSize="[900, 54]" itemSpacing="[0, 0]" numRows="1" />
-    <ButtonGroup id="buttons" translation="[120, 566]" layoutDirection="horiz" itemSpacings="[24]" />
-    <Label id="status" text="" translation="[120, 660]" width="1200" height="64" wrap="true" font="font:SmallSystemFont" />
+    <Group id="diagnosticsOption" translation="[120, 426]">
+      <Rectangle id="diagnosticsBackground" width="900" height="54" color="0x2A2A2AFF" />
+      <Rectangle id="diagnosticsFocus" width="900" height="54" color="0x00000000" />
+      <Label id="diagnosticsLabel" translation="[16, 0]" width="868" height="54" vertAlign="center" font="font:SmallBoldSystemFont" text="Attach safe non-personal diagnostics" />
+    </Group>
+    <Group id="sendButton" translation="[120, 504]">
+      <Rectangle id="sendBackground" width="220" height="60" color="0x2A2A2AFF" />
+      <Rectangle id="sendFocus" width="220" height="60" color="0x00000000" />
+      <Label id="sendLabel" width="220" height="60" horizAlign="center" vertAlign="center" font="font:SmallBoldSystemFont" text="Send" />
+    </Group>
+    <Group id="cancelButton" translation="[360, 504]">
+      <Rectangle id="cancelBackground" width="220" height="60" color="0x2A2A2AFF" />
+      <Rectangle id="cancelFocus" width="220" height="60" color="0x00000000" />
+      <Label id="cancelLabel" width="220" height="60" horizAlign="center" vertAlign="center" font="font:SmallBoldSystemFont" text="Cancel" />
+    </Group>
+    <Label id="status" text="" translation="[120, 590]" width="1200" height="64" wrap="true" font="font:SmallSystemFont" />
   </children>
 </component>
