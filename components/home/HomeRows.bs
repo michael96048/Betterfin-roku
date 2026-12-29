@@ -7,6 +7,7 @@ import "pkg:/source/api/Image.bs"
 import "pkg:/source/utils/config.bs"
 import "pkg:/source/utils/homeRowsConfig.bs"
 import "pkg:/source/utils/misc.bs"
+import "pkg:/source/utils/homeSnapshots.bs"
 import "pkg:/source/utils/recommendations.bs"
 
 const LOADING_WAIT_TIME = 2
@@ -338,9 +339,9 @@ function addHomeSection(sectionType as string) as boolean
         return true
     end if
 
-    ' Next Up items
+    ' Next Up is merged into Continue Watching
     if sectionType = "nextup"
-        createNextUpRow()
+        m.processedRowCount++
         return true
     end if
 
@@ -546,9 +547,154 @@ sub createContinueWatchingRow()
         nextUpRow.cursorSize = homeRowItemSizes.WIDE_POSTER
     end if
 
+    snapshotItems = homeSnapshotHomeData("continue")
+    if snapshotItems.count() > 0
+        renderContinueWatchingRow(snapshotItems)
+        m.processedRowCount++
+        m.continueWatchingHydrated = true
+    end if
+
     ' Load the Continue Watching Data
     m.LoadContinueWatchingTask.observeField("content", "updateContinueWatchingItems")
     m.LoadContinueWatchingTask.control = "RUN"
+    startHomeLoadTimeout("continue", 15000)
+end sub
+
+function homeSnapshotHomeData(kind as string) as object
+    results = []
+    for each item in homeSnapshots.readSnapshot(kind)
+        tmp = CreateObject("roSGNode", "HomeData")
+        tmp.json = item
+        if LCase(item.LookupCI("Type") ?? "") = "episode"
+            tmp.coverArtOnly = true
+        end if
+        if kind = "recommended"
+            tmp.usePoster = true
+        end if
+        results.push(tmp)
+    end for
+    return results
+end function
+
+sub renderContinueWatchingRow(itemData as object)
+    sectionName = tr("Continue Watching")
+    row = CreateObject("roSGNode", "HomeRow")
+    row.title = sectionName
+    row.imageWidth = homeRowItemSizes.WIDE_POSTER[0]
+    row.cursorSize = homeRowItemSizes.WIDE_POSTER
+
+    for each item in itemData
+        if isChainValid(item, "json.UserData.PlayedPercentage")
+            item.PlayedPercentage = item.json.UserData.PlayedPercentage
+        end if
+        item.usePoster = row.usePoster
+        item.imageWidth = row.imageWidth
+        row.appendChild(item)
+    end for
+
+    if sectionExists(sectionName)
+        m.top.content.replaceChild(row, getSectionIndex(sectionName))
+    else
+        m.top.content.insertChild(row, getOriginalSectionIndex("resume"))
+    end if
+    setRowItemSize()
+end sub
+
+sub startHomeLoadTimeout(kind as string, durationMs as integer)
+    timer = CreateObject("roSGNode", "Timer")
+    timer.duration = durationMs / 1000
+    timer.repeat = false
+    if kind = "continue"
+        m.continueTimeout = timer
+        timer.observeField("fire", "onContinueWatchingTimeout")
+    else
+        m.recommendedTimeout = timer
+        timer.observeField("fire", "onRecommendedTimeout")
+    end if
+    timer.control = "start"
+end sub
+
+sub onContinueWatchingTimeout()
+    if isValid(m.LoadContinueWatchingTask) and m.LoadContinueWatchingTask.state = "run"
+        m.LoadContinueWatchingTask.control = "STOP"
+        if m.continueWatchingHydrated <> true
+            m.processedRowCount++
+        end if
+    end if
+end sub
+
+sub onRecommendedTimeout()
+    if isValid(m.LoadRecommendedTask) and m.LoadRecommendedTask.state = "run"
+        m.LoadRecommendedTask.control = "STOP"
+        markRecommendedRowProcessed()
+    end if
+end sub
+
+function removeContinueWatchingItem(itemId as string) as boolean
+    sectionName = tr("Continue Watching")
+    if not sectionExists(sectionName) then return false
+    row = m.top.content.getChild(getSectionIndex(sectionName))
+    if not isValid(row) then return false
+
+    for i = 0 to row.getChildCount() - 1
+        child = row.getChild(i)
+        childId = child.LookupCI("id")
+        if not isValidAndNotEmpty(childId) then childId = chainLookupReturn(child, "json.Id", "")
+        if isStringEqual(childId, itemId)
+            row.removeChildIndex(i)
+            if row.getChildCount() = 0
+                removeHomeSection(sectionName)
+            end if
+            return true
+        end if
+    end for
+    return false
+end function
+
+function applyHomeWatchedState(itemId as string, watched as boolean) as boolean
+    if not isValid(m.top.content) then return false
+    changed = false
+    for each row in m.top.content.getChildren(-1, 0)
+        for each child in row.getChildren(-1, 0)
+            childId = child.LookupCI("id")
+            if not isValidAndNotEmpty(childId) then childId = chainLookupReturn(child, "json.Id", "")
+            seriesId = chainLookupReturn(child, "json.SeriesId", "")
+            if isStringEqual(childId, itemId) or isStringEqual(seriesId, itemId)
+                child.isWatched = watched
+                if isValid(child.json)
+                    if not isValid(child.json.UserData) then child.json.UserData = {}
+                    child.json.UserData.Played = watched
+                    if watched
+                        child.json.UserData.PlaybackPositionTicks = 0
+                        child.PlayedPercentage = 0
+                    end if
+                end if
+                changed = true
+            end if
+        end for
+    end for
+
+    if watched
+        removeContinueWatchingItem(itemId)
+        removeRecommendedItem(itemId)
+    end if
+    return changed
+end function
+
+sub removeRecommendedItem(itemId as string)
+    sectionName = tr("Recommended For You")
+    if not sectionExists(sectionName) then return
+    row = m.top.content.getChild(getSectionIndex(sectionName))
+    if not isValid(row) then return
+    for i = 0 to row.getChildCount() - 1
+        child = row.getChild(i)
+        childId = child.LookupCI("id")
+        if not isValidAndNotEmpty(childId) then childId = chainLookupReturn(child, "json.Id", "")
+        if isStringEqual(childId, itemId)
+            row.removeChildIndex(i)
+            return
+        end if
+    end for
 end sub
 
 ' createContinueListeningRow: Creates a row displaying items the user can continue listening
@@ -571,13 +717,13 @@ end sub
 ' createNextUpRow: Creates a row displaying next episodes up to watch
 '
 sub refreshContinueWatching()
+    m.continueWatchingRefreshOnly = true
     m.LoadContinueWatchingTask.observeField("content", "updateContinueWatchingItems")
     m.LoadContinueWatchingTask.control = "RUN"
 end sub
 
 sub refreshNextUp()
-    m.LoadNextUpTask.observeField("content", "updateNextUpItems")
-    m.LoadNextUpTask.control = "RUN"
+    refreshContinueWatching()
 end sub
 
 sub refreshPinnedShowPlaylists()
@@ -589,6 +735,9 @@ function cachedRecommendedHomeData() as object
     userId = chainLookupReturn(m.global.session, "user.id", "")
     serverUrl = chainLookupReturn(m.global.session, "server.url", "")
     cached = readRecommendationCache(serverUrl, userId)
+    if cached.count() = 0
+        return homeSnapshotHomeData("recommended")
+    end if
     for each entry in cached
         tmp = CreateObject("roSGNode", "HomeData")
         json = {
@@ -669,10 +818,14 @@ sub createRecommendedRow()
     end if
     m.LoadRecommendedTask.observeField("content", "updateRecommendedItems")
     m.LoadRecommendedTask.control = "RUN"
+    startHomeLoadTimeout("recommended", 20000)
 end sub
 
 sub updateRecommendedItems()
     itemData = m.LoadRecommendedTask.content
+    loadFailed = m.LoadRecommendedTask.loadFailed = true
+    m.LoadRecommendedTask.loadFailed = false
+    if isValid(m.recommendedTimeout) then m.recommendedTimeout.control = "stop"
     markRecommendedRowProcessed()
 
     if isValidAndNotEmpty(itemData)
@@ -680,9 +833,9 @@ sub updateRecommendedItems()
         return
     end if
 
-    ' Keep a cached row on screen while Phase 2 is still running.
-    if not sectionExists(tr("Recommended For You"))
-        renderRecommendedRow([])
+    ' Keep a cached or snapshot row on screen if the refresh failed or is still empty.
+    if loadFailed or sectionExists(tr("Recommended For You"))
+        return
     end if
 end sub
 
@@ -727,18 +880,8 @@ sub updatePinnedShowPlaylistsItems()
 end sub
 
 sub createNextUpRow()
-    sectionName = tr("Next Up")
-
-    if not sectionExists(sectionName)
-        nextUpRow = m.top.content.CreateChild("HomeRow")
-        nextUpRow.title = sectionName
-        nextUpRow.imageWidth = homeRowItemSizes.WIDE_POSTER[0]
-        nextUpRow.cursorSize = homeRowItemSizes.WIDE_POSTER
-    end if
-
-    ' Load the Next Up Data
-    m.LoadNextUpTask.observeField("content", "updateNextUpItems")
-    m.LoadNextUpTask.control = "RUN"
+    ' Next Up is merged into the unified Continue Watching row.
+    m.processedRowCount++
 end sub
 
 ' createRadioStationsRow: Creates a row displaying radio stations
@@ -1236,45 +1379,34 @@ end sub
 ' updateContinueWatchingItems: Processes LoadContinueWatchingTask content. Removes, Creates, or Updates continue watching row as needed
 '
 sub updateContinueWatchingItems()
-    m.processedRowCount++
+    refreshOnly = (m.continueWatchingRefreshOnly = true)
+    m.continueWatchingRefreshOnly = false
+    if m.continueWatchingHydrated = true or refreshOnly
+        ' Snapshot or refresh already accounted for the row.
+    else
+        m.processedRowCount++
+    end if
+    m.continueWatchingHydrated = false
+    if isValid(m.continueTimeout) then m.continueTimeout.control = "stop"
+
     itemData = m.LoadContinueWatchingTask.content
+    loadFailed = m.LoadContinueWatchingTask.loadFailed = true
     m.LoadContinueWatchingTask.unobserveField("content")
     m.LoadContinueWatchingTask.content = []
+    m.LoadContinueWatchingTask.loadFailed = false
 
     sectionName = tr("Continue Watching")
+
+    if loadFailed
+        return
+    end if
 
     if not isValidAndNotEmpty(itemData)
         removeHomeSection(sectionName)
         return
     end if
 
-    ' remake row using the new data
-    row = CreateObject("roSGNode", "HomeRow")
-    row.title = sectionName
-    row.imageWidth = homeRowItemSizes.WIDE_POSTER[0]
-    row.cursorSize = homeRowItemSizes.WIDE_POSTER
-
-    for each item in itemData
-        if isChainValid(item, "json.UserData.PlayedPercentage")
-            item.PlayedPercentage = item.json.UserData.PlayedPercentage
-        end if
-
-        item.usePoster = row.usePoster
-        item.imageWidth = row.imageWidth
-        item.showOptionsHint = true
-        row.appendChild(item)
-    end for
-
-    ' Row already exists, replace it with new content
-    if sectionExists(sectionName)
-        m.top.content.replaceChild(row, getSectionIndex(sectionName))
-        setRowItemSize()
-        return
-    end if
-
-    ' Row does not exist, insert it into the home view
-    m.top.content.insertChild(row, getOriginalSectionIndex("resume"))
-    setRowItemSize()
+    renderContinueWatchingRow(itemData)
 end sub
 
 ' updateContinueListeningItems: Processes LoadContinueListeningTask content. Removes, Creates, or Updates continue listening row as needed

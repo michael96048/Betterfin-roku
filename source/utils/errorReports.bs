@@ -1,0 +1,43 @@
+' Sanitized automatic error reports. Disabled unless the user opts in.
+import "pkg:/source/utils/betterfinApi.bs"
+import "pkg:/source/utils/config.bs"
+import "pkg:/source/utils/misc.bs"
+
+function autoErrorReportsEnabled() as boolean
+    value = chainLookupReturn(m.global, "session.user.settings.`ui.autoErrorReports`", false)
+    return value = true or value = "true"
+end function
+
+function sanitizeErrorText(raw as dynamic) as string
+    if not isValid(raw) then return ""
+    text = raw
+    if type(text) <> "String" and type(text) <> "roString" then text = Str(text)
+
+    urlRegex = CreateObject("roRegex", "https?://[^\s]+", "i")
+    text = urlRegex.ReplaceAll(text, "[redacted-url]")
+
+    ipRegex = CreateObject("roRegex", "\b(?:\d{1,3}\.){3}\d{1,3}\b", "")
+    text = ipRegex.ReplaceAll(text, "[redacted-ip]")
+
+    tokenRegex = CreateObject("roRegex", "(api[_-]?key|access[_-]?token|x-emby-token|authorization)\s*[:=]\s*\S+", "i")
+    text = tokenRegex.ReplaceAll(text, "\1=[redacted]")
+
+    userRegex = CreateObject("roRegex", "(user(name)?|password)\s*[:=]\s*\S+", "i")
+    text = userRegex.ReplaceAll(text, "\1=[redacted]")
+
+    if Len(text) > 1800 then text = Left(text, 1800)
+    return text
+end function
+
+sub submitAutoErrorReport(message as string)
+    if not autoErrorReportsEnabled() then return
+    sanitized = sanitizeErrorText(message)
+    if sanitized = "" then return
+
+    betterfinApiPostJson("/v1/feedback", {
+        type: "bug",
+        platform: "roku",
+        appVersion: chainLookupReturn(m.global, "app.displayVersion", ""),
+        message: sanitized
+    })
+end sub

@@ -495,8 +495,8 @@ const seriesDetailsSource = read("components/tvshows/TVSeriesDetails.bs");
 assert(!movieDetailsSource.includes("watchState."), "Movie details route watch-state actions through Main");
 assert(!seriesDetailsSource.includes("watchState."), "Series details route watch-state actions through Main");
 
-assert(read("manifest").includes("build_version=17"), "manifest build version is 17");
-assert(read("source/utils/globals.bs").includes('displayVersion: "v0.1.0-beta.8"'), "About screen displays v0.1.0-beta.8");
+assert(read("manifest").includes("build_version=24"), "manifest build version is 24");
+assert(read("source/utils/globals.bs").includes('displayVersion: "v0.1.0-beta.15"'), "About screen displays v0.1.0-beta.15");
 assert(read("settings/settings.json").includes(`"settingName": "playback.autoQuality",
             "type": "bool",
             "default": "true"`), "Auto Quality defaults to enabled");
@@ -910,7 +910,7 @@ function imdbParentalGuideUrl(imdbId) {
   return `imdb.com/title/${String(imdbId).trim()}/parentalguide`;
 }
 assert(imdbParentalGuideUrl("tt1234567") === "imdb.com/title/tt1234567/parentalguide", "Parents Guide builds the IMDb parentalguide URL");
-assert(read("source/utils/betterfinTrial.bs").includes('appVersion: "v0.1.0-beta.8"'), "trial status reports v0.1.0-beta.8");
+assert(read("source/utils/betterfinTrial.bs").includes('appVersion: "v0.1.0-beta.15"'), "trial status reports v0.1.0-beta.15");
 assert(read("components/SearchBox.xml").includes("VoiceTextEditBox"), "Search uses a native VoiceTextEditBox");
 assert(read("components/SearchBox.xml").includes('voiceEnabled="true"'), "Search VoiceTextEditBox is voice enabled");
 assert(read("components/search/SearchResults.bs").includes("focusVoiceSearch"), "Search focuses the voice text box on launch");
@@ -1030,7 +1030,7 @@ assert(recommendedLoadSource.includes("episodeParentSeriesSeed(episode)"), "epis
 assert(recommendedLoadSource.includes("categoryLimit: 2"), "Phase 2 movie recommendations use a smaller category limit");
 assert(read("components/home/HomeRows.bs").includes("cachedRecommendedHomeData()"), "Home renders cached Recommended For You items immediately");
 assert(read("components/home/HomeRows.bs").includes("m.LoadRecommendedTask.observeField(\"content\", \"updateRecommendedItems\")"), "Home keeps observing recommendation refreshes");
-assert(read("components/home/HomeRows.bs").includes("Keep a cached row on screen while Phase 2 is still running."), "Home keeps a cached Recommended For You row during background refresh");
+assert(read("components/home/HomeRows.bs").includes("Keep a cached or snapshot row on screen if the refresh failed or is still empty."), "Home keeps a cached Recommended For You row during background refresh");
 assert(read("source/utils/recommendations.bs").includes("sub writeRecommendationCache("), "Recommended For You writes a per-user local cache");
 assert(read("source/utils/recommendations.bs").includes("betterfin.recommended."), "recommendation cache keys include server and user identity");
 
@@ -1127,8 +1127,10 @@ const playedUpgrade = applyFetchedMovies(
   [{ Id: "cam-1", Type: "Movie", Path: "/movies/Upgraded/Upgraded.1080p.mkv", UserData: { Played: true, LastPlayedDate: "2026-02-01" } }]
 );
 assert(playedUpgrade.pinned.length === 0 && playedUpgrade.remaining.length === 0, "a newly played upgraded movie is removed from the watch list");
-assert(read("README.md").includes("v0.1.0-beta.8"), "README displays v0.1.0-beta.8");
-assert(read("package.json").includes('"version": "0.1.0-beta.8"'), "package version is 0.1.0-beta.8");
+assert(read("README.md").includes("v0.1.0-beta.15"), "README displays v0.1.0-beta.15");
+assert(read("package.json").includes('"version": "0.1.0-beta.15"'), "package version is 0.1.0-beta.15");
+assert(read("CHANGELOG.md").includes("v0.1.0-beta.15"), "CHANGELOG includes beta.15");
+assert(read("source/static/whatsNew/0.1.24.json").includes("0.1.0-beta.15"), "What's New includes the beta.15 notes");
 
 assert(read("components/home/LoadItemsTask.bs").includes("tmp.coverArtOnly = true"), "Next Up items request series or movie cover art");
 assert(read("components/home/HomeItem.bs").includes('chainLookupReturn(itemData, "coverArtOnly", false)'), "Next Up Home tiles ignore mid-episode snapshots");
@@ -1138,7 +1140,16 @@ assert(read("components/data/TVEpisode.bs").includes("preferSeriesCover"), "View
 assert(read("source/MainEventHandlers.bs").includes('tr("Remove from Continue Watching?")'), "Continue Watching removal asks for confirmation");
 assert(read("source/MainEventHandlers.bs").includes("does not mark it as watched"), "Continue Watching confirmation says the item is not marked watched");
 assert(read("source/MainEventHandlers.bs").includes('callFunc("popToHome")'), "removing from details returns to Home");
-assert(read("components/home/HomeItem.xml").includes('id="optionsHint"'), "Continue Watching and Next Up tiles show a 3-dot options hint");
+assert(!read("components/home/HomeItem.xml").includes('id="optionsHint"'), "Home cards have no 3-dot overflow hint");
+assert(read("components/home/Home.bs").includes('tr("Mark as Watched")'), "Home Options uses Mark as Watched");
+assert(read("source/utils/unifiedContinueWatching.bs").includes("function mergeUnifiedContinueWatching("), "Continue Watching merges Resume and Next Up");
+assert(read("source/utils/homeSnapshots.bs").includes("function decodeItems("), "Home snapshots guard corrupt registry JSON");
+assert(read("source/utils/userInitials.bs").includes("function userInitialsFromName("), "profile initials helper exists");
+assert(read("settings/settings.json").includes('"settingName": "playback.lowBandwidthMode"'), "Low Bandwidth Mode is a settings toggle");
+assert(read("settings/settings.json").includes('"settingName": "ui.autoErrorReports"'), "automatic error reports are a settings toggle");
+assert(read("source/utils/lowBandwidth.bs").includes("return 3000000"), "Low Bandwidth Mode caps bitrate at 3 Mbps");
+assert(read("components/home/HomeRows.bs").includes('startHomeLoadTimeout("recommended", 20000)'), "Recommended For You uses a 20s timeout");
+assert(read("components/home/LoadItemsTask.bs").includes("loadGenreFallbackRecommendations"), "Recommended For You falls back to recent genres");
 assert(read("components/home/Home.bs").includes('tr("Remove from Continue Watching")'), "Home Options can quick-remove Continue Watching items");
 assert(read("components/movies/MovieDetails.bs").includes("returnHome: true"), "details removal returns to Home after confirmation");
 
@@ -1171,5 +1182,46 @@ assert(audioLanguageBadge("eng") === "EN", "eng maps to EN");
 assert(audioLanguageBadge("jpn") === "JP", "jpn maps to JP");
 assert(audioLanguageBadge("spa") === "SP", "spa maps to SP");
 assert(audioLanguageBadge("") === "", "missing language falls back to the track number");
+
+function userInitialsFromName(name) {
+  const trimmed = String(name ?? "").trim();
+  if (!trimmed) return "?";
+  const words = trimmed.split(/\s+/).filter(Boolean);
+  if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
+  const word = words[0];
+  const uppercaseLetters = [...word].filter((ch) => ch === ch.toUpperCase() && ch !== ch.toLowerCase()).join("");
+  const hasLower = [...word].some((ch) => ch === ch.toLowerCase() && ch !== ch.toUpperCase());
+  if (uppercaseLetters.length >= 2 && hasLower) return uppercaseLetters.slice(0, 2);
+  return word.slice(0, 2).toUpperCase();
+}
+assert(userInitialsFromName("Michael Garner") === "MG", "two-word names use the first letter of each word");
+assert(userInitialsFromName("BetterfinTest") === "BT", "camel-case single words use the first two capitals");
+assert(userInitialsFromName("Michael") === "MI", "single words use the first two letters");
+assert(userInitialsFromName(" ") === "?", "blank names fall back to ?");
+
+function mergeUnifiedContinueWatching(resumeItems, nextUpItems) {
+  const resumeSeriesIds = new Set(resumeItems.map((item) => String(item.SeriesId ?? "").toLowerCase()).filter(Boolean));
+  const merged = [...resumeItems, ...nextUpItems.filter((item) => !resumeSeriesIds.has(String(item.SeriesId ?? "").toLowerCase()))];
+  return merged.sort((a, b) => String(b.UserData?.LastPlayedDate ?? "").localeCompare(String(a.UserData?.LastPlayedDate ?? "")));
+}
+const unified = mergeUnifiedContinueWatching(
+  [{ Id: "e1", SeriesId: "s1", UserData: { LastPlayedDate: "2026-02-01" } }],
+  [
+    { Id: "e2", SeriesId: "s1", UserData: { LastPlayedDate: "2026-03-01" } },
+    { Id: "e3", SeriesId: "s2", UserData: { LastPlayedDate: "2026-01-15" } },
+  ],
+);
+assert(unified.map((item) => item.Id).join(",") === "e1,e3", "unified Continue Watching drops Next Up for a series already in Resume and sorts by last played");
+
+function decodeSnapshot(raw) {
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((item) => item && item.Id) : [];
+  } catch {
+    return [];
+  }
+}
+assert(decodeSnapshot("{bad").length === 0, "corrupt Home snapshots fall back to empty");
+assert(decodeSnapshot('[{"Id":"m1"}]').length === 1, "valid Home snapshots restore items");
 
 console.log("All bulk build 2 tests passed");

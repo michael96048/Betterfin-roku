@@ -1,0 +1,27 @@
+' Manual Low Bandwidth Mode. No cellular detection.
+import "pkg:/source/utils/misc.bs"
+
+function lowBandwidthEnabled() as boolean
+    value = chainLookupReturn(m.global, "session.user.settings.`playback.lowBandwidthMode`", false)
+    return value = true or value = "true"
+end function
+
+function lowBandwidthBitrateBps() as integer
+    return 3000000
+end function
+
+function lowBandwidthImageParams(params as object) as object
+    scaled = {}
+    if isValid(params) then scaled.Append(params)
+
+    if not lowBandwidthEnabled() then return scaled
+
+    if isValid(scaled.maxWidth) and scaled.maxWidth > 232
+        scaled.maxWidth = Int(scaled.maxWidth * 0.5)
+    end if
+    if isValid(scaled.maxHeight) and scaled.maxHeight > 160
+        scaled.maxHeight = Int(scaled.maxHeight * 0.5)
+    end if
+    scaled.quality = 70
+    return scaled
+end function

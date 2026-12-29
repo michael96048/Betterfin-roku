@@ -75,7 +75,11 @@ sub positionBadge()
     if Len(m.buttonBadge.text) > 2 then badgeWidth = 36
     m.buttonBadge.width = badgeWidth
     m.buttonBadge.height = 22
-    m.buttonBadge.translation = [width - badgeWidth - 4, height - 24]
+    ' Bottom-align the language code with the bottom of the icon glyph.
+    iconBottom = m.buttonIcon.translation[1] + m.buttonIcon.height
+    badgeY = iconBottom - 22
+    if badgeY < 0 then badgeY = 0
+    m.buttonBadge.translation = [width - badgeWidth - 4, badgeY]
 end sub
 
 sub setIconSize()

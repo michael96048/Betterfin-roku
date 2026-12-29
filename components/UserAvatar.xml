@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="UserAvatar" extends="Group">
+  <children>
+    <Rectangle id="avatarCircle" color="0x1C4C5CFF" />
+    <Poster id="avatarImage" loadDisplayMode="scaleToZoom" />
+    <Label id="avatarInitials" horizAlign="center" vertAlign="center" color="0xFFFFFFFF" font="font:SmallBoldSystemFont" />
+  </children>
+  <interface>
+    <field id="imageUri" type="string" value="" onChange="onAvatarChanged" />
+    <field id="userName" type="string" value="" onChange="onAvatarChanged" />
+    <field id="avatarSize" type="integer" value="66" onChange="onAvatarSizeChanged" />
+  </interface>
+</component>

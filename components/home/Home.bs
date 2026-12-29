@@ -75,7 +75,7 @@ sub OnScreenShown()
         if isValidAndNotEmpty(userImageTag)
             overhang.currentUserProfileImage = UserImageURL(m.global.session.user.id, { "tag": userImageTag })
         else
-            overhang.currentUserProfileImage = "pkg:/images/baseline_person_white_48dp.png"
+            overhang.currentUserProfileImage = ""
         end if
         overhang.currentUser = m.global.session.user.name
     end if
@@ -193,15 +193,18 @@ sub onMyListLoaded()
         end if
 
         if showBothOptions
-            dialogData.push(tr("Mark As Unplayed"))
-            dialogData.push(tr("Mark As Played"))
+            dialogData.push(tr("Mark as Unwatched"))
+            dialogData.push(tr("Mark as Watched"))
         else
             if isChainValid(focusedItem, "isWatched")
                 if focusedItem.isWatched
-                    dialogData.push(tr("Mark As Unplayed"))
+                    dialogData.push(tr("Mark as Unwatched"))
                 else
-                    dialogData.push(tr("Mark As Played"))
+                    dialogData.push(tr("Mark as Watched"))
                 end if
+            else
+                dialogData.push(tr("Mark as Watched"))
+                dialogData.push(tr("Mark as Unwatched"))
             end if
         end if
     end if
@@ -210,9 +213,8 @@ sub onMyListLoaded()
     rowTitle = chainLookupReturn(focusedRow, "title", "")
     if isStringEqual(rowTitle, tr("Continue Watching"))
         dialogData.unshift(tr("Remove from Continue Watching"))
-    else if isStringEqual(rowTitle, tr("Next Up"))
-        dialogData.unshift(tr("Remove from Next Up"))
         paramData.SeriesId = chainLookupReturn(focusedItem, "json.SeriesId", "")
+        paramData.resumeTicks = chainLookupReturn(focusedItem, "json.UserData.PlaybackPositionTicks", 0)
     end if
 
     if isStringEqual(focusedItem.LookupCI("type"), ItemType.PLAYLIST) and showPlaylists.hasShowsLocal(focusedItem.LookupCI("id"))

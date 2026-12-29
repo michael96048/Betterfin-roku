@@ -1,6 +1,7 @@
 import "pkg:/source/api/sdk.bs"
 import "pkg:/source/constants/ImageSizes.bs"
 import "pkg:/source/enums/ImageType.bs"
+import "pkg:/source/utils/lowBandwidth.bs"
 import "pkg:/source/utils/misc.bs"
 
 ' Returns the id and tag of an item's image, or invalid when the server reports none.
@@ -111,8 +112,7 @@ end function
 function imageSourceURL(source as dynamic, imgType as string, params as object) as string
     if not isValid(source) then return ""
 
-    urlParams = {}
-    urlParams.Append(params)
+    urlParams = lowBandwidthImageParams(params)
     urlParams.Tag = source.tag
 
     url = ImageURL(source.id, imgType, urlParams)

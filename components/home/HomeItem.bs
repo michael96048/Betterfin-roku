@@ -44,7 +44,6 @@ sub findNodes()
     m.itemProgress = m.top.findNode("progress")
     m.itemProgressBackground = m.top.findNode("progressBackground")
     m.playedIndicator = m.top.findNode("playedIndicator")
-    m.optionsHint = m.top.findNode("optionsHint")
     m.showProgressBarAnimation = m.top.findNode("showProgressBar")
     m.showProgressBarField = m.top.findNode("showProgressBarField")
 end sub
@@ -114,13 +113,6 @@ sub itemContentChanged()
     m.itemPoster.height = ITEM_IMAGE_HEIGHT
     m.itemPoster.loadDisplayMode = "scaleToZoom"
 
-    if isValid(m.optionsHint)
-        showHint = chainLookupReturn(itemData, "showOptionsHint", false)
-        m.optionsHint.visible = showHint
-        hintX = itemData.imageWidth - 46
-        if hintX < 0 then hintX = 0
-        m.optionsHint.translation = [hintX, 8]
-    end if
 
     m.showProgressBarAnimation.control = AnimationControl.STOP
     m.itemProgressBackground.width = itemData.imageWidth

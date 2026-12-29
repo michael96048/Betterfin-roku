@@ -9,6 +9,8 @@
     <function name="loadLibraries" />
     <function name="refreshContinueWatching" />
     <function name="refreshNextUp" />
+    <function name="removeContinueWatchingItem" />
+    <function name="applyHomeWatchedState" />
     <function name="refreshPinnedShowPlaylists" />
   </interface>
 </component>

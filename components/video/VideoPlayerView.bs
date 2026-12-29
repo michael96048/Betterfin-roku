@@ -12,6 +12,7 @@ import "pkg:/source/enums/SubtitleSelection.bs"
 import "pkg:/source/enums/TaskControl.bs"
 import "pkg:/source/utils/audioTracks.bs"
 import "pkg:/source/utils/autoQuality.bs"
+import "pkg:/source/utils/errorReports.bs"
 import "pkg:/source/enums/TimerControl.bs"
 import "pkg:/source/enums/TransportCommand.bs"
 import "pkg:/source/enums/VideoControl.bs"
@@ -1599,6 +1600,7 @@ sub onState(msg)
     else if isStringEqual(m.top.state, MediaPlaybackState.ERROR)
         print "Error: " m.top.errorCode, m.top.errorMsg, " ErrorStr: " m.top.errorStr
         print m.top.errorInfo
+        submitAutoErrorReport("Playback error " + StrI(m.top.errorCode).Trim() + " " + (m.top.errorMsg ?? "") + " " + (m.top.errorStr ?? ""))
 
         if not m.playReported and m.top.content.live
             if m.playbackRetries < REPLAY_RETRIES

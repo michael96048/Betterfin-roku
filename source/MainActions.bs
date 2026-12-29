@@ -419,11 +419,32 @@ namespace MainAction
         if isPlayed
             date = CreateObject("roDateTime")
             dateStr = date.ToISOString()
-            api.users.MarkPlayed(itemID, { "DatePlayed": dateStr, "PlaybackPositionTicks": 0, userId: m.global.session.user.id })
+            result = api.users.MarkPlayed(itemID, { "DatePlayed": dateStr, "PlaybackPositionTicks": 0, userId: m.global.session.user.id })
+            if not isValid(result)
+                revertOptimisticHomeWatched(itemID, false)
+            end if
             return
         end if
 
-        api.users.UnmarkPlayed(itemID, { userId: m.global.session.user.id })
+        unmarked = api.users.UnmarkPlayed(itemID, { userId: m.global.session.user.id })
+        if unmarked <> true
+            revertOptimisticHomeWatched(itemID, true)
+        end if
+    end sub
+
+    sub revertOptimisticHomeWatched(itemID as string, watched as boolean)
+        group = m.global.sceneManager.callFunc("getActiveScene")
+        homeRows = invalid
+        if isValid(group)
+            homeRows = group.findNode("homeRows")
+        end if
+        if not isValid(homeRows) and isValid(m.scene)
+            homeRows = m.scene.findNode("homeRows")
+        end if
+        if isValid(homeRows)
+            homeRows.callFunc("applyHomeWatchedState", itemID, watched)
+            homeRows.callFunc("refreshContinueWatching")
+        end if
     end sub
 
     sub addItemToFavorites(itemID as string)

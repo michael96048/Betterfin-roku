@@ -75,12 +75,17 @@ sub updateUser()
     if isValid(m.overlayCurrentUser)
         m.overlayCurrentUser.text = m.top.currentUser
     end if
+    avatar = m.top.findNode("overlayCurrentUserAvatar")
+    if isValid(avatar)
+        avatar.userName = m.top.currentUser
+    end if
 end sub
 
 sub updateUserProfileImage()
-    m.profileImage.observeField("loadStatus", "onPosterLoadStatusChanged")
-    if isValid(m.profileImage)
-        m.profileImage.uri = m.top.currentUserProfileImage
+    avatar = m.top.findNode("overlayCurrentUserAvatar")
+    if isValid(avatar)
+        avatar.imageUri = m.top.currentUserProfileImage
+        avatar.userName = m.top.currentUser
     end if
 end sub
 
@@ -90,8 +95,9 @@ sub onPosterLoadStatusChanged()
     end if
 
     if m.profileImage.loadStatus = PosterLoadStatus.FAILED
-        if m.profileImage.loadWidth = 0
-            m.profileImage.uri = "pkg:/images/baseline_person_white_48dp.png"
+        avatar = m.top.findNode("overlayCurrentUserAvatar")
+        if isValid(avatar)
+            avatar.imageUri = ""
         end if
     end if
 end sub

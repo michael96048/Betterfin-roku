@@ -1,0 +1,61 @@
+import "pkg:/source/enums/PosterLoadStatus.bs"
+import "pkg:/source/utils/misc.bs"
+import "pkg:/source/utils/userInitials.bs"
+
+sub init()
+    m.circle = m.top.findNode("avatarCircle")
+    m.image = m.top.findNode("avatarImage")
+    m.initials = m.top.findNode("avatarInitials")
+    m.image.observeField("loadStatus", "onAvatarLoadStatus")
+    onAvatarSizeChanged()
+    onAvatarChanged()
+end sub
+
+sub onAvatarSizeChanged()
+    size = m.top.avatarSize
+    if size <= 0 then size = 66
+    m.circle.width = size
+    m.circle.height = size
+    m.image.width = size
+    m.image.height = size
+    m.initials.width = size
+    m.initials.height = size
+    if size >= 180
+        m.initials.font.size = 72
+    else if size >= 100
+        m.initials.font.size = 36
+    else
+        m.initials.font.size = 24
+    end if
+end sub
+
+sub onAvatarChanged()
+    m.initials.text = userInitialsFromName(m.top.userName)
+    imageUri = m.top.imageUri
+    if isValidAndNotEmpty(imageUri) and imageUri.Instr("baseline_person") < 0
+        m.image.uri = imageUri
+        m.image.visible = true
+        m.initials.visible = false
+        m.circle.visible = false
+    else
+        showInitials()
+    end if
+end sub
+
+sub onAvatarLoadStatus()
+    if m.image.loadStatus = PosterLoadStatus.FAILED
+        showInitials()
+    else if m.image.loadStatus = PosterLoadStatus.READY
+        m.image.visible = true
+        m.initials.visible = false
+        m.circle.visible = false
+    end if
+end sub
+
+sub showInitials()
+    m.image.visible = false
+    m.image.uri = ""
+    m.circle.visible = true
+    m.initials.visible = true
+    m.initials.text = userInitialsFromName(m.top.userName)
+end sub

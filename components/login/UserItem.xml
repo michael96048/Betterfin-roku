@@ -2,7 +2,8 @@
 <component name="UserItem" extends="Group">
   <children>
     <LayoutGroup layoutDirection="vert">
-      <Poster id="profileImage" width="300" height="300" loadDisplayMode="scaleToZoom" />
+      <UserAvatar id="profileAvatar" avatarSize="300" />
+      <Poster id="profileImage" width="300" height="300" loadDisplayMode="scaleToZoom" visible="false" />
       <Text id="profileName" horizAlign="center" vertAlign="center" font="font:SmallBoldSystemFont" height="64" width="300" />
       <Text id="profileType" horizAlign="center" vertAlign="top" font="font:SmallestboldSystemFont" height="44" width="300" />
     </LayoutGroup>

@@ -11,6 +11,8 @@ import "pkg:/source/utils/config.bs"
 import "pkg:/source/utils/deviceCapabilities.bs"
 import "pkg:/source/utils/misc.bs"
 import "pkg:/source/utils/watchState.bs"
+import "pkg:/source/utils/homeSnapshots.bs"
+import "pkg:/source/utils/unifiedContinueWatching.bs"
 import "pkg:/source/utils/autoQuality.bs"
 import "pkg:/source/utils/showPlaylists.bs"
 import "pkg:/source/utils/recommendations.bs"
@@ -113,6 +115,86 @@ function loadLatestMedia() as object
     return results
 end function
 
+function continueWatchingHomeData(item as object, coverArtOnly as boolean) as object
+    tmp = CreateObject("roSGNode", "HomeData")
+    tmp.Id = item.LookupCI("Id")
+    tmp.name = item.LookupCI("name")
+    tmp.type = item.LookupCI("Type")
+    json = {
+        Id: item.LookupCI("Id"),
+        name: item.LookupCI("name"),
+        Type: item.LookupCI("Type"),
+        SeriesName: item.LookupCI("SeriesName"),
+        SeriesId: item.LookupCI("SeriesId"),
+        SeasonId: item.LookupCI("SeasonId"),
+        ProductionYear: item.LookupCI("ProductionYear"),
+        Status: item.LookupCI("Status"),
+        EndDate: item.LookupCI("EndDate"),
+        ParentIndexNumber: item.LookupCI("ParentIndexNumber"),
+        IndexNumber: item.LookupCI("IndexNumber"),
+        IndexNumberEnd: item.LookupCI("IndexNumberEnd"),
+        OfficialRating: item.LookupCI("OfficialRating"),
+        CollectionType: item.LookupCI("CollectionType"),
+        UserData: item.LookupCI("UserData")
+    }
+    json.Append(ItemImageFields(item))
+    tmp.json = json
+    tmp.coverArtOnly = coverArtOnly
+    if coverArtOnly
+        coverArtUrl = CoverArtImageURL(item, imageSizes.HOME_TILE)
+        if isValidAndNotEmpty(coverArtUrl)
+            tmp.widePosterURL = coverArtUrl
+            tmp.posterURL = coverArtUrl
+            tmp.thumbnailURL = coverArtUrl
+        end if
+    end if
+    return tmp
+end function
+
+function fillNextUpLastPlayed(nextUpItems as object) as object
+    missingIds = []
+    seen = {}
+    for each item in nextUpItems
+        lastPlayed = chainLookupReturn(item, "UserData.LastPlayedDate", "")
+        seriesId = item.LookupCI("SeriesId")
+        if lastPlayed = "" and isValidAndNotEmpty(seriesId) and not seen.DoesExist(LCase(seriesId))
+            seen[LCase(seriesId)] = true
+            missingIds.push(seriesId)
+        end if
+    end for
+
+    seriesPlayed = {}
+    if missingIds.count() > 0
+        seriesData = api.items.Get({
+            userId: m.global.session.user.id,
+            ids: missingIds.join(","),
+            enableUserData: true,
+            EnableTotalRecordCount: false
+        })
+        if isChainValid(seriesData, "Items")
+            for each series in seriesData.Items
+                seriesId = series.LookupCI("Id")
+                lastPlayed = chainLookupReturn(series, "UserData.LastPlayedDate", "")
+                if isValidAndNotEmpty(seriesId) and isValidAndNotEmpty(lastPlayed)
+                    seriesPlayed[LCase(seriesId)] = lastPlayed
+                end if
+            end for
+        end if
+    end if
+
+    filled = []
+    for each item in nextUpItems
+        lastPlayed = chainLookupReturn(item, "UserData.LastPlayedDate", "")
+        seriesId = item.LookupCI("SeriesId")
+        if lastPlayed = "" and isValidAndNotEmpty(seriesId) and seriesPlayed.DoesExist(LCase(seriesId))
+            if not isValid(item.UserData) then item.UserData = {}
+            item.UserData.LastPlayedDate = seriesPlayed[LCase(seriesId)]
+        end if
+        filled.push(item)
+    end for
+    return filled
+end function
+
 function loadContinueWatching() as object
     results = []
 
@@ -125,37 +207,43 @@ function loadContinueWatching() as object
         excludeItemTypes: ItemType.BOOK,
         EnableTotalRecordCount: false
     }
-    data = api.useritems.GetResumeItems(params)
+    m.top.loadFailed = false
+    resumeData = api.useritems.GetResumeItems(params)
+    resumeItems = []
+    resumeOk = isValid(resumeData)
+    if isChainValid(resumeData, "Items") then resumeItems = resumeData.Items
 
-    if not isChainValid(data, "Items") then return results
+    nextUpParams = {
+        recursive: true,
+        SortBy: "DatePlayed",
+        SortOrder: "Descending",
+        ImageTypeLimit: 4,
+        EnableImageTypes: "Primary,Backdrop,Thumb,Logo",
+        UserId: m.global.session.user.id,
+        EnableRewatching: m.global.session.user.settings["ui.details.enablerewatchingnextup"],
+        DisableFirstEpisode: false,
+        limit: 26,
+        EnableTotalRecordCount: false
+    }
+    nextUpData = api.shows.GetNextUp(nextUpParams)
+    nextUpItems = []
+    nextUpOk = isValid(nextUpData)
+    if isChainValid(nextUpData, "Items")
+        nextUpItems = fillNextUpLastPlayed(watchState.filterHiddenNextUpItems(nextUpData.Items))
+    end if
 
-    for each item in data.Items
-        tmp = CreateObject("roSGNode", "HomeData")
-        tmp.Id = item.LookupCI("Id")
-        tmp.name = item.LookupCI("name")
-        tmp.type = item.LookupCI("Type")
-        json = {
-            Id: item.LookupCI("Id"),
-            name: item.LookupCI("name"),
-            Type: item.LookupCI("Type"),
-            SeriesName: item.LookupCI("SeriesName"),
-            SeriesId: item.LookupCI("SeriesId"),
-            SeasonId: item.LookupCI("SeasonId"),
-            ProductionYear: item.LookupCI("ProductionYear"),
-            Status: item.LookupCI("Status"),
-            EndDate: item.LookupCI("EndDate"),
-            ParentIndexNumber: item.LookupCI("ParentIndexNumber"),
-            IndexNumber: item.LookupCI("IndexNumber"),
-            IndexNumberEnd: item.LookupCI("IndexNumberEnd"),
-            OfficialRating: item.LookupCI("OfficialRating"),
-            CollectionType: item.LookupCI("CollectionType"),
-            UserData: item.LookupCI("UserData")
-        }
-        json.Append(ItemImageFields(item))
-        tmp.json = json
-        results.push(tmp)
+    if not resumeOk and not nextUpOk
+        m.top.loadFailed = true
+        return []
+    end if
+
+    merged = mergeUnifiedContinueWatching(resumeItems, nextUpItems)
+    for each item in merged
+        itemType = LCase(item.LookupCI("Type") ?? "")
+        results.push(continueWatchingHomeData(item, itemType = "episode"))
     end for
 
+    homeSnapshots.writeSnapshot("continue", merged)
     return results
 end function
 
@@ -809,7 +897,7 @@ function loadFastRecommendationSeeds(userId as string) as object
         SortBy: "DatePlayed",
         SortOrder: "Descending",
         Limit: 6,
-        Fields: "RunTimeTicks,ProductionYear",
+        Fields: "RunTimeTicks,ProductionYear,Genres",
         EnableTotalRecordCount: false
     })
     if isChainValid(playedMovies, "Items")
@@ -826,7 +914,7 @@ function loadFastRecommendationSeeds(userId as string) as object
         SortBy: "DatePlayed",
         SortOrder: "Descending",
         Limit: 10,
-        Fields: "SeriesId,SeriesName,RunTimeTicks,ProductionYear",
+        Fields: "SeriesId,SeriesName,RunTimeTicks,ProductionYear,Genres",
         EnableTotalRecordCount: false
     })
 
@@ -1005,13 +1093,80 @@ sub loadRecommendedForYou()
     end if
 
     finalEntries = prependQualityWatchRecommendations(combineRecommendationPools(movieResults, seriesResults), pinnedUpgrades)
+    if finalEntries.count() < 8
+        fallbackEntries = loadGenreFallbackRecommendations(userId, resumeIds, seeds)
+        for each entry in fallbackEntries
+            alreadySeen = false
+            entryId = recommendationItemId(entry.item)
+            for each existing in finalEntries
+                if isStringEqual(recommendationItemId(existing.item), entryId)
+                    alreadySeen = true
+                    exit for
+                end if
+            end for
+            if not alreadySeen then finalEntries.push(entry)
+            if finalEntries.count() >= 18 then exit for
+        end for
+    end if
+
     if finalEntries.count() > 0
         writeRecommendationCache(serverUrl, userId, finalEntries)
+        snapshotItems = []
+        for each entry in finalEntries
+            snapshotItems.push(entry.item)
+        end for
+        homeSnapshots.writeSnapshot("recommended", snapshotItems)
         m.top.content = recommendationHomeDataList(finalEntries)
     else if phaseOne.count() = 0
+        m.top.loadFailed = true
         m.top.content = []
     end if
 end sub
+
+function loadGenreFallbackRecommendations(userId as string, resumeIds as object, seeds as object) as object
+    entries = []
+    genres = []
+    seenGenres = {}
+    if isValid(seeds)
+        for each seedInfo in seeds
+            seedGenres = chainLookupReturn(seedInfo, "item.Genres", [])
+            if isValid(seedGenres)
+                for each genre in seedGenres
+                    if isValidAndNotEmpty(genre) and not seenGenres.DoesExist(LCase(genre))
+                        seenGenres[LCase(genre)] = true
+                        genres.push(genre)
+                    end if
+                    if genres.count() >= 4 then exit for
+                end for
+            end if
+            if genres.count() >= 4 then exit for
+        end for
+    end if
+    if genres.count() = 0 then return entries
+
+    data = api.items.Get({
+        userId: userId,
+        IncludeItemTypes: "Movie,Series",
+        Recursive: true,
+        Filters: "IsUnplayed",
+        Genres: genres.join("|"),
+        Fields: "Genres,PrimaryImageAspectRatio,UserData,ProductionYear",
+        Limit: 18,
+        EnableTotalRecordCount: false
+    })
+    if not isChainValid(data, "Items") then return entries
+
+    seedName = genres[0]
+    if isValid(seeds) and seeds.count() > 0
+        seedName = chainLookupReturn(seeds[0], "item.Name", genres[0])
+    end if
+    reason = recommendationReason("SimilarToRecentlyPlayed", seedName)
+    for each item in data.Items
+        if not isRecommendableItem(item, resumeIds) then continue for
+        entries.push({ item: item, reason: reason })
+    end for
+    return entries
+end function
 
 function loadPinnedShowPlaylists() as object
     results = []
@@ -1181,7 +1336,7 @@ sub loadItems()
     end if
 
     if isStringEqual(m.top.itemsToLoad, "nextUp")
-        m.top.content = loadNextUp()
+        m.top.content = []
         return
     end if
 

@@ -228,10 +228,17 @@ end function
 function activeMaxStreamingBitrate() as integer
     configured = configuredMaxStreamingBitrate()
     sessionLimit = parsePositiveInt(m.global.sessionMaxStreamingBitrate)
+    active = configured
     if sessionLimit > 0 and sessionLimit < configured
-        return sessionLimit
+        active = sessionLimit
     end if
-    return configured
+
+    lowBandwidth = chainLookupReturn(m.global, "session.user.settings.`playback.lowBandwidthMode`", false)
+    if lowBandwidth = true or lowBandwidth = "true"
+        lowCap = 3000000
+        if lowCap < active then active = lowCap
+    end if
+    return active
 end function
 
 sub resetSessionAutoQuality()

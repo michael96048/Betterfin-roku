@@ -2349,14 +2349,20 @@ sub processLibraryItemPopup(selectedPopupButton as string, itemID as string, par
         return
     end if
 
+    if isStringEqual(selectedPopupButton, tr("Mark as Watched")) or isStringEqual(selectedPopupButton, tr("Mark As Played"))
+        applyOptimisticHomeWatched(itemID, true)
+        MainAction.setPlayed(itemID, true)
+        return
+    end if
+
     ' Mark item as unplayed
-    if isStringEqual(selectedPopupButton, tr("Mark As Unplayed"))
+    if isStringEqual(selectedPopupButton, tr("Mark as Unwatched")) or isStringEqual(selectedPopupButton, tr("Mark As Unplayed"))
+        applyOptimisticHomeWatched(itemID, false)
         MainAction.setPlayed(itemID, false)
 
         group = m.global.sceneManager.callFunc("getActiveScene")
         if isValid(group)
             if isStringEqual(group.subtype(), "home")
-                group.callFunc("refresh")
                 return
             end if
 
@@ -2682,6 +2688,7 @@ sub promptRemoveFromContinueWatching(itemID as string, params as object)
         id: itemID,
         SeriesId: chainLookupReturn(params, "SeriesId", ""),
         kind: "continue",
+        resumeTicks: chainLookupReturn(params, "resumeTicks", 1),
         returnHome: returnHome
     })
 end sub
@@ -2692,6 +2699,7 @@ sub promptRemoveFromNextUp(itemID as string, params as object)
         id: itemID,
         SeriesId: chainLookupReturn(params, "SeriesId", ""),
         kind: "nextup",
+        resumeTicks: 0,
         returnHome: returnHome
     })
 end sub
@@ -2700,31 +2708,60 @@ sub processConfirmWatchRemove(selectedPopupButton as string, itemID as string, p
     if not isStringEqual(selectedPopupButton, tr("Remove")) then return
 
     kind = chainLookupReturn(params, "kind", "continue")
-    if isStringEqual(kind, "nextup")
-        seriesId = chainLookupReturn(params, "SeriesId", "")
+    resumeTicks = chainLookupReturn(params, "resumeTicks", 0)
+    seriesId = chainLookupReturn(params, "SeriesId", "")
+
+    homeRows = findHomeRowsNode()
+    if isValid(homeRows)
+        homeRows.callFunc("removeContinueWatchingItem", itemID)
+    end if
+
+    removed = false
+    if isStringEqual(kind, "nextup") or resumeTicks <= 0
         if seriesId = ""
             item = api.items.GetByID(itemID, { userId: m.global.session.user.id })
             seriesId = chainLookupReturn(item, "SeriesId", "")
         end if
-        watchState.removeFromNextUp(itemID, seriesId)
+        removed = watchState.removeFromNextUp(itemID, seriesId)
     else
-        watchState.removeFromContinueWatching(itemID)
+        removed = watchState.removeFromContinueWatching(itemID)
     end if
 
     if chainLookupReturn(params, "returnHome", false)
         m.global.sceneManager.callFunc("popToHome")
     end if
 
-    refreshHomeWatchRows()
-    homeScene = m.global.sceneManager.callFunc("getActiveScene")
-    if isValid(homeScene) and homeScene.isSubType("Home")
-        homeRows = homeScene.findNode("homeRows")
+    if not removed
         if isValid(homeRows)
             homeRows.callFunc("refreshContinueWatching")
-            homeRows.callFunc("refreshNextUp")
+        else
+            refreshHomeWatchRows()
         end if
+        m.global.sceneManager.callFunc("standardDialog", tr("Unable To Remove"), {
+            data: ["<p>" + tr("Betterfin could not remove that item from Continue Watching. Please try again.") + "</p>"]
+        })
     end if
 end sub
+
+sub applyOptimisticHomeWatched(itemID as string, watched as boolean)
+    homeRows = findHomeRowsNode()
+    if isValid(homeRows)
+        homeRows.callFunc("applyHomeWatchedState", itemID, watched)
+    end if
+end sub
+
+function findHomeRowsNode() as object
+    scene = m.scene
+    if isValid(scene)
+        homeRows = scene.findNode("homeRows")
+        if isValid(homeRows) then return homeRows
+    end if
+    activeScene = m.global.sceneManager.callFunc("getActiveScene")
+    if isValid(activeScene)
+        return activeScene.findNode("homeRows")
+    end if
+    return invalid
+end function
 
 sub processPlaybackOptionsPopup(selectedPopupButton as string)
     if isStringEqual(selectedPopupButton, tr("Quality"))
