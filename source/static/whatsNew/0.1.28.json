@@ -1,0 +1,10 @@
+[
+  {
+    "description": "Betterfin 0.1.0-beta.15 fixes the Report a Problem screen so the message field, diagnostics option, and buttons no longer overlap the on-screen keyboard.",
+    "author": "Betterfin"
+  },
+  {
+    "description": "Betterfin 0.1.0-beta.15 removes the stray white box beside the playlist header.",
+    "author": "Betterfin"
+  }
+]

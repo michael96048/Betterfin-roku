@@ -28,7 +28,7 @@
           <Label id="shuffleHelp" text="" width="1500" height="72" wrap="true" maxLines="2" font="font:SmallSystemFont" color="0xDDDDDDFF" />
         </LayoutGroup>
 
-        <Rectangle id="albumCoverBackground" width="320" height="320">
+        <Rectangle id="albumCoverBackground" width="320" height="320" color="0x00000000">
           <Poster id="albumCover" translation="[10,10]" width="300" height="300" />
         </Rectangle>
       </LayoutGroup>
