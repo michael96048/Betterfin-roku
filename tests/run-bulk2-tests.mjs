@@ -1201,9 +1201,9 @@ function userInitialsFromName(name) {
   if (uppercaseLetters.length >= 2 && hasLower) return uppercaseLetters.slice(0, 2);
   return word.slice(0, 2).toUpperCase();
 }
-assert(userInitialsFromName("Michael Garner") === "MG", "two-word names use the first letter of each word");
-assert(userInitialsFromName("BetterfinTest") === "BT", "camel-case single words use the first two capitals");
-assert(userInitialsFromName("Michael") === "MI", "single words use the first two letters");
+assert(userInitialsFromName("Alex Example") === "AE", "two-word names use the first letter of each word");
+assert(userInitialsFromName("TestUser") === "TU", "camel-case single words use the first two capitals");
+assert(userInitialsFromName("Alex") === "AL", "single words use the first two letters");
 assert(userInitialsFromName(" ") === "?", "blank names fall back to ?");
 
 function mergeUnifiedContinueWatching(resumeItems, nextUpItems) {

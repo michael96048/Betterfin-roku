@@ -4,17 +4,17 @@ Betterfin is a Roku client that you point at a Jellyfin server you choose.
 
 ## What Betterfin does not do
 
-- Betterfin does not include telemetry, analytics, advertising, or third-party tracking.
-- Betterfin does not send your library, playback history, credentials, or Jellyfin server URL to the Betterfin developers unless you choose to submit feedback.
+- Betterfin does not include advertising or third-party tracking.
+- Betterfin does not send your library, watch history, credentials, or Jellyfin server URL to the Betterfin developers.
 - Betterfin does not operate a cloud account, proxy, or hosted Jellyfin server.
 
 ## What Betterfin does communicate
 
 Betterfin communicates with:
 
-1. The Jellyfin server URL that you enter or select on your Roku.
+1. The Jellyfin server URL that you enter or select on your Roku. Aside from the Betterfin API described below, Betterfin talks only to your own Jellyfin server.
 2. Standard Roku platform services required to run a channel (for example, the device itself). Betterfin does not add extra tracking on top of those platform services.
-3. The Betterfin service, only when the app checks a free-trial or unlock-code status, or when you submit optional feedback.
+3. The Betterfin API, a Cloudflare Worker, when the app checks a free-trial or unlock-code status, when you submit **Report a Problem / Suggest a Feature**, or when automatic error reports are enabled.
 
 Login credentials and session tokens are stored on the Roku using the device registry so the app can reconnect to **your** server. That data is sent only to the Jellyfin server you configured.
 
@@ -24,9 +24,15 @@ Show-Shuffle recently-played episode timestamps are stored locally on the Roku, 
 
 Who's watching profiles are stored only on this Roku. Betterfin does not upload that profile list.
 
-## Optional feedback
+## Automatic error reports
 
-If you use **Report a Problem / Suggest a Feature**, Betterfin sends only the message you type, the report type, and the platform name. You may opt in to attach safe non-personal diagnostics: app version, Roku OS version, device model, and an error code. No personal information, server details, or watch history will ever be transmitted.
+During beta, **Automatically Send Error Reports** is on by default. You can turn it off anytime in Betterfin Settings.
+
+When it is on, Betterfin sends sanitized crash and error reports to the Betterfin API. Those reports do not include server addresses, usernames, passwords or tokens, IP addresses, or watch history.
+
+## Report a Problem / Suggest a Feature
+
+If you use **Report a Problem / Suggest a Feature**, Betterfin sends the message you type, the report type, and the platform name to the same Betterfin API. You may opt in to attach safe non-personal diagnostics: app version, Roku OS version, device model, and an error code. These reports do not include server addresses, usernames, passwords or tokens, IP addresses, or watch history.
 
 ## Trial and unlock codes
 
@@ -38,4 +44,4 @@ Your Jellyfin server administrator controls how that server stores accounts, lib
 
 ## Contact
 
-Privacy questions about Betterfin should be filed against this repository. Do not include server URLs, passwords, or other personal data in public issues.
+Privacy questions about Betterfin should be filed against this repository, or sent with **Report a Problem / Suggest a Feature** in the app. Do not include server URLs, passwords, or other personal data in public issues.

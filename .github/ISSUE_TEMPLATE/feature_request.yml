@@ -1,9 +1,36 @@
 name: Feature Request
-description: Suggest a new feature
+description: Suggest a new Betterfin feature
 labels: feature
 
 body:
   - type: markdown
     attributes:
       value: |
-        # <span style="color:red">Do not submit feature requests here! It will get closed. Feature requests MUST be submitted at https://features.jellyfin.org/</span>
+        Suggest a new Betterfin for Roku feature here, or use **Report a Problem / Suggest a Feature** in the app. Do not file Betterfin requests with the Jellyfin project. Do not include server URLs, passwords, tokens, or other private data.
+
+  - type: checkboxes
+    id: before-posting
+    attributes:
+      label: "This request respects the following points:"
+      description: All conditions are **required**.
+      options:
+        - label: This request is **not** already on [Betterfin for Roku issues](https://github.com/michael96048/Betterfin-roku/issues) _(I've searched open and closed issues)_.
+          required: true
+        - label: This request does not include server URLs, passwords, tokens, or other private data.
+          required: true
+
+  - type: textarea
+    attributes:
+      label: Feature Description
+      description: Describe the feature you would like Betterfin to add.
+      placeholder: I would like Betterfin to...
+    validations:
+      required: true
+
+  - type: textarea
+    attributes:
+      label: Additional Information
+      description: Include any relevant details that might help in understanding the request.
+      placeholder: Add any additional context here.
+    validations:
+      required: false

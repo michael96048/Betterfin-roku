@@ -18,14 +18,14 @@ Betterfin for Roku is a living-room client for libraries you already host. Conne
 - **Skip Intro and Skip Credits:** playback uses the server Media Segments API to offer Skip Intro, Skip Recap, and Skip Credits.
 - **Session-only Auto Quality:** steps the current playback session down the bandwidth ladder when the connection stalls, shows an on-screen notice, and can be toggled without changing the saved bitrate.
 - **Movie and TV details:** Play Trailer, Parents Guide, Rotten Tomatoes critic scores, and CAM/low-quality warnings with **Remind When Upgraded to Full Quality**.
-- **In-app Feedback and Crash Reports:** send a problem report or feature idea. No personal information, server details, or watch history is transmitted.
+- **In-app Feedback and Crash Reports:** send a problem report or feature idea with **Report a Problem / Suggest a Feature**. During beta, **Automatically Send Error Reports** is on by default and can be turned off in Settings. Reports are sanitized and do not include server addresses, usernames, passwords or tokens, IP addresses, or watch history.
 - **7-day free trial:** Friends and Family unlock codes can unlock Betterfin after the trial.
 
 Show-Shuffle playlist design is documented in [docs/SHOW_SHUFFLE_PLAYLISTS.md](docs/SHOW_SHUFFLE_PLAYLISTS.md).
 
 ## Privacy and Terms
 
-Betterfin has no telemetry and no third-party tracking. Optional feedback and anonymous trial or unlock checks are described in [PRIVACY.md](PRIVACY.md). Usage terms are in [TERMS.md](TERMS.md).
+Betterfin has no advertising and no third-party tracking. During beta, automatic error reports are on by default and can be turned off in Betterfin Settings under **Automatically Send Error Reports**. Those reports, and optional reports from **Report a Problem / Suggest a Feature**, are sanitized: no server addresses, usernames, passwords or tokens, IP addresses, or watch history. They are sent to the Betterfin API, a Cloudflare Worker. Betterfin otherwise talks only to your own Jellyfin server. Anonymous trial or unlock checks are also described in [PRIVACY.md](PRIVACY.md). Usage terms are in [TERMS.md](TERMS.md).
 
 ## Development
 

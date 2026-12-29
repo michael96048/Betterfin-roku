@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        # <span style="color:red">This is only for small modifications to existing features!!! Large enhancements and/or new features MUST be submitted at https://features.jellyfin.org/ and will be automatically closed if posted here.</span>
+        Suggest a change to Betterfin for Roku here, or use **Report a Problem / Suggest a Feature** in the app. Do not file Betterfin requests with the Jellyfin project.
 
   - type: checkboxes
     id: before-posting
@@ -14,11 +14,11 @@ body:
       label: "This request respects the following points:"
       description: All conditions are **required**.
       options:
-        - label: This request is **not** already on [GitHub](https://github.com/jellyfin/jellyfin-roku/labels/enhancement) _(I've searched open and closed issues)_.
+        - label: This request is **not** already on [Betterfin for Roku issues](https://github.com/michael96048/Betterfin-roku/issues) _(I've searched open and closed issues)_.
           required: true
         - label: This request is **not** a brand new feature. It is a small modification to an existing feature.
           required: true
-        - label: I agree to follow Jellyfin's [Code of Conduct](https://jellyfin.org/docs/general/community-standards.html#code-of-conduct).
+        - label: This request does not include server URLs, passwords, tokens, or other private data.
           required: true
 
   - type: textarea

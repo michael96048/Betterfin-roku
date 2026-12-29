@@ -104,7 +104,7 @@ The Jellyfin install from the Roku app store is a separate app on the device and
 
 ## Bug/Crash Reports
 
-Did the app crash? Find a nasty bug? Use this command to view the error log and [report it to the developers](https://github.com/jellyfin/jellyfin-roku/issues):
+Did the app crash? Find a nasty bug? Use this command to view the error log and [report it on Betterfin for Roku issues](https://github.com/michael96048/Betterfin-roku/issues), or use **Report a Problem / Suggest a Feature** in the app:
 
 ```bash
 telnet ${ROKU_DEV_TARGET} 8085
