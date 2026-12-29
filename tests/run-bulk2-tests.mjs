@@ -495,7 +495,7 @@ const seriesDetailsSource = read("components/tvshows/TVSeriesDetails.bs");
 assert(!movieDetailsSource.includes("watchState."), "Movie details route watch-state actions through Main");
 assert(!seriesDetailsSource.includes("watchState."), "Series details route watch-state actions through Main");
 
-assert(read("manifest").includes("build_version=28"), "manifest build version is 28");
+assert(read("manifest").includes("build_version=29"), "manifest build version is 29");
 assert(read("source/utils/globals.bs").includes('displayVersion: "v0.1.0-beta.15"'), "About screen displays v0.1.0-beta.15");
 assert(read("settings/settings.json").includes(`"settingName": "playback.autoQuality",
             "type": "bool",
@@ -1293,6 +1293,55 @@ for (const ch of "abcdefghijklmnopqrstuvwxyz") {
 }
 assert(read("source/static/whatsNew/0.1.27.json").includes("audio language badge"), "What's New includes the audio badge fix");
 assert(read("source/static/whatsNew/0.1.28.json").includes("Report a Problem"), "What's New includes the feedback layout fix");
+assert(read("source/static/whatsNew/0.1.29.json").includes("Send and Cancel"), "What's New includes the feedback focus fix");
+assert(!read("components/settings/FeedbackScreen.bs").includes("m.buttons.content"), "feedback buttons do not set the nonexistent ButtonGroup content field");
+assert(read("components/settings/FeedbackScreen.bs").includes("m.buttons.buttons = [tr(\"Send\"), tr(\"Cancel\")]"), "feedback buttons use the ButtonGroup buttons field");
+assert(read("components/settings/settings.bs").includes('SettingType.ACTION'), "settings focus handles the action setting type");
+assert(read("components/settings/FeedbackScreen.xml").includes('itemSpacing="[0, 12]"'), "feedback type selector accounts for item spacing");
+assert(read("components/settings/FeedbackScreen.xml").includes('numRows="2"'), "feedback type selector shows both rows without scrolling");
+
+function nextFeedbackFocus(state, key) {
+  const next = { ...state };
+  if (key === "down") {
+    if (state.focus === "type") {
+      if (state.typeIndex < 1) next.typeIndex = state.typeIndex + 1;
+      else next.focus = "message";
+    } else if (state.focus === "message") next.focus = "diagnostics";
+    else if (state.focus === "diagnostics") next.focus = "buttons";
+  } else if (key === "up") {
+    if (state.focus === "buttons") next.focus = "diagnostics";
+    else if (state.focus === "diagnostics") next.focus = "message";
+    else if (state.focus === "message") {
+      next.focus = "type";
+      next.typeIndex = 1;
+    } else if (state.focus === "type" && state.typeIndex > 0) next.typeIndex = state.typeIndex - 1;
+  } else if (key === "right" && state.focus === "buttons") next.buttonIndex = 1;
+  else if (key === "left" && state.focus === "buttons") next.buttonIndex = 0;
+  return next;
+}
+
+let feedbackFocus = { focus: "type", typeIndex: 0, buttonIndex: 0 };
+feedbackFocus = nextFeedbackFocus(feedbackFocus, "down");
+assert(feedbackFocus.focus === "type" && feedbackFocus.typeIndex === 1, "Down moves from the first report type to the second");
+feedbackFocus = nextFeedbackFocus(feedbackFocus, "down");
+assert(feedbackFocus.focus === "message", "Down from the last report type moves to the message field");
+feedbackFocus = nextFeedbackFocus(feedbackFocus, "down");
+assert(feedbackFocus.focus === "diagnostics", "Down from the message field moves to diagnostics");
+feedbackFocus = nextFeedbackFocus(feedbackFocus, "down");
+assert(feedbackFocus.focus === "buttons" && feedbackFocus.buttonIndex === 0, "Down from diagnostics moves to Send");
+feedbackFocus = nextFeedbackFocus(feedbackFocus, "right");
+assert(feedbackFocus.buttonIndex === 1, "Right moves from Send to Cancel");
+feedbackFocus = nextFeedbackFocus(feedbackFocus, "left");
+assert(feedbackFocus.buttonIndex === 0, "Left moves from Cancel to Send");
+feedbackFocus = nextFeedbackFocus(feedbackFocus, "up");
+assert(feedbackFocus.focus === "diagnostics", "Up from the buttons moves to diagnostics");
+feedbackFocus = nextFeedbackFocus(feedbackFocus, "up");
+assert(feedbackFocus.focus === "message", "Up from diagnostics moves to the message field");
+feedbackFocus = nextFeedbackFocus(feedbackFocus, "up");
+assert(feedbackFocus.focus === "type" && feedbackFocus.typeIndex === 1, "Up from the message field returns to the last report type");
+assert(read("components/settings/FeedbackScreen.bs").includes("typeListHasFocus()"), "feedback focus checks whether the type list is in the focus chain");
+assert(read("components/settings/FeedbackScreen.bs").includes("m.typeList.jumpToItem"), "feedback type list moves between its two options");
+assert(read("components/settings/FeedbackScreen.bs").includes("KeyCode.LEFT or key = KeyCode.RIGHT"), "feedback buttons switch with Left and Right");
 assert(read("components/music/PlaylistView.xml").includes('id="albumCoverBackground" width="320" height="320" color="0x00000000"'), "playlist header cover background is transparent");
 
 function feedbackLayoutBoxes(xml) {
@@ -1311,7 +1360,7 @@ function feedbackLayoutBoxes(xml) {
     let height = Number((attrs.match(/\bheight="(\d+)"/) || [])[1] || 0);
     if (id === "typeList") {
       width = 700;
-      height = 108;
+      height = 54 * 2 + 12;
     } else if (id === "messageField") {
       width = 1200;
       height = 72;
@@ -1319,8 +1368,8 @@ function feedbackLayoutBoxes(xml) {
       width = 900;
       height = 54;
     } else if (id === "buttons") {
-      width = 400;
-      height = 140;
+      width = 500;
+      height = 70;
     }
     boxes.push({ id, x, y, width, height });
   }

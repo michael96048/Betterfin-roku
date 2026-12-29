@@ -6,15 +6,15 @@
   <children>
     <Label id="title" text="Report a Problem / Suggest a Feature" translation="[120, 72]" width="1680" height="52" font="font:LargeBoldSystemFont" />
     <Label id="privacyNotice" text="No personal information, server details, or watch history will ever be transmitted." translation="[120, 132]" width="1680" height="56" wrap="true" font="font:SmallBoldSystemFont" color="0xFFE08AFF" />
-    <RadioButtonList id="typeList" translation="[120, 204]" itemSize="[700, 54]" numRows="2" />
-    <Label id="messageLabel" text="Message" translation="[120, 328]" width="400" height="36" font="font:SmallBoldSystemFont" />
-    <Group id="messageField" translation="[120, 372]">
+    <RadioButtonList id="typeList" translation="[120, 204]" itemSize="[700, 54]" itemSpacing="[0, 12]" numRows="2" />
+    <Label id="messageLabel" text="Message" translation="[120, 344]" width="400" height="36" font="font:SmallBoldSystemFont" />
+    <Group id="messageField" translation="[120, 392]">
       <Rectangle id="messageBackground" width="1200" height="72" color="0x2A2A2AFF" />
       <Rectangle id="messageFocus" width="1200" height="72" color="0x00000000" />
       <Label id="messageText" translation="[20, 0]" width="1160" height="72" vertAlign="center" font="font:SmallSystemFont" color="0xFFFFFFFF" text="Describe the problem or idea" />
     </Group>
-    <RadioButtonList id="diagnosticsList" translation="[120, 468]" itemSize="[900, 54]" numRows="1" />
-    <ButtonGroup id="buttons" translation="[120, 548]" />
-    <Label id="status" text="" translation="[120, 700]" width="1200" height="64" wrap="true" font="font:SmallSystemFont" />
+    <RadioButtonList id="diagnosticsList" translation="[120, 488]" itemSize="[900, 54]" itemSpacing="[0, 0]" numRows="1" />
+    <ButtonGroup id="buttons" translation="[120, 566]" layoutDirection="horiz" itemSpacings="[24]" />
+    <Label id="status" text="" translation="[120, 660]" width="1200" height="64" wrap="true" font="font:SmallSystemFont" />
   </children>
 </component>
