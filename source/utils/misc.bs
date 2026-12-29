@@ -621,16 +621,45 @@ end function
 ' convert value to boolean and return value
 function toBoolean(value as dynamic) as dynamic
     if value = invalid then return invalid
-    if Type(value) = "Boolean" then return value
-    if Type(value) <> "String" then return value
+    if Type(value) = "Boolean" or Type(value) = "roBoolean" then return value
+    if Type(value) <> "String" and Type(value) <> "roString" then return value
 
-    if value = "true"
+    lowered = LCase(value.Trim())
+    if lowered = "true"
         return true
-    else if value = "false"
+    else if lowered = "false"
         return false
     else
         return value
     end if
+end function
+
+' Type-safe boolean coercion for settings and registry values.
+' Checks type() before comparing so a Boolean is never compared with a String.
+function toBool(value as dynamic, defaultValue = false as boolean) as boolean
+    if not isValid(value) then return defaultValue
+
+    valueType = type(value)
+    if valueType = "Boolean" or valueType = "roBoolean"
+        return value
+    end if
+
+    if valueType = "String" or valueType = "roString"
+        lowered = LCase(value.Trim())
+        if lowered = "true" or lowered = "1" or lowered = "yes" then return true
+        if lowered = "false" or lowered = "0" or lowered = "no" or lowered = "" then return false
+        return defaultValue
+    end if
+
+    if valueType = "Integer" or valueType = "roInt" or valueType = "roInteger" or valueType = "LongInteger"
+        return value <> 0
+    end if
+
+    if valueType = "Float" or valueType = "Double" or valueType = "roFloat"
+        return value <> 0
+    end if
+
+    return defaultValue
 end function
 
 ' focusAudioMiniPlayer: Moves cursor focus to audio mini player, it it's shown

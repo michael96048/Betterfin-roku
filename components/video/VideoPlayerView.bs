@@ -1766,10 +1766,7 @@ sub startAutoQualityBufferWatch()
     end if
     if m.autoQualityArmedLogged <> true
         m.autoQualityArmedLogged = true
-        enabled = autoQualitySettingEnabled(chainLookupReturn(m.global.session, "user.settings.`playback.autoQuality`", true), true)
-        if m.global.autoQualitySessionEnabled = "true" or m.global.autoQualitySessionEnabled = "false"
-            enabled = (m.global.autoQualitySessionEnabled = "true")
-        end if
+        enabled = applySessionAutoQuality(autoQualitySettingEnabled(chainLookupReturn(m.global.session, "user.settings.`playback.autoQuality`", true), true))
         scope = chainLookupReturn(m.global.session, "user.settings.`playback.autoQuality.scope`", "lanOriginal")
         reportedStreamBitrate = 0
         if isValid(m.top.streamInfo) and isValid(m.top.streamInfo.streamBitrate)
@@ -1799,16 +1796,13 @@ sub onAutoQualityTick()
 end sub
 
 sub toggleSessionAutoQuality()
-    currentlyEnabled = autoQualitySettingEnabled(chainLookupReturn(m.global.session, "user.settings.`playback.autoQuality`", true), true)
-    if m.global.autoQualitySessionEnabled = "true" or m.global.autoQualitySessionEnabled = "false"
-        currentlyEnabled = (m.global.autoQualitySessionEnabled = "true")
-    end if
+    currentlyEnabled = applySessionAutoQuality(autoQualitySettingEnabled(chainLookupReturn(m.global.session, "user.settings.`playback.autoQuality`", true), true))
     m.global.autoQualitySessionEnabled = "false"
     if not currentlyEnabled
         m.global.autoQualitySessionEnabled = "true"
     end if
     status = tr("Auto Quality Off")
-    if m.global.autoQualitySessionEnabled = "true"
+    if toBool(m.global.autoQualitySessionEnabled, false)
         status = tr("Auto Quality On")
     else
         resetSessionAutoQuality()

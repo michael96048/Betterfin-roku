@@ -1321,17 +1321,33 @@ sub loadItems()
     end if
 
     if isStringEqual(m.top.itemsToLoad, "libraries")
-        m.top.content = loadLibraries()
+        try
+            m.top.content = loadLibraries()
+        catch e
+            print "Home libraries load failed: "; e.message
+            m.top.content = []
+        end try
         return
     end if
 
     if isStringEqual(m.top.itemsToLoad, "latest")
-        m.top.content = loadLatestMedia()
+        try
+            m.top.content = loadLatestMedia()
+        catch e
+            print "Home latest load failed: "; e.message
+            m.top.content = []
+        end try
         return
     end if
 
     if isStringEqual(m.top.itemsToLoad, "continue")
-        m.top.content = loadContinueWatching()
+        try
+            m.top.content = loadContinueWatching()
+        catch e
+            print "Continue Watching load failed: "; e.message
+            m.top.loadFailed = true
+            m.top.content = []
+        end try
         return
     end if
 
@@ -1341,12 +1357,23 @@ sub loadItems()
     end if
 
     if isStringEqual(m.top.itemsToLoad, "pinnedShowPlaylists")
-        m.top.content = loadPinnedShowPlaylists()
+        try
+            m.top.content = loadPinnedShowPlaylists()
+        catch e
+            print "Home pinned playlists load failed: "; e.message
+            m.top.content = []
+        end try
         return
     end if
 
     if isStringEqual(m.top.itemsToLoad, "recommended")
-        loadRecommendedForYou()
+        try
+            loadRecommendedForYou()
+        catch e
+            print "Recommended For You load failed: "; e.message
+            m.top.loadFailed = true
+            m.top.content = []
+        end try
         return
     end if
 
@@ -1360,12 +1387,22 @@ sub loadItems()
     end if
 
     if isStringEqual(m.top.itemsToLoad, "favorites")
-        m.top.content = loadFavorites()
+        try
+            m.top.content = loadFavorites()
+        catch e
+            print "Home favorites load failed: "; e.message
+            m.top.content = []
+        end try
         return
     end if
 
     if isStringEqual(m.top.itemsToLoad, "mylist")
-        m.top.content = loadMyList()
+        try
+            m.top.content = loadMyList()
+        catch e
+            print "Home My List load failed: "; e.message
+            m.top.content = []
+        end try
         return
     end if
 

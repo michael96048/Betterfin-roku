@@ -1,5 +1,5 @@
-import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -495,7 +495,7 @@ const seriesDetailsSource = read("components/tvshows/TVSeriesDetails.bs");
 assert(!movieDetailsSource.includes("watchState."), "Movie details route watch-state actions through Main");
 assert(!seriesDetailsSource.includes("watchState."), "Series details route watch-state actions through Main");
 
-assert(read("manifest").includes("build_version=24"), "manifest build version is 24");
+assert(read("manifest").includes("build_version=25"), "manifest build version is 25");
 assert(read("source/utils/globals.bs").includes('displayVersion: "v0.1.0-beta.15"'), "About screen displays v0.1.0-beta.15");
 assert(read("settings/settings.json").includes(`"settingName": "playback.autoQuality",
             "type": "bool",
@@ -1131,6 +1131,7 @@ assert(read("README.md").includes("v0.1.0-beta.15"), "README displays v0.1.0-bet
 assert(read("package.json").includes('"version": "0.1.0-beta.15"'), "package version is 0.1.0-beta.15");
 assert(read("CHANGELOG.md").includes("v0.1.0-beta.15"), "CHANGELOG includes beta.15");
 assert(read("source/static/whatsNew/0.1.24.json").includes("0.1.0-beta.15"), "What's New includes the beta.15 notes");
+assert(read("source/static/whatsNew/0.1.25.json").includes("0.1.0-beta.15"), "What's New includes the 0.1.25 Home crash fix notes");
 
 assert(read("components/home/LoadItemsTask.bs").includes("tmp.coverArtOnly = true"), "Next Up items request series or movie cover art");
 assert(read("components/home/HomeItem.bs").includes('chainLookupReturn(itemData, "coverArtOnly", false)'), "Next Up Home tiles ignore mid-episode snapshots");
@@ -1223,5 +1224,54 @@ function decodeSnapshot(raw) {
 }
 assert(decodeSnapshot("{bad").length === 0, "corrupt Home snapshots fall back to empty");
 assert(decodeSnapshot('[{"Id":"m1"}]').length === 1, "valid Home snapshots restore items");
+
+const miscSource = read("source/utils/misc.bs");
+assert(miscSource.includes("function toBool("), "toBool helper exists");
+assert(miscSource.includes('valueType = "Boolean" or valueType = "roBoolean"'), "toBool checks boolean types before comparing");
+assert(miscSource.includes('valueType = "String" or valueType = "roString"'), "toBool checks string types before comparing");
+assert(miscSource.includes('LCase(value.Trim())'), "toBool compares strings case-insensitively");
+
+assert(read("source/utils/lowBandwidth.bs").includes("return toBool(value, false)"), "Low Bandwidth Mode uses toBool");
+assert(read("source/utils/errorReports.bs").includes("return toBool(value, false)"), "automatic error reports use toBool");
+assert(read("source/utils/autoQuality.bs").includes("return toBool(value, defaultValue)"), "Auto Quality setting reads use toBool");
+assert(read("source/utils/autoQuality.bs").includes('toBool(chainLookupReturn(m.global, "session.user.settings.`playback.lowBandwidthMode`", false), false)'), "Auto Quality bitrate cap uses toBool for Low Bandwidth Mode");
+assert(read("source/utils/homeRowsConfig.bs").includes("visible = toBool(row.visible, true)"), "custom Home row visibility uses toBool");
+
+function collectBrightScriptFiles(dir, files = []) {
+  for (const entry of readdirSync(dir)) {
+    const full = join(dir, entry);
+    if (statSync(full).isDirectory()) {
+      collectBrightScriptFiles(full, files);
+    } else if (entry.endsWith(".bs") || entry.endsWith(".brs")) {
+      files.push(full);
+    }
+  }
+  return files;
+}
+
+const mixedBoolString = /=\s*true\s+or\s+\w+\s*=\s*"true"|=\s*false\s+or\s+\w+\s*=\s*"false"|=\s*"true"\s+or\s+\w+\s*=\s*true|=\s*"false"\s+or\s+\w+\s*=\s*false/;
+const mixedHits = [];
+for (const file of [...collectBrightScriptFiles(join(root, "source")), ...collectBrightScriptFiles(join(root, "components"))]) {
+  const text = readFileSync(file, "utf8");
+  if (mixedBoolString.test(text) || text.includes('= true or') && text.includes('= "true"')) {
+    const lines = text.split("\n");
+    lines.forEach((line, index) => {
+      if (mixedBoolString.test(line) || (line.includes("= true or") && line.includes('= "true"')) || (line.includes("= false or") && line.includes('= "false"'))) {
+        mixedHits.push(`${relative(root, file)}:${index + 1}: ${line.trim()}`);
+      }
+    });
+  }
+}
+assert(mixedHits.length === 0, `no mixed boolean/string comparisons remain:\n${mixedHits.join("\n")}`);
+assert(!read("source/utils/lowBandwidth.bs").includes('= true or'), "lowBandwidthEnabled does not mix boolean and string comparisons");
+assert(!read("source/utils/autoQuality.bs").includes('lowBandwidth = true or'), "autoQuality does not mix boolean and string comparisons for Low Bandwidth Mode");
+assert(!read("source/utils/errorReports.bs").includes('= true or'), "error reports do not mix boolean and string comparisons");
+
+assert(read("components/home/HomeRows.bs").includes("function addHomeSectionUnsafe("), "Home section creation is wrapped so one row failure cannot freeze Home");
+assert(read("components/home/HomeRows.bs").includes('print "Home section failed: "'), "Home section failures are logged");
+assert(read("components/home/HomeRows.bs").includes('print "Continue Watching snapshot hydrate failed: "'), "Continue Watching snapshot hydrate is guarded");
+assert(read("components/home/HomeRows.bs").includes('print "Recommended For You hydrate failed: "'), "Recommended For You hydrate is guarded");
+assert(read("components/home/LoadItemsTask.bs").includes('print "Continue Watching load failed: "'), "Continue Watching task load is guarded");
+assert(read("components/home/LoadItemsTask.bs").includes('print "Recommended For You load failed: "'), "Recommended For You task load is guarded");
 
 console.log("All bulk build 2 tests passed");

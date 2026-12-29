@@ -5,7 +5,7 @@ import "pkg:/source/utils/misc.bs"
 
 function autoErrorReportsEnabled() as boolean
     value = chainLookupReturn(m.global, "session.user.settings.`ui.autoErrorReports`", false)
-    return value = true or value = "true"
+    return toBool(value, false)
 end function
 
 function sanitizeErrorText(raw as dynamic) as string

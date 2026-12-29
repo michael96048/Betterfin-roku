@@ -85,7 +85,7 @@ namespace deviceProfiles
 
     function shouldShowOnLaunch() as boolean
         enabled = get_setting(KEY_WHOS_WATCHING, "true")
-        if enabled = "false" then return false
+        if not toBool(enabled, true) then return false
         return listSignedInProfiles().count() >= 2
     end function
 

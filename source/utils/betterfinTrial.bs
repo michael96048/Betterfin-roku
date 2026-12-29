@@ -9,7 +9,7 @@ namespace betterfinTrial
     const TRIAL_DAYS = 7
 
     function isLocallyUnlocked() as boolean
-        return get_setting(KEY_UNLOCKED, "false") = "true"
+        return toBool(get_setting(KEY_UNLOCKED, "false"), false)
     end function
 
     sub persistUnlocked()

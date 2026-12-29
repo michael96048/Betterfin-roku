@@ -1,4 +1,5 @@
 ' Session-only auto quality helpers. Permanent user bitrate settings are never written here.
+import "pkg:/source/utils/misc.bs"
 
 function parseSettingInt(value as dynamic) as integer
     if not isValid(value) then return 0
@@ -180,28 +181,11 @@ function isLocalServerUrl(serverUrl as dynamic) as boolean
 end function
 
 function autoQualitySettingEnabled(value as dynamic, defaultValue as boolean) as boolean
-    if not isValid(value) then return defaultValue
-
-    valueType = type(value)
-    if valueType = "Boolean" or valueType = "roBoolean"
-        return value
-    end if
-
-    if valueType = "String" or valueType = "roString"
-        lowered = LCase(value.Trim())
-        if lowered = "true" then return true
-        if lowered = "false" then return false
-    end if
-
-    return defaultValue
+    return toBool(value, defaultValue)
 end function
 
 function autoQualityAllowedForCurrentServer() as boolean
-    enabled = autoQualitySettingEnabled(chainLookupReturn(m.global.session, "user.settings.`playback.autoQuality`", true), true)
-    sessionEnabled = m.global.autoQualitySessionEnabled
-    if isValid(sessionEnabled) and (sessionEnabled = "true" or sessionEnabled = "false")
-        enabled = (sessionEnabled = "true")
-    end if
+    enabled = applySessionAutoQuality(autoQualitySettingEnabled(chainLookupReturn(m.global.session, "user.settings.`playback.autoQuality`", true), true))
     if not enabled then return false
 
     scope = chainLookupReturn(m.global.session, "user.settings.`playback.autoQuality.scope`", "lanOriginal")
@@ -210,6 +194,24 @@ function autoQualityAllowedForCurrentServer() as boolean
     end if
 
     return true
+end function
+
+' Session override is unset until the user picks Auto or Original for this playback.
+function applySessionAutoQuality(enabled as boolean) as boolean
+    sessionEnabled = m.global.autoQualitySessionEnabled
+    if not isValid(sessionEnabled) then return enabled
+
+    sessionType = type(sessionEnabled)
+    if sessionType = "Boolean" or sessionType = "roBoolean"
+        return sessionEnabled
+    end if
+
+    if sessionType = "String" or sessionType = "roString"
+        if sessionEnabled = "" then return enabled
+        return toBool(sessionEnabled, enabled)
+    end if
+
+    return enabled
 end function
 
 function configuredMaxStreamingBitrate() as integer
@@ -233,8 +235,7 @@ function activeMaxStreamingBitrate() as integer
         active = sessionLimit
     end if
 
-    lowBandwidth = chainLookupReturn(m.global, "session.user.settings.`playback.lowBandwidthMode`", false)
-    if lowBandwidth = true or lowBandwidth = "true"
+    if toBool(chainLookupReturn(m.global, "session.user.settings.`playback.lowBandwidthMode`", false), false)
         lowCap = 3000000
         if lowCap < active then active = lowCap
     end if

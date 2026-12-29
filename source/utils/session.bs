@@ -26,7 +26,7 @@ namespace session
     end sub
 
     sub migrateAutoQualityDefault()
-        if get_setting("betterfin.autoQualityDefaultMigrated") = "true" then return
+        if toBool(get_setting("betterfin.autoQualityDefaultMigrated"), false) then return
         session.user.settings.Save("playback.autoQuality", "true")
         set_setting("betterfin.autoQualityDefaultMigrated", "true")
     end sub

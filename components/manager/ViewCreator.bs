@@ -124,10 +124,7 @@ sub onSelectQualityPressed()
     }
 
     currentBitrate = parsePositiveInt(m.global.sessionMaxStreamingBitrate)
-    autoEnabled = autoQualitySettingEnabled(chainLookupReturn(m.global.session, "user.settings.`playback.autoQuality`", true), true)
-    if m.global.autoQualitySessionEnabled = "true" or m.global.autoQualitySessionEnabled = "false"
-        autoEnabled = (m.global.autoQualitySessionEnabled = "true")
-    end if
+    autoEnabled = applySessionAutoQuality(autoQualitySettingEnabled(chainLookupReturn(m.global.session, "user.settings.`playback.autoQuality`", true), true))
 
     options = [
         { id: "auto", title: tr("Auto"), bitrate: 0 },

@@ -3,7 +3,7 @@ import "pkg:/source/utils/misc.bs"
 
 function lowBandwidthEnabled() as boolean
     value = chainLookupReturn(m.global, "session.user.settings.`playback.lowBandwidthMode`", false)
-    return value = true or value = "true"
+    return toBool(value, false)
 end function
 
 function lowBandwidthBitrateBps() as integer

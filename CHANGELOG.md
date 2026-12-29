@@ -2,6 +2,8 @@
 
 ## v0.1.0-beta.15
 
+- Fixed Home startup so boolean settings no longer crash the screen or freeze the remote.
+- Home rows keep loading if one row fails.
 - Removed unused third-party icon attribution.
 
 ## v0.1.0-beta.14

@@ -129,7 +129,12 @@ sub processUserSections()
 
         sectionLoaded = false
         if sectionName <> "none"
-            sectionLoaded = addHomeSection(sectionName)
+            try
+                sectionLoaded = addHomeSection(sectionName)
+            catch e
+                print "Home section failed: "; sectionName; " "; e.message
+                sectionLoaded = false
+            end try
         end if
 
         ' Count how many sections with data are loaded
@@ -145,19 +150,36 @@ sub processUserSections()
     end for
 
     ' Favorites and My List aren't options in web settings. So if user has useWebSectionArrangement setting checked, add the sections to the bottom
-    useWebSectionArrangement = chainLookupReturn(m.global, "session.user.settings.`ui.home.useWebSectionArrangement`", true)
+    useWebSectionArrangement = toBool(chainLookupReturn(m.global, "session.user.settings.`ui.home.useWebSectionArrangement`", true), true)
     if useWebSectionArrangement
-        addHomeSection("mylist")
-        addHomeSection("favorites")
+        try
+            addHomeSection("mylist")
+        catch e
+            print "Home section failed: mylist "; e.message
+        end try
+        try
+            addHomeSection("favorites")
+        catch e
+            print "Home section failed: favorites "; e.message
+        end try
         loadedSections += 2
     end if
 
-    if chainLookupReturn(m.global, "session.user.settings.`ui.home.showRecommendedForYou`", true)
+    if toBool(chainLookupReturn(m.global, "session.user.settings.`ui.home.showRecommendedForYou`", true), true)
         m.expectedRowCount++
-        createRecommendedRow()
+        try
+            createRecommendedRow()
+        catch e
+            print "Home section failed: recommended "; e.message
+            markRecommendedRowProcessed()
+        end try
     end if
 
-    addHomeSection("pinnedshowplaylists")
+    try
+        addHomeSection("pinnedshowplaylists")
+    catch e
+        print "Home section failed: pinnedshowplaylists "; e.message
+    end try
 
     if loadedSections = 0
         m.overhang.callFunc("highlightUser")
@@ -187,7 +209,11 @@ sub processCustomHomeRows()
     end for
 
     for each sectionName in homeRowsConfig.visibleSectionIds()
-        if addHomeSection(sectionName) then loadedSections++
+        try
+            if addHomeSection(sectionName) then loadedSections++
+        catch e
+            print "Home section failed: "; sectionName; " "; e.message
+        end try
         if not m.global.app_loaded and loadedSections = 2
             m.top.signalBeacon("AppLaunchComplete")
             m.global.app_loaded = true
@@ -310,6 +336,16 @@ end sub
 ' @param {string} sectionType - Type of section to add
 ' @return {boolean} indicating if the section was handled
 function addHomeSection(sectionType as string) as boolean
+    try
+        return addHomeSectionUnsafe(sectionType)
+    catch e
+        print "Home section failed: "; sectionType; " "; e.message
+        m.processedRowCount++
+        return false
+    end try
+end function
+
+function addHomeSectionUnsafe(sectionType as string) as boolean
     if sectionType = "recommended"
         createRecommendedRow()
         return true
@@ -547,12 +583,16 @@ sub createContinueWatchingRow()
         nextUpRow.cursorSize = homeRowItemSizes.WIDE_POSTER
     end if
 
-    snapshotItems = homeSnapshotHomeData("continue")
-    if snapshotItems.count() > 0
-        renderContinueWatchingRow(snapshotItems)
-        m.processedRowCount++
-        m.continueWatchingHydrated = true
-    end if
+    try
+        snapshotItems = homeSnapshotHomeData("continue")
+        if snapshotItems.count() > 0
+            renderContinueWatchingRow(snapshotItems)
+            m.processedRowCount++
+            m.continueWatchingHydrated = true
+        end if
+    catch e
+        print "Continue Watching snapshot hydrate failed: "; e.message
+    end try
 
     ' Load the Continue Watching Data
     m.LoadContinueWatchingTask.observeField("content", "updateContinueWatchingItems")
@@ -562,17 +602,22 @@ end sub
 
 function homeSnapshotHomeData(kind as string) as object
     results = []
-    for each item in homeSnapshots.readSnapshot(kind)
-        tmp = CreateObject("roSGNode", "HomeData")
-        tmp.json = item
-        if LCase(item.LookupCI("Type") ?? "") = "episode"
-            tmp.coverArtOnly = true
-        end if
-        if kind = "recommended"
-            tmp.usePoster = true
-        end if
-        results.push(tmp)
-    end for
+    try
+        for each item in homeSnapshots.readSnapshot(kind)
+            tmp = CreateObject("roSGNode", "HomeData")
+            tmp.json = item
+            if LCase(item.LookupCI("Type") ?? "") = "episode"
+                tmp.coverArtOnly = true
+            end if
+            if kind = "recommended"
+                tmp.usePoster = true
+            end if
+            results.push(tmp)
+        end for
+    catch e
+        print "Home snapshot hydrate failed: "; kind; " "; e.message
+        return []
+    end try
     return results
 end function
 
@@ -806,11 +851,15 @@ end sub
 
 sub createRecommendedRow()
     m.recommendedRowCounted = false
-    cachedItems = cachedRecommendedHomeData()
-    if cachedItems.count() > 0
-        renderRecommendedRow(cachedItems)
-        markRecommendedRowProcessed()
-    end if
+    try
+        cachedItems = cachedRecommendedHomeData()
+        if cachedItems.count() > 0
+            renderRecommendedRow(cachedItems)
+            markRecommendedRowProcessed()
+        end if
+    catch e
+        print "Recommended For You hydrate failed: "; e.message
+    end try
 
     if isValid(m.LoadRecommendedTask)
         m.LoadRecommendedTask.unobserveField("content")
@@ -822,21 +871,26 @@ sub createRecommendedRow()
 end sub
 
 sub updateRecommendedItems()
-    itemData = m.LoadRecommendedTask.content
-    loadFailed = m.LoadRecommendedTask.loadFailed = true
-    m.LoadRecommendedTask.loadFailed = false
-    if isValid(m.recommendedTimeout) then m.recommendedTimeout.control = "stop"
-    markRecommendedRowProcessed()
+    try
+        itemData = m.LoadRecommendedTask.content
+        loadFailed = m.LoadRecommendedTask.loadFailed = true
+        m.LoadRecommendedTask.loadFailed = false
+        if isValid(m.recommendedTimeout) then m.recommendedTimeout.control = "stop"
+        markRecommendedRowProcessed()
 
-    if isValidAndNotEmpty(itemData)
-        renderRecommendedRow(itemData)
-        return
-    end if
+        if isValidAndNotEmpty(itemData)
+            renderRecommendedRow(itemData)
+            return
+        end if
 
-    ' Keep a cached or snapshot row on screen if the refresh failed or is still empty.
-    if loadFailed or sectionExists(tr("Recommended For You"))
-        return
-    end if
+        ' Keep a cached or snapshot row on screen if the refresh failed or is still empty.
+        if loadFailed or sectionExists(tr("Recommended For You"))
+            return
+        end if
+    catch e
+        print "Recommended For You update failed: "; e.message
+        markRecommendedRowProcessed()
+    end try
 end sub
 
 sub createPinnedShowPlaylistsRow()
@@ -1379,34 +1433,42 @@ end sub
 ' updateContinueWatchingItems: Processes LoadContinueWatchingTask content. Removes, Creates, or Updates continue watching row as needed
 '
 sub updateContinueWatchingItems()
-    refreshOnly = (m.continueWatchingRefreshOnly = true)
-    m.continueWatchingRefreshOnly = false
-    if m.continueWatchingHydrated = true or refreshOnly
-        ' Snapshot or refresh already accounted for the row.
-    else
-        m.processedRowCount++
-    end if
-    m.continueWatchingHydrated = false
-    if isValid(m.continueTimeout) then m.continueTimeout.control = "stop"
+    try
+        refreshOnly = (m.continueWatchingRefreshOnly = true)
+        m.continueWatchingRefreshOnly = false
+        if m.continueWatchingHydrated = true or refreshOnly
+            ' Snapshot or refresh already accounted for the row.
+        else
+            m.processedRowCount++
+        end if
+        m.continueWatchingHydrated = false
+        if isValid(m.continueTimeout) then m.continueTimeout.control = "stop"
 
-    itemData = m.LoadContinueWatchingTask.content
-    loadFailed = m.LoadContinueWatchingTask.loadFailed = true
-    m.LoadContinueWatchingTask.unobserveField("content")
-    m.LoadContinueWatchingTask.content = []
-    m.LoadContinueWatchingTask.loadFailed = false
+        itemData = m.LoadContinueWatchingTask.content
+        loadFailed = m.LoadContinueWatchingTask.loadFailed = true
+        m.LoadContinueWatchingTask.unobserveField("content")
+        m.LoadContinueWatchingTask.content = []
+        m.LoadContinueWatchingTask.loadFailed = false
 
-    sectionName = tr("Continue Watching")
+        sectionName = tr("Continue Watching")
 
-    if loadFailed
-        return
-    end if
+        if loadFailed
+            return
+        end if
 
-    if not isValidAndNotEmpty(itemData)
-        removeHomeSection(sectionName)
-        return
-    end if
+        if not isValidAndNotEmpty(itemData)
+            removeHomeSection(sectionName)
+            return
+        end if
 
-    renderContinueWatchingRow(itemData)
+        renderContinueWatchingRow(itemData)
+    catch e
+        print "Continue Watching update failed: "; e.message
+        if m.continueWatchingHydrated <> true
+            m.processedRowCount++
+        end if
+        m.continueWatchingHydrated = false
+    end try
 end sub
 
 ' updateContinueListeningItems: Processes LoadContinueListeningTask content. Removes, Creates, or Updates continue listening row as needed

@@ -112,7 +112,12 @@ end function
 function imageSourceURL(source as dynamic, imgType as string, params as object) as string
     if not isValid(source) then return ""
 
-    urlParams = lowBandwidthImageParams(params)
+    urlParams = params
+    try
+        urlParams = lowBandwidthImageParams(params)
+    catch e
+        urlParams = params
+    end try
     urlParams.Tag = source.tag
 
     url = ImageURL(source.id, imgType, urlParams)
