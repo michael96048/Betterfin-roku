@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readdirSync, readFileSync, existsSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -495,7 +495,7 @@ const seriesDetailsSource = read("components/tvshows/TVSeriesDetails.bs");
 assert(!movieDetailsSource.includes("watchState."), "Movie details route watch-state actions through Main");
 assert(!seriesDetailsSource.includes("watchState."), "Series details route watch-state actions through Main");
 
-assert(read("manifest").includes("build_version=26"), "manifest build version is 26");
+assert(read("manifest").includes("build_version=27"), "manifest build version is 27");
 assert(read("source/utils/globals.bs").includes('displayVersion: "v0.1.0-beta.15"'), "About screen displays v0.1.0-beta.15");
 assert(read("settings/settings.json").includes(`"settingName": "playback.autoQuality",
             "type": "bool",
@@ -1280,5 +1280,14 @@ assert(read("components/home/HomeRows.bs").includes('print "Continue Watching sn
 assert(read("components/home/HomeRows.bs").includes('print "Recommended For You hydrate failed: "'), "Recommended For You hydrate is guarded");
 assert(read("components/home/LoadItemsTask.bs").includes('print "Continue Watching load failed: "'), "Continue Watching task load is guarded");
 assert(read("components/home/LoadItemsTask.bs").includes('print "Recommended For You load failed: "'), "Recommended For You task load is guarded");
+
+
+const audioButtonSource = read("components/IconButton.bs");
+assert(audioButtonSource.includes("bottomFraction = 52 / 64.0"), "audio badge aligns with the visible speaker bottom");
+assert(read("components/video/OSD.xml").includes('id="showAudioMenu" padding="16" icon="pkg:/images/icons/audioSpeaker.png" height="65" width="150"'), "audio button has room for the language badge");
+for (const ch of "abcdefghijklmnopqrstuvwxyz") {
+  assert(existsSync(join(root, "images/audio-badges", "letter-" + ch + ".png")), "audio badge glyph exists: " + ch);
+}
+assert(read("source/static/whatsNew/0.1.27.json").includes("audio language badge"), "What's New includes the audio badge fix");
 
 console.log("All bulk build 2 tests passed");

@@ -9,6 +9,7 @@ function audioLanguageBadge(language as dynamic) as string
 
     mapping = {
         eng: "EN",
+        english: "EN",
         en: "EN",
         jpn: "JP",
         ja: "JP",

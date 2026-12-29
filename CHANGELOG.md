@@ -2,6 +2,7 @@
 
 ## v0.1.0-beta.15
 
+- Fixed the playback audio language badge so it shows the full language code, aligned with the bottom of the speaker icon.
 - Automatically Send Error Reports is on by default during beta and can be turned off anytime.
 - Fixed Home startup so boolean settings no longer crash the screen or freeze the remote.
 - Home rows keep loading if one row fails.

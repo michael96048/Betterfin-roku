@@ -20,7 +20,7 @@
       <IconButton id="showCastCrewPopup" padding="16" icon="pkg:/images/icons/userGroup.png" height="65" width="100" />
       <IconButton id="chapterList" padding="16" icon="pkg:/images/icons/numberList.png" height="65" width="100" />
       <IconButton id="showSubtitleMenu" padding="0" icon="pkg:/images/icons/subtitle.png" height="65" width="100" />
-      <IconButton id="showAudioMenu" padding="16" icon="pkg:/images/icons/audioSpeaker.png" height="65" width="120" />
+      <IconButton id="showAudioMenu" padding="16" icon="pkg:/images/icons/audioSpeaker.png" height="65" width="150" />
       <IconButton id="toggleAutoQuality" padding="16" icon="pkg:/images/icons/settings.png" height="65" width="100" />
       <IconButton id="showPlaybackOptionsMenu" padding="16" icon="pkg:/images/icons/dotDotDot.png" height="65" width="100" />
     </ButtonGroup>
