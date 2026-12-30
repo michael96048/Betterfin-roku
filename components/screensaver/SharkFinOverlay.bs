@@ -4,23 +4,35 @@ import "pkg:/source/utils/sharkFinTitles.bs"
 
 sub init()
     m.top.visible = false
-    m.screenWidth = 1920.0
-    m.screenHeight = 1080.0
     m.titlePool = []
     m.reflectionPool = []
     m.wakePool = []
     m.ringPool = []
     m.timer = m.top.findNode("motionTimer")
     m.timer.observeField("fire", "onMotionTick")
+    m.stage = m.top.findNode("stage")
     m.finAnchor = m.top.findNode("finAnchor")
     m.fin = m.top.findNode("fin")
     m.finReflection = m.top.findNode("finReflection")
     m.nextWatch = m.top.findNode("nextWatch")
     m.titleGlow = m.top.findNode("titleGlow")
-    m.legAnimation = m.top.findNode("legAnimation")
-    m.legInterp = m.top.findNode("legInterp")
+    m.loopAnimation = m.top.findNode("loopAnimation")
+    m.loopInterp = m.top.findNode("loopInterp")
+    m.widthInterp = m.top.findNode("widthInterp")
+    m.heightInterp = m.top.findNode("heightInterp")
+    m.scaleInterp = m.top.findNode("scaleInterp")
+    m.finShiftInterp = m.top.findNode("finShiftInterp")
+    m.reflectWidthInterp = m.top.findNode("reflectWidthInterp")
+    m.reflectHeightInterp = m.top.findNode("reflectHeightInterp")
+    m.reflectScaleInterp = m.top.findNode("reflectScaleInterp")
+    m.reflectShiftInterp = m.top.findNode("reflectShiftInterp")
+    m.layoutFade = m.top.findNode("layoutFade")
+    m.fadeInterp = m.top.findNode("fadeInterp")
     m.highlightDrift = m.top.findNode("highlightDrift")
-    m.legAnimation.observeField("state", "onLegFinished")
+    m.loopAnimation.observeField("state", "onLoopFinished")
+    m.layoutFade.observeField("state", "onFadeFinished")
+    m.routes = invalid
+    m.wake = []
     buildPools()
 end sub
 
@@ -28,7 +40,7 @@ sub buildPools()
     titleLayer = m.top.findNode("titleLayer")
     for i = 0 to 11
         label = CreateObject("roSGNode", "Label")
-            label.color = "0x8AA4B8FF"
+        label.color = "0x8AA4B8FF"
         label.visible = false
         titleLayer.appendChild(label)
         m.titlePool.push(label)
@@ -41,11 +53,9 @@ sub buildPools()
     end for
 
     wakeLayer = m.top.findNode("wakeLayer")
-    for i = 0 to 7
+    for i = 0 to 9
         wake = CreateObject("roSGNode", "Poster")
         wake.uri = "pkg:/images/screensaver/wake.png"
-        wake.width = 150
-        wake.height = 36
         wake.visible = false
         wakeLayer.appendChild(wake)
         m.wakePool.push(wake)
@@ -62,44 +72,27 @@ sub buildPools()
 end sub
 
 sub startOverlay()
+    m.routes = loadRoutes()
     m.deck = sharkFinTitles.cachedNames()
-    m.titles = []
-    m.visited = {}
-    m.lastTargetId = -1
-    m.heading = 3.14159265
-    m.facing = 1.0
-    m.facingRight = false
-    m.finX = 960.0
-    m.finY = 650.0
-    m.prevX = m.finX
-    m.prevY = m.finY
+    m.layoutIndex = Rnd(m.routes.layouts.count()) - 1
+    m.loopCount = 0
+    m.loopStartedAt = 0
+    m.replaced = {}
     m.wake = []
-    m.highlightAge = 0.0
-    m.fade = invalid
-    m.pathPoints = []
-    if m.deck.count() > 0
-        names = []
-        for i = 0 to m.deck.count() - 1
-            if names.count() >= 12 then exit for
-            names.push(m.deck[i])
-        end for
-        m.titles = sharkFinMotion.layoutTitles(names, 1 + Rnd(3))
-        if sharkFinMotion.hitsTitles(m.finX, m.finY, m.titles, -1)
-            m.finX = 1100.0
-        end if
-    end if
+    m.fading = false
+    m.stage.opacity = 1
     m.top.visible = true
     m.top.setFocus(true)
     m.highlightDrift.duration = 18
     m.highlightDrift.control = "start"
+    beginLayout()
     m.timer.control = "start"
-    renderTitles()
-    beginLeg()
 end sub
 
 sub stopOverlay()
     m.timer.control = "stop"
-    m.legAnimation.control = "stop"
+    m.loopAnimation.control = "stop"
+    m.layoutFade.control = "stop"
     m.highlightDrift.control = "stop"
     m.top.visible = false
     hidePool(m.titlePool)
@@ -111,9 +104,15 @@ sub stopOverlay()
     m.fin.visible = false
     m.finReflection.visible = false
     m.titles = []
-    m.pathPoints = []
     m.wake = []
+    m.fading = false
 end sub
+
+function loadRoutes() as object
+    parsed = ParseJson(ReadAsciiFile("pkg:/source/static/screensaverRoutes.json"))
+    if not isValid(parsed) then parsed = { layouts: [], playbackRate: 0.75, fin: {} }
+    return parsed
+end function
 
 sub hidePool(pool as object)
     for each node in pool
@@ -121,127 +120,200 @@ sub hidePool(pool as object)
     end for
 end sub
 
-sub beginLeg()
-    start = { x: m.finX, y: m.finY }
-    if m.titles.count() = 0
-        points = sharkFinMotion.openWaterPath(start, m.heading)
-        playPath(points, 8.0)
-        m.targetId = -1
-        return
-    end if
-
-    choice = sharkFinMotion.chooseTarget(start, m.heading, m.titles, m.lastTargetId, m.visited)
-    if not isValid(choice)
-        points = sharkFinMotion.openWaterPath(start, m.heading)
-        playPath(points, 6.0)
-        m.targetId = -1
-        return
-    end if
-
-    m.targetId = choice.title.id
-    m.lastTargetId = choice.title.id
-    m.visited[StrI(choice.title.id).Trim()] = true
-    region = "far"
-    if choice.title.cy > 720
-        region = "near"
-    else if choice.title.cy > 500
-        region = "mid"
-    end if
-    if choice.title.cx < 800
-        region = region + "-left"
-    else if choice.title.cx > 1200
-        region = region + "-right"
-    else
-        region = region + "-center"
-    end if
-    m.visited[region] = true
-    m.heading = choice.leg.exitHeading
-    duration = choice.leg.points.count() * 0.11
-    if duration < 4 then duration = 4
-    playPath(choice.leg.points, duration)
+sub beginLayout()
+    m.layout = m.routes.layouts[m.layoutIndex]
+    m.titles = assignTitles(m.deck, m.layout.slots)
+    m.replaced = {}
+    m.loopCount = 0
+    m.wake = []
+    renderTitles()
+    playLoop()
 end sub
 
-sub playPath(points as object, duration as float)
-    m.pathPoints = points
-    if points.count() < 2 then return
-    keys = []
-    values = []
-    last = points.count() - 1
-    for i = 0 to last
-        keys.push(i / last)
-        values.push([points[i].x, points[i].y])
+function assignTitles(deck as object, slots as object) as object
+    placed = []
+    usedSlot = {}
+    usedName = {}
+    ordered = []
+    for each name in deck
+        key = LCase(name)
+        if usedName.DoesExist(key) then continue for
+        usedName[key] = true
+        ordered.push(name)
     end for
-    m.legInterp.key = keys
-    m.legInterp.keyValue = values
-    m.legAnimation.duration = duration
-    m.legAnimation.control = "start"
-    placeFin(points[0].x, points[0].y)
-end sub
-
-sub onLegFinished()
-    if not m.top.visible then return
-    if m.legAnimation.state <> "stopped" then return
-    if m.pathPoints.count() > 0
-        last = m.pathPoints[m.pathPoints.count() - 1]
-        m.finX = last.x
-        m.finY = last.y
-    end if
-    if m.targetId > 0 then beginFade()
-    beginLeg()
-end sub
-
-sub beginFade()
-    target = titleById(m.targetId)
-    if not isValid(target) then return
-    replacement = nextUnusedTitle()
-    slot = freeSlot(target.slot)
-    m.fade = {
-        id: target.id,
-        age: 0.0,
-        replacement: replacement,
-        slot: slot
-    }
-end sub
-
-function nextUnusedTitle() as string
-    seen = {}
-    for each title in m.titles
-        seen[LCase(title.text)] = true
-    end for
-    for each name in m.deck
-        if not seen.DoesExist(LCase(name)) then return name
-    end for
-    if m.deck.count() = 0 then return ""
-    return m.deck[0]
-end function
-
-function freeSlot(preferred as integer) as integer
-    used = {}
-    for each title in m.titles
-        used[StrI(title.slot).Trim()] = true
-    end for
-    slots = sharkFinMotion.baseSlots()
-    for offset = 1 to slots.count()
-        index = (preferred + offset) mod slots.count()
-        if used.DoesExist(StrI(index).Trim()) then continue for
-        slot = slots[index]
-        blocked = false
-        for each point in m.pathPoints
-            dx = point.x - slot.x
-            dy = point.y - slot.y
-            if dx * dx + dy * dy < 220 * 220
-                blocked = true
-                exit for
+    ' Place longer titles first so a wide slot is still free when they need it.
+    for i = 0 to ordered.count() - 2
+        for j = i + 1 to ordered.count() - 1
+            if Len(ordered[j]) > Len(ordered[i])
+                swap = ordered[i]
+                ordered[i] = ordered[j]
+                ordered[j] = swap
             end if
         end for
-        if not blocked then return index
     end for
-    return preferred
+    for each name in ordered
+        slotIndex = fitSlot(name, slots, usedSlot)
+        if slotIndex < 0 then continue for
+        usedSlot[StrI(slotIndex).Trim()] = true
+        placed.push(makeTitle(name, slots[slotIndex], slotIndex))
+        if placed.count() >= slots.count() then exit for
+    end for
+    return placed
 end function
 
-function titleById(id as integer) as object
-    for each title in m.titles
-        if title.id = id then return title
+function fitSlot(name as string, slots as object, usedSlot as object) as integer
+    best = -1
+    bestWidth = 100000
+    for i = 0 to slots.count() - 1
+        if usedSlot.DoesExist(StrI(i).Trim()) then continue for
+        slot = slots[i]
+        if textWidth(name, slot.fontSize) > slot.maxWidth then continue for
+        if slot.maxWidth < bestWidth
+            best = i
+            bestWidth = slot.maxWidth
+        end if
+    end for
+    return best
+end function
+
+function textWidth(name as string, fontSize as integer) as float
+    return Len(name) * fontSize * 0.56
+end function
+
+function makeTitle(name as string, slot as object, slotIndex as integer) as object
+    width = textWidth(name, slot.fontSize)
+    height = slot.fontSize * 1.15
+    return {
+        text: name,
+        slot: slotIndex,
+        cx: slot.x,
+        cy: slot.y,
+        size: slot.fontSize,
+        width: width,
+        height: height,
+        x: slot.x - width / 2,
+        y: slot.y - height / 2,
+        target: slot.target = 1
+    }
+end function
+
+sub playLoop()
+    points = m.layout.points
+    count = points.count()
+    if count < 2 then return
+    keys = []
+    positions = []
+    widths = []
+    heights = []
+    scales = []
+    shifts = []
+    reflectHeights = []
+    reflectShifts = []
+    fin = m.routes.fin
+    for i = 0 to count
+        index = i mod count
+        point = points[index]
+        keys.push(i / count)
+        positions.push([point[0], point[1]])
+        depth = sharkFinMotion.depthScale(point[1], m.routes.safeArea)
+        narrow = m.layout.narrow[index]
+        drawWidth = fin.posterWidth * depth * narrow
+        drawHeight = drawWidth * fin.height / fin.width
+        widths.push(drawWidth)
+        heights.push(drawHeight)
+        scaleX = m.layout.facing[index]
+        scales.push([scaleX, 1])
+        shifts.push([-drawWidth / 2, -drawHeight * fin.anchorY])
+        reflectHeights.push(drawHeight * 0.32)
+        reflectShifts.push([-drawWidth / 2, 2])
+    end for
+    m.loopInterp.key = keys
+    m.loopInterp.keyValue = positions
+    m.widthInterp.key = keys
+    m.widthInterp.keyValue = widths
+    m.heightInterp.key = keys
+    m.heightInterp.keyValue = heights
+    m.scaleInterp.key = keys
+    m.scaleInterp.keyValue = scales
+    m.finShiftInterp.key = keys
+    m.finShiftInterp.keyValue = shifts
+    m.reflectWidthInterp.key = keys
+    m.reflectWidthInterp.keyValue = widths
+    m.reflectHeightInterp.key = keys
+    m.reflectHeightInterp.keyValue = reflectHeights
+    m.reflectScaleInterp.key = keys
+    m.reflectScaleInterp.keyValue = scales
+    m.reflectShiftInterp.key = keys
+    m.reflectShiftInterp.keyValue = reflectShifts
+    rate = m.routes.playbackRate
+    if rate <= 0 then rate = 0.75
+    m.loopAnimation.duration = (m.layout.durationMs / 1000.0) / rate
+    m.loopStartedAt = CreateObject("roTimespan")
+    m.loopStartedAt.Mark()
+    m.fin.visible = true
+    m.finReflection.visible = true
+    m.loopAnimation.control = "start"
+end sub
+
+sub onLoopFinished()
+    if not m.top.visible or m.fading then return
+    if m.loopAnimation.state <> "stopped" then return
+    m.loopCount = m.loopCount + 1
+    if m.loopCount >= 3
+        beginLayoutFade()
+    else
+        playLoop()
+    end if
+end sub
+
+sub beginLayoutFade()
+    m.fading = true
+    m.fadeInterp.key = [0, 1]
+    m.fadeInterp.keyValue = [1, 0]
+    m.layoutFade.duration = 1.6
+    m.layoutFade.control = "start"
+end sub
+
+sub onFadeFinished()
+    if not m.top.visible then return
+    if m.layoutFade.state <> "stopped" then return
+    if m.stage.opacity > 0.5
+        m.fading = false
+        playLoop()
+        return
+    end if
+    nextIndex = m.layoutIndex
+    if m.routes.layouts.count() > 1
+        while nextIndex = m.layoutIndex
+            nextIndex = Rnd(m.routes.layouts.count()) - 1
+        end while
+    end if
+    m.layoutIndex = nextIndex
+    m.layout = m.routes.layouts[m.layoutIndex]
+    m.titles = assignTitles(m.deck, m.layout.slots)
+    m.replaced = {}
+    m.loopCount = 0
+    m.wake = []
+    renderTitles()
+    m.fadeInterp.key = [0, 1]
+    m.fadeInterp.keyValue = [0, 1]
+    m.layoutFade.control = "start"
+end sub
+
+function loopMs() as integer
+    if not isValid(m.loopStartedAt) then return 0
+    rate = m.routes.playbackRate
+    elapsed = m.loopStartedAt.TotalMilliseconds() * rate
+    duration = m.layout.durationMs
+    if duration < 1 then return 0
+    wrapped = elapsed mod duration
+    return Int(wrapped)
+end function
+
+function activeVisit() as object
+    now = loopMs()
+    for each visit in m.layout.visits
+        if now >= visit.brightenMs and now < visit.dimMs then return visit
     end for
     return invalid
 end function
@@ -249,130 +321,78 @@ end function
 sub onMotionTick()
     if not m.top.visible then return
     translation = m.finAnchor.translation
-    x = translation[0]
-    y = translation[1]
-    dx = x - m.prevX
-    dy = y - m.prevY
-    if dx > 0.4
-        m.facingRight = true
-    else if dx < -0.4
-        m.facingRight = false
-    end if
-    targetFacing = 1.0
-    if m.facingRight then targetFacing = -1.0
-    m.facing = m.facing + (targetFacing - m.facing) * 0.35
-    if dx * dx + dy * dy > 0.2
-        m.heading = sharkFinMotion.headingOf({ x: m.prevX, y: m.prevY }, { x: x, y: y })
-    end if
-    m.prevX = x
-    m.prevY = y
-    m.finX = x
-    m.finY = y
-    m.wake.push({ x: x, y: y })
+    m.wake.push({ x: translation[0], y: translation[1] })
     if m.wake.count() > m.wakePool.count() then m.wake.shift()
-    m.highlightAge = m.highlightAge + 0.08
-    stepFade()
-    placeFin(x, y)
+    maybeReplaceTitles()
     renderWake()
     renderHighlight()
 end sub
 
-sub stepFade()
-    if not isValid(m.fade) then return
-    m.fade.age = m.fade.age + 0.08
-    if m.fade.age < 2.4 then return
-    replacement = m.fade.replacement
-    slotIndex = m.fade.slot
-    kept = []
-    for each title in m.titles
-        if title.id <> m.fade.id then kept.push(title)
-    end for
-    m.titles = kept
-    if replacement <> ""
-        names = [replacement]
-        placed = sharkFinMotion.layoutTitles(names, 11 + slotIndex)
-        if placed.count() > 0
-            fresh = placed[0]
-            slots = sharkFinMotion.baseSlots()
-            slot = slots[slotIndex]
-            fresh.cx = slot.x
-            fresh.cy = slot.y
-            fresh.x = slot.x - fresh.width / 2
-            fresh.y = slot.y - fresh.height / 2
-            fresh.slot = slotIndex
-            fresh.id = 100 + slotIndex
-            fresh.opacity = 0.2
-            m.titles.push(fresh)
+sub maybeReplaceTitles()
+    if m.titles.count() = 0 then return
+    now = loopMs()
+    for each visit in m.layout.visits
+        key = StrI(visit.slot).Trim()
+        if m.replaced.DoesExist(key) then continue for
+        if now < visit.replaceMs then continue for
+        if now >= visit.brightenMs and now < visit.dimMs then continue for
+        replacement = nextUnusedTitle(visit.slot)
+        if replacement = ""
+            m.replaced[key] = true
+            continue for
         end if
-    end if
-    m.fade = invalid
-    renderTitles()
-end sub
-
-sub placeFin(x as float, y as float)
-    size = sharkFinMotion.finSize(y)
-    scale = sharkFinMotion.widthScale(m.facing)
-    drawWidth = size.w * scale
-    drawHeight = size.h
-    if m.legAnimation.state <> "running" then m.finAnchor.translation = [x, y]
-    m.fin.width = drawWidth
-    m.fin.height = drawHeight
-    m.fin.translation = [-drawWidth / 2, -drawHeight * 0.92]
-    m.fin.visible = true
-    ' Unmirrored fin.png leans right, so it swims left. Mirror only while swimming right.
-    if m.facing < 0
-        m.fin.scale = [-1, 1]
-    else
-        m.fin.scale = [1, 1]
-    end if
-    m.fin.scaleRotateCenter = [drawWidth / 2, drawHeight / 2]
-
-    reflectHeight = drawHeight * 0.34
-    m.finReflection.width = drawWidth
-    m.finReflection.height = reflectHeight
-    m.finReflection.translation = [-drawWidth / 2, 2]
-    m.finReflection.scale = m.fin.scale
-    m.finReflection.scaleRotateCenter = [drawWidth / 2, 0]
-    m.finReflection.visible = true
-end sub
-
-sub renderWake()
-    for i = 0 to m.wakePool.count() - 1
-        node = m.wakePool[i]
-        if i < m.wake.count()
-            point = m.wake[i]
-            ' Wake trails behind the fin.
-            behind = 28.0
-            if m.facingRight then behind = -28.0
-            node.translation = [point.x - 75 + behind, point.y + 8]
-            node.opacity = (i + 1) / m.wake.count() * 0.35
-            node.visible = true
+        kept = []
+        for each title in m.titles
+            if title.slot <> visit.slot then kept.push(title)
+        end for
+        slot = m.layout.slots[visit.slot]
+        if textWidth(replacement, slot.fontSize) <= slot.maxWidth
+            kept.push(makeTitle(replacement, slot, visit.slot))
+            m.titles = kept
+            m.replaced[key] = true
+            renderTitles()
         else
-            node.visible = false
+            m.replaced[key] = true
         end if
     end for
 end sub
+
+function nextUnusedTitle(slotIndex as integer) as string
+    seen = {}
+    for each title in m.titles
+        seen[LCase(title.text)] = true
+    end for
+    slot = m.layout.slots[slotIndex]
+    for each name in m.deck
+        if seen.DoesExist(LCase(name)) then continue for
+        if textWidth(name, slot.fontSize) <= slot.maxWidth then return name
+    end for
+    return ""
+end function
 
 sub renderTitles()
+    shown = {}
+    for each title in m.titles
+        shown[StrI(title.slot).Trim()] = title
+    end for
     for i = 0 to m.titlePool.count() - 1
         label = m.titlePool[i]
         reflection = m.reflectionPool[i]
-        if i < m.titles.count()
-            title = m.titles[i]
-            text = title.lines[0]
-            if title.lines.count() > 1 then text = title.lines[0] + Chr(10) + title.lines[1]
-            label.text = text
+        if i < m.layout.slots.count() and shown.DoesExist(StrI(i).Trim())
+            title = shown[StrI(i).Trim()]
+            label.text = title.text
             label.translation = [title.x, title.y]
-            label.opacity = title.opacity
+            label.opacity = titleOpacity(title.cy)
+            label.color = titleColor(title.cy)
             label.visible = true
             titleFont = CreateObject("roSGNode", "Font")
             titleFont.uri = "font:SystemFontFile"
             titleFont.size = title.size
             label.font = titleFont
-            reflection.width = title.width * 0.9
-            reflection.height = 22
-            reflection.translation = [title.cx - reflection.width / 2, title.y + title.height + 2]
-            reflection.opacity = 0.22 + title.opacity * 0.15
+            reflection.width = title.width * 0.85
+            reflection.height = 16
+            reflection.translation = [title.cx - reflection.width / 2, title.y + title.height + 1]
+            reflection.opacity = 0.16
             reflection.visible = true
         else
             label.visible = false
@@ -381,48 +401,114 @@ sub renderTitles()
     end for
 end sub
 
+function titleOpacity(y as float) as float
+    depth = sharkFinMotion.depthScale(y, m.routes.safeArea)
+    return 0.34 + depth * 0.38
+end function
+
+function titleColor(y as float) as string
+    if y < 280 then return "0x6E8496FF"
+    if y < 560 then return "0x86A0B2FF"
+    return "0xA9BCC8FF"
+end function
+
+sub renderWake()
+    count = m.wake.count()
+    for i = 0 to m.wakePool.count() - 1
+        node = m.wakePool[i]
+        if i < count - 1
+            point = m.wake[i]
+            nxt = m.wake[i + 1]
+            heading = sharkFinMotion.headingOf({ x: point.x, y: point.y }, { x: nxt.x, y: nxt.y })
+            age = (i + 1) / count
+            node.width = 36 + age * 70
+            node.height = 10 + age * 12
+            node.translation = [point.x - node.width / 2, point.y - node.height / 2]
+            node.scaleRotateCenter = [node.width / 2, node.height / 2]
+            node.rotation = heading
+            node.opacity = age * 0.28
+            node.visible = not wakeHitsTitle(point.x, point.y, node.width, node.height)
+        else
+            node.visible = false
+        end if
+    end for
+end sub
+
+function wakeHitsTitle(x as float, y as float, width as float, height as float) as boolean
+    wakeBox = { x: x - width / 2, y: y - height / 2, width: width, height: height }
+    for each title in m.titles
+        titleBox = { x: title.x - 8, y: title.y - 8, width: title.width + 16, height: title.height + 16 }
+        if sharkFinMotion.overlaps(wakeBox, titleBox) then return true
+    end for
+    return false
+end function
+
 sub renderHighlight()
-    target = titleById(m.targetId)
-    circling = isValid(target) and m.legAnimation.state = "running"
-    if not circling
+    visit = activeVisit()
+    title = invalid
+    if isValid(visit)
+        for each item in m.titles
+            if item.slot = visit.slot then title = item
+        end for
+    end if
+    if not isValid(title)
         m.nextWatch.visible = false
         m.titleGlow.visible = false
         for each ring in m.ringPool
             ring.visible = false
         end for
+        for i = 0 to m.titlePool.count() - 1
+            if m.titlePool[i].visible
+                slot = m.layout.slots[i]
+                m.titlePool[i].opacity = titleOpacity(slot.y)
+                m.titlePool[i].color = titleColor(slot.y)
+                titleFont = CreateObject("roSGNode", "Font")
+                titleFont.uri = "font:SystemFontFile"
+                titleFont.size = slot.fontSize
+                m.titlePool[i].font = titleFont
+            end if
+        end for
         return
     end if
 
-    finClear = not sharkFinMotion.hitsTarget(m.finX, m.finY, target)
-    m.titleGlow.visible = finClear
-    m.titleGlow.width = target.width + 140
-    m.titleGlow.height = 96
-    m.titleGlow.translation = [target.cx - m.titleGlow.width / 2, target.cy - 40]
-    m.titleGlow.opacity = 0.95
-    m.nextWatch.visible = finClear
-    m.nextWatch.translation = [target.cx - 70, target.y - 36]
-
+    grown = Int(title.size * 1.25)
     for i = 0 to m.titlePool.count() - 1
-        if i < m.titles.count() and m.titles[i].id = target.id
+        if i = title.slot
             m.titlePool[i].opacity = 1
-            m.titlePool[i].color = "0xEAF6FFFF"
-        else if i < m.titles.count()
-            m.titlePool[i].opacity = m.titles[i].opacity
-            m.titlePool[i].color = "0x8AA4B8FF"
+            m.titlePool[i].color = "0xFFFFFFFF"
+            titleFont = CreateObject("roSGNode", "Font")
+            titleFont.uri = "font:SystemFontFile"
+            titleFont.size = grown
+            m.titlePool[i].font = titleFont
+            grownWidth = textWidth(title.text, grown)
+            m.titlePool[i].translation = [title.cx - grownWidth / 2, title.cy - grown * 0.58]
+        else if m.titlePool[i].visible
+            slot = m.layout.slots[i]
+            m.titlePool[i].opacity = titleOpacity(slot.y)
+            m.titlePool[i].color = titleColor(slot.y)
         end if
     end for
 
+    m.titleGlow.visible = true
+    m.titleGlow.width = title.width + 180
+    m.titleGlow.height = 110
+    m.titleGlow.translation = [title.cx - m.titleGlow.width / 2, title.cy - 48]
+    m.titleGlow.opacity = 0.92
+    m.nextWatch.visible = true
+    m.nextWatch.translation = [title.cx - 62, title.cy - grown - 8]
+
+    age = loopMs() - visit.brightenMs
     for i = 0 to m.ringPool.count() - 1
         ring = m.ringPool[i]
-        phase = m.highlightAge / 2.4 + i / 3
+        phase = age / 1800.0 + i / 3.0
         phase = phase - Int(phase)
-        width = target.width * 0.7 + 40 + phase * 90
-        height = 18 + phase * 22
+        width = title.width * 1.05 + 50 + phase * 80
+        height = width * 90 / 320
         ring.width = width
         ring.height = height
-        ring.translation = [target.cx - width / 2, target.y + target.height + 8]
-        ring.opacity = (1 - phase) * 0.85
-        ring.visible = finClear
+        ring.translation = [title.cx - width / 2, title.cy + title.height * 0.15]
+        ring.opacity = (1 - phase) * 0.8
+        ring.visible = true
     end for
 end sub
 

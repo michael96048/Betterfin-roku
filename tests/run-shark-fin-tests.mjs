@@ -1,6 +1,7 @@
 import { readFileSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { spawnSync } from "node:child_process";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -13,116 +14,160 @@ function read(rel) {
   return readFileSync(join(root, rel), "utf8");
 }
 
-const W = 1920;
-const H = 1080;
+spawnSync(process.execPath, [join(root, "scripts/pack-screensaver-routes.mjs")], { stdio: "inherit" });
 
-function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
-function finSize(y) {
-  const t = clamp((y - 200) / 850, 0, 1);
-  const w = 168 + t * 40;
-  return { w, h: w * 414 / 784 };
-}
-function finBox(x, y) {
-  const { w, h } = finSize(y);
-  return { x: x - w / 2, y: y - h * 0.95, width: w, height: h * 1.12 };
-}
-function overlaps(a, b) {
-  return !(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y);
-}
-function inSafe(x, y) {
-  const box = finBox(x, y);
-  return box.x >= 96 && box.y >= 54 && box.x + box.width <= 1824 && box.y + box.height <= 1026;
+const packed = JSON.parse(read("source/static/screensaverRoutes.json"));
+const source = JSON.parse(read("scripts/screensaverRoutes.source.json"));
+const fin = packed.fin;
+
+function depthScale(y) {
+  const depth = Math.max(0, Math.min(1, (y - packed.safeArea.waterTop) / (packed.safeArea.waterBottom - packed.safeArea.waterTop)));
+  return fin.depthScaleMin + (fin.depthScaleMax - fin.depthScaleMin) * depth;
 }
 
-function layoutSlots(seed) {
-  const pick = seed % 3;
-  if (pick === 1) return [[420, 330], [1080, 330], [1500, 370], [860, 560], [1320, 575], [500, 780], [960, 790], [1500, 800]];
-  if (pick === 2) return [[500, 325], [1080, 330], [1500, 370], [860, 560], [1320, 575], [500, 780], [960, 790], [1480, 790]];
-  return [[460, 335], [1080, 330], [1500, 370], [860, 560], [1320, 575], [500, 780], [960, 790], [1480, 790]];
-}
-
-function makeTitle(id, text, cx, cy) {
-  const depth = clamp((cy - 145) / 935, 0, 1);
-  const size = 20 + depth * 16;
-  const width = text.length * size * 0.58;
-  const height = size * 1.15;
-  return { id, text, cx, cy, width, height, size, x: cx - width / 2, y: cy - height / 2, opacity: 0.28 + depth * 0.34 };
-}
-
-function orbitPoints(title) {
-  const fin = finSize(title.cy);
-  const left = title.cx - (title.width / 2 + fin.w / 2 + 28);
-  const right = title.cx + (title.width / 2 + fin.w / 2 + 28);
-  const top = title.y - 52 - fin.h * 0.14;
-  const bottom = title.y + title.height + 24 + fin.h * 1.05;
-  const radius = 42;
-  const points = [];
-  const line = (x0, y0, x1, y1) => {
-    const steps = Math.max(2, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 14));
-    for (let i = 0; i <= steps; i++) points.push({ x: x0 + (x1 - x0) * i / steps, y: y0 + (y1 - y0) * i / steps });
+function finBox(x, y, narrow) {
+  const scale = depthScale(y);
+  const w = fin.posterWidth * scale * narrow;
+  const h = w * fin.height / fin.width;
+  const spriteLeft = x - w / 2;
+  const spriteTop = y - h * fin.anchorY;
+  return {
+    x: spriteLeft + w * fin.opaque[0] / fin.width,
+    y: spriteTop + h * fin.opaque[1] / fin.height,
+    r: spriteLeft + w * fin.opaque[2] / fin.width,
+    b: spriteTop + h * fin.opaque[3] / fin.height,
   };
-  const arc = (cx, cy, a0, a1) => {
-    for (let i = 0; i <= 8; i++) {
-      const a = a0 + (a1 - a0) * i / 8;
-      points.push({ x: cx + Math.cos(a) * radius, y: cy + Math.sin(a) * radius });
-    }
-  };
-  line(left, bottom - radius, left, top + radius);
-  arc(left + radius, top + radius, Math.PI, Math.PI * 1.5);
-  line(left + radius, top, right - radius, top);
-  arc(right - radius, top + radius, Math.PI * 1.5, Math.PI * 2);
-  line(right, top + radius, right, bottom - radius);
-  arc(right - radius, bottom - radius, 0, Math.PI / 2);
-  line(right - radius, bottom, left + radius, bottom);
-  arc(left + radius, bottom - radius, Math.PI / 2, Math.PI);
-  return { points, left, right, top, bottom };
 }
 
-function regionOf(title) {
-  const band = title.cy > 720 ? "near" : title.cy > 500 ? "mid" : "far";
-  const side = title.cx < 800 ? "left" : title.cx > 1200 ? "right" : "center";
-  return `${band}-${side}`;
+function overlaps(box, rect) {
+  return !(box.r <= rect[0] || rect[2] <= box.x || box.b <= rect[1] || rect[3] <= box.y);
 }
 
-const names = ["Harbor Lights", "Northbound", "Quiet Reef", "Evening Tide", "Signal Fire", "Last Ferry", "Open Water", "Cedar Lane"];
-for (const seed of [0, 1, 2, 3, 4, 5]) {
-  const titles = layoutSlots(seed).map((slot, i) => makeTitle(i + 1, names[i], slot[0], slot[1]));
-  const ys = titles.map((title) => title.cy);
-  assert(Math.max(...ys) - Math.min(...ys) > 300, `layout ${seed} uses varied heights`);
-  assert(new Set(titles.map((title) => title.cy)).size >= 6, `layout ${seed} is not a simple row grid`);
-  for (const title of titles) {
-    const orbit = orbitPoints(title);
-    assert(title.cx > orbit.left && title.cx < orbit.right && title.cy > orbit.top && title.cy < orbit.bottom, `${title.text} sits inside its circling path`);
-    assert(orbit.points.some((point) => point.y < title.y) && orbit.points.some((point) => point.y > title.y + title.height), `${title.text} path passes above and below the title`);
-    const guard = { x: title.x - 8, y: title.y - 36, width: title.width + 16, height: title.height + 44 };
-    for (const point of orbit.points) {
-      assert(inSafe(point.x, point.y), `${title.text} orbit stays inside the safe area`);
-      assert(!overlaps(finBox(point.x, point.y), guard), `${title.text} orbit stays clear of the title and label`);
-      for (const other of titles) {
-        if (other.id === title.id) continue;
-        const otherGuard = { x: other.x - 8, y: other.y - 36, width: other.width + 16, height: other.height + 44 };
-        assert(!overlaps(finBox(point.x, point.y), otherGuard), `${title.text} orbit stays clear of ${other.text}`);
+function heading(a, b) {
+  return Math.atan2(b[1] - a[1], b[0] - a[0]);
+}
+
+function turn(a, b, c) {
+  let d = heading(b, c) - heading(a, b);
+  while (d > Math.PI) d -= Math.PI * 2;
+  while (d < -Math.PI) d += Math.PI * 2;
+  return Math.abs(d);
+}
+
+function textWidth(name, fontSize) {
+  return name.length * fontSize * 0.56;
+}
+
+function assignTitles(names, slots) {
+  const placed = [];
+  const usedSlot = new Set();
+  const usedName = new Set();
+  for (const name of names) {
+    const key = name.toLowerCase();
+    if (usedName.has(key)) continue;
+    let best = -1;
+    let bestWidth = Infinity;
+    slots.forEach((slot, index) => {
+      if (usedSlot.has(index)) return;
+      if (textWidth(name, slot.fontSize) > slot.maxWidth) return;
+      if (slot.maxWidth < bestWidth) {
+        best = index;
+        bestWidth = slot.maxWidth;
       }
-    }
+    });
+    if (best < 0) continue;
+    usedSlot.add(best);
+    usedName.add(key);
+    placed.push({ name, slot: best });
   }
-  const regions = new Set(titles.map(regionOf));
-  assert(regions.size >= 4, `layout ${seed} places titles in several regions`);
+  return placed;
+}
+
+assert(packed.layouts.length === 6, "packed routes keep all six shared layouts");
+assert(packed.playbackRate === 0.75, "playback rate stays 0.75");
+assert(packed.sampleHz >= 20 && packed.sampleHz <= 30, "routes are resampled to 20-30 points per second");
+assert(!existsSync(join(root, "scripts/generate-screensaver-routes.mjs")), "the local route generator is removed");
+
+for (const layout of packed.layouts) {
+  const sourceLayout = source.layouts.find((item) => item.id === layout.id);
+  assert(layout.points.length === layout.facing.length && layout.points.length === layout.narrow.length, `${layout.name} keyframes match the resampled points`);
+  assert(layout.slots.length === sourceLayout.slots.length, `${layout.name} keeps the shared slots`);
+  const n = layout.points.length;
+  let maxTurn = 0;
+  for (let i = 0; i < n; i++) {
+    const a = layout.points[i];
+    const b = layout.points[(i + 1) % n];
+    const c = layout.points[(i + 2) % n];
+    maxTurn = Math.max(maxTurn, turn(a, b, c));
+    const tMs = ((i + 1) % n) / n * layout.durationMs;
+    const narrow = layout.narrow[(i + 1) % n];
+    assert(narrow >= fin.narrowFloor - 0.001, `${layout.name} keeps the fin at least 55 percent wide`);
+    const box = finBox(b[0], b[1], narrow);
+    layout.slots.forEach((slot, slotIndex) => {
+      const visit = layout.visits.find((item) => item.slot === slotIndex);
+      const lit = visit && tMs >= visit.brightenMs && tMs < visit.dimMs;
+      const rect = lit ? slot.highlight : slot.normal;
+      if (overlaps(box, rect)) throw new Error(`${layout.name} fin touches slot ${slotIndex} at point ${i}`);
+    });
+  }
+  console.log(`PASS: ${layout.name} fin stays clear of every text box`);
+  assert(maxTurn < 0.45, `${layout.name} has no heading jump, including the loop close`);
+
+  for (const visit of layout.visits) {
+    const slot = layout.slots[visit.slot];
+    const start = Math.floor(visit.orbitStartMs / layout.durationMs * n);
+    const end = Math.ceil(visit.orbitEndMs / layout.durationMs * n);
+    let left = false;
+    let right = false;
+    let above = false;
+    let below = false;
+    let litCount = 0;
+    let wasLit = false;
+    for (let i = start; i <= end; i++) {
+      const point = layout.points[i % n];
+      if (point[0] < slot.normal[0]) left = true;
+      if (point[0] > slot.normal[2]) right = true;
+      if (point[1] < slot.normal[1]) above = true;
+      if (point[1] > slot.normal[3]) below = true;
+    }
+    assert(left && right && above && below, `${layout.name} loop encloses lit slot ${visit.slot}`);
+    for (let ms = 0; ms < layout.durationMs; ms += 40) {
+      const lit = ms >= visit.brightenMs && ms < visit.dimMs;
+      if (lit && !wasLit) litCount++;
+      wasLit = lit;
+    }
+    assert(litCount === 1, `${layout.name} lights slot ${visit.slot} once per visit`);
+    assert(visit.brightenMs < visit.dimMs && visit.dimMs <= visit.replaceMs, `${layout.name} visit ${visit.slot} dims before replacement`);
+  }
+}
+
+const sampleNames = ["Toy Story", "Casablanca", "Seinfeld", "Friends", "The Office", "Planet Earth", "Jurassic Park", "Spirited Away", "Back to the Future", "The Wizard of Oz", "Singin' in the Rain", "The Twilight Zone", "A Very Long Title That Will Not Fit Anywhere"];
+for (const layout of packed.layouts) {
+  const placed = assignTitles(sampleNames, layout.slots);
+  const names = placed.map((item) => item.name.toLowerCase());
+  assert(new Set(names).size === names.length, `${layout.name} shows unique titles`);
+  for (const item of placed) {
+    const slot = layout.slots[item.slot];
+    assert(textWidth(item.name, slot.fontSize) <= slot.maxWidth, `${layout.name} does not cut off ${item.name}`);
+  }
+  assert(!placed.some((item) => item.name.startsWith("A Very Long")), `${layout.name} skips a title that fits no slot`);
 }
 
 const overlay = read("components/screensaver/SharkFinOverlay.bs");
 assert(!overlay.includes("reflection.text"), "titles are not drawn a second time as text");
 assert(overlay.includes("title-smudge.png"), "each title uses a faint smudge instead of a readable reflection");
-assert((overlay.match(/label\.text = text/g) || []).length === 1, "each title has one readable label");
-assert(read("source/utils/sharkFinMotion.bs").includes("region + \"-left\"") || read("source/utils/sharkFinMotion.bs").includes('region + "-left"'), "target choice prefers unused regions");
-assert(read("source/utils/sharkFinMotion.bs").includes("function orbitFor"), "the fin plans a path around the target title");
-assert(existsSync(join(root, "images/screensaver/fin.png")), "screensaver fin is the approved cutout");
-assert(read("components/screensaver/SharkFinOverlay.xml").includes("Vector2DFieldInterpolator"), "each leg plays back with a vector interpolator");
-assert(!read("components/screensaver/SharkFinOverlay.bs").includes("lunge"), "eating motion is removed");
+assert(overlay.includes("playbackRate"), "loops play at the shared playback rate");
+assert(overlay.includes("brightenMs") && overlay.includes("dimMs"), "a title lights from brightenMs until dimMs");
+assert(overlay.includes("replaceMs"), "titles are replaced only when the schema allows");
+assert(overlay.includes("m.loopCount >= 3"), "layouts change after about 3 loops");
+assert(read("components/screensaver/SharkFinOverlay.xml").includes("Vector2DFieldInterpolator"), "each loop plays back with a vector interpolator");
+assert(read("components/screensaver/SharkFinOverlay.bs").includes('m.timer.control = "stop"'), "hiding the overlay stops its timer");
+assert(!overlay.includes("lunge"), "eating motion is removed");
 assert(!read("manifest").toLowerCase().includes("screensaver"), "manifest does not declare a system screensaver");
-assert(read("components/screensaver/SharkFinOverlay.bs").includes("return true"), "the dismiss key does not fall through");
-assert(read("source/static/whatsNew/0.1.35.json").includes("fin"), "What's New mentions the fin overlay");
-assert(read("source/utils/globals.bs").includes("v0.1.0-beta.17 (35)"), "About screen displays build 35");
-assert(read("manifest").includes("build_version=35"), "manifest build version is 35");
+assert(overlay.includes("return true"), "the dismiss key does not fall through");
+assert(read("source/static/whatsNew/0.1.36.json").includes("fin"), "What's New mentions the fin overlay");
+assert(read("source/utils/globals.bs").includes("v0.1.0-beta.17 (36)"), "About screen displays build 36");
+assert(read("manifest").includes("build_version=36"), "manifest build version is 36");
 
 function shouldShowIdleOverlay(enabled, idleSeconds, delaySeconds, playbackActive, overlayVisible) {
   if (!enabled || playbackActive || overlayVisible || delaySeconds < 1) return false;

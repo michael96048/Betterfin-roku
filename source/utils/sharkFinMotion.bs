@@ -48,6 +48,19 @@ namespace sharkFinMotion
         return d
     end function
 
+    function depthScale(y as float, safeArea as object) as float
+        waterTop = 190.0
+        waterBottom = 1026.0
+        if isValid(safeArea)
+            if isValid(safeArea.waterTop) then waterTop = safeArea.waterTop
+            if isValid(safeArea.waterBottom) then waterBottom = safeArea.waterBottom
+        end if
+        span = waterBottom - waterTop
+        if span < 1 then span = 1
+        depth = clampValue((y - waterTop) / span, 0.0, 1.0)
+        return 0.6 + 0.4 * depth
+    end function
+
     function finSize(y as float) as object
         t = clampValue((y - 200.0) / 850.0, 0.0, 1.0)
         w = 168.0 + t * 40.0
