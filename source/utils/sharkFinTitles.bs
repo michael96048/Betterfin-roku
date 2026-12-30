@@ -1,27 +1,6 @@
-' Title choices for the in-app fin overlay.
+' Title choices for the in-app fin overlay. An empty cache shows no titles.
 namespace sharkFinTitles
     const DISPLAY_COUNT = 12
-
-    function fallback() as object
-        return [
-            "Harbor Lights",
-            "Northbound",
-            "The Quiet Reef",
-            "Evening Tide",
-            "Signal Fire",
-            "Blue Meridian",
-            "Last Ferry",
-            "Open Water",
-            "Cedar Lane",
-            "Midnight Atlas",
-            "Copper Sky",
-            "Second Wind",
-            "Glass Harbor",
-            "Winter Channel",
-            "Amber Shoal",
-            "Distant Pier"
-        ]
-    end function
 
     function choose(cachedNames as object) as object
         unique = []
@@ -37,15 +16,6 @@ namespace sharkFinTitles
                 unique.push(text)
             end for
         end if
-        if unique.count() = 0 then return fallback()
-        if unique.count() >= DISPLAY_COUNT then return unique
-        for each title in fallback()
-            if unique.count() >= DISPLAY_COUNT then exit for
-            if not seen.DoesExist(LCase(title))
-                unique.push(title)
-                seen[LCase(title)] = true
-            end if
-        end for
         return unique
     end function
 

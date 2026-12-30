@@ -2,7 +2,7 @@
 
 ## v0.1.0-beta.17
 
-- Added an optional in-app fin overlay for idle time. It does not replace the Roku system screensaver.
+- The idle fin overlay shows night water and circles titles from the on-device library. The fin swims forward and routes around the other names. It does not replace the Roku system screensaver.
 - Fixed the Movies and TV title cache so the first sync can finish and save.
 - Search treats one wrong, missing, or swapped letter as a match for longer titles.
 - An unfinished Show-Shuffle stop restores the episode's previous played state and clears the resume position.

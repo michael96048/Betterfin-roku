@@ -5,16 +5,25 @@
     <function name="stopOverlay" />
   </interface>
   <children>
-    <Poster id="ocean" uri="pkg:/images/screensaver/ocean.png" width="1920" height="1080" />
-    <Group id="wakeLayer" />
+    <Poster id="ocean" uri="pkg:/images/screensaver/night-water.png" width="1920" height="1080" />
+    <Poster id="highlightA" uri="pkg:/images/screensaver/water-highlight.png" width="1920" height="280" translation="[0, 280]" opacity="0.55" />
+    <Poster id="highlightB" uri="pkg:/images/screensaver/water-highlight.png" width="1920" height="280" translation="[-240, 620]" opacity="0.4" />
+    <Group id="ringLayer" />
     <Group id="titleLayer" />
-    <Label id="nextWatch" text="NEXT WATCH?" visible="false" color="0xFFFFFFFF" />
-    <Group id="letterLayer" />
-    <Group id="rippleLayer" />
-    <Group id="dropLayer" />
-    <Group id="finClip" clippingRect="[0, 0, 280, 98]">
-      <Poster id="fin" uri="pkg:/images/screensaver/betterfin-fin.png" width="280" height="98" />
+    <Label id="nextWatch" text="NEXT WATCH?" visible="false" color="0x73CFFFFF" />
+    <Poster id="titleGlow" uri="pkg:/images/screensaver/title-glow.png" visible="false" />
+    <Group id="wakeLayer" />
+    <Group id="finAnchor">
+      <Poster id="finReflection" uri="pkg:/images/screensaver/fin.png" opacity="0.18" />
+      <Poster id="fin" uri="pkg:/images/screensaver/fin.png" />
     </Group>
-    <Timer id="frameTimer" duration="0.05" repeat="true" />
+    <Animation id="legAnimation" repeat="false" easeFunction="linear">
+      <Vector2DFieldInterpolator id="legInterp" fieldToInterp="finAnchor.translation" />
+    </Animation>
+    <Animation id="highlightDrift" repeat="true" easeFunction="linear">
+      <Vector2DFieldInterpolator id="highlightInterpA" key="[0, 1]" keyValue="[[0, 280], [-180, 280]]" fieldToInterp="highlightA.translation" />
+      <Vector2DFieldInterpolator id="highlightInterpB" key="[0, 1]" keyValue="[[-240, 620], [-40, 620]]" fieldToInterp="highlightB.translation" />
+    </Animation>
+    <Timer id="motionTimer" duration="0.08" repeat="true" />
   </children>
 </component>
