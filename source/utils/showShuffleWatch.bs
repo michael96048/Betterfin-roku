@@ -1,0 +1,167 @@
+' Tracks episodes started from Show-Shuffle so they stay out of Continue Watching
+' until the same title is played normally.
+import "pkg:/source/utils/config.bs"
+import "pkg:/source/utils/misc.bs"
+
+namespace showShuffleWatch
+    const REGISTRY_KEY = "betterfin.showShuffle.watch"
+    const RESUME_KEY = "betterfin.showShuffle.resume"
+
+    function emptyState() as object
+        return { episodes: {}, series: {} }
+    end function
+
+    function loadState() as object
+        raw = get_user_setting(REGISTRY_KEY)
+        if isValidAndNotEmpty(raw)
+            parsed = ParseJson(raw)
+            if type(parsed) = "roAssociativeArray" or type(parsed) = "AssociativeArray"
+                if not isValid(parsed.episodes) then parsed.episodes = {}
+                if not isValid(parsed.series) then parsed.series = {}
+                return parsed
+            end if
+        end if
+        return emptyState()
+    end function
+
+    sub saveState(state as object)
+        set_user_setting(REGISTRY_KEY, FormatJson(state))
+    end sub
+
+    function isActive() as boolean
+        return chainLookupReturn(m.global, "showShufflePlayback", false) = true
+    end function
+
+    sub beginSession()
+        m.global.showShufflePlayback = true
+    end sub
+
+    sub endSession()
+        m.global.showShufflePlayback = false
+    end sub
+
+    sub recordStarted(episodeId as string, seriesId as string)
+        if not isValidAndNotEmpty(episodeId) then return
+        state = loadState()
+        state.episodes[LCase(episodeId)] = seriesId ?? ""
+        if isValidAndNotEmpty(seriesId)
+            state.series[LCase(seriesId)] = true
+        end if
+        saveState(state)
+    end sub
+
+    sub noteNormalPlayback(itemId as string, seriesId as string)
+        endSession()
+        if not isValidAndNotEmpty(itemId) and not isValidAndNotEmpty(seriesId) then return
+        state = loadState()
+        changed = false
+        if isValidAndNotEmpty(itemId) and state.episodes.DoesExist(LCase(itemId))
+            state.episodes.Delete(LCase(itemId))
+            changed = true
+        end if
+        if isValidAndNotEmpty(seriesId) and state.series.DoesExist(LCase(seriesId))
+            state.series.Delete(LCase(seriesId))
+            changed = true
+        end if
+        if changed then saveState(state)
+    end sub
+
+    function startedFromShuffle(episodeId as string) as boolean
+        if not isValidAndNotEmpty(episodeId) then return false
+        state = loadState()
+        return state.episodes.DoesExist(LCase(episodeId))
+    end function
+
+    function seriesTouchedByShuffle(seriesId as string) as boolean
+        if not isValidAndNotEmpty(seriesId) then return false
+        state = loadState()
+        return state.series.DoesExist(LCase(seriesId))
+    end function
+
+    function itemId(item as object) as string
+        if not isValid(item) then return ""
+        found = item.LookupCI("Id")
+        if isValidAndNotEmpty(found) then return found
+        found = chainLookupReturn(item, "json.Id", "")
+        if isValidAndNotEmpty(found) then return found
+        return ""
+    end function
+
+    function itemSeriesId(item as object) as string
+        if not isValid(item) then return ""
+        found = item.LookupCI("SeriesId")
+        if isValidAndNotEmpty(found) then return found
+        return chainLookupReturn(item, "json.SeriesId", "")
+    end function
+
+    function resumeTicks(item as object) as integer
+        ticks = chainLookupReturn(item, "UserData.PlaybackPositionTicks", invalid)
+        if not isValid(ticks)
+            ticks = chainLookupReturn(item, "json.UserData.PlaybackPositionTicks", 0)
+        end if
+        if not isValid(ticks) then return 0
+        return ticks
+    end function
+
+    function shouldHideFromContinueWatching(item as object) as boolean
+        episodeId = itemId(item)
+        if startedFromShuffle(episodeId) then return true
+
+        seriesId = itemSeriesId(item)
+        if seriesId = "" then return false
+        if not seriesTouchedByShuffle(seriesId) then return false
+
+        ' Hide Next Up that appeared only because a shuffle episode was marked played.
+        ' A later normal play clears the series marker.
+        if resumeTicks(item) <= 0 then return true
+        return false
+    end function
+
+    function filterContinueWatching(items as object) as object
+        visible = []
+        if not isValid(items) then return visible
+        for each item in items
+            if shouldHideFromContinueWatching(item) then continue for
+            visible.push(item)
+        end for
+        return visible
+    end function
+
+    sub saveLocalResume(episodeId as string, positionSeconds as integer)
+        if not isValidAndNotEmpty(episodeId) then return
+        raw = get_user_setting(RESUME_KEY)
+        positions = {}
+        if isValidAndNotEmpty(raw)
+            parsed = ParseJson(raw)
+            if type(parsed) = "roAssociativeArray" or type(parsed) = "AssociativeArray"
+                positions = parsed
+            end if
+        end if
+        if positionSeconds > 5
+            positions[LCase(episodeId)] = positionSeconds
+        else if positions.DoesExist(LCase(episodeId))
+            positions.Delete(LCase(episodeId))
+        end if
+        set_user_setting(RESUME_KEY, FormatJson(positions))
+    end sub
+
+    function localResumeSeconds(episodeId as string) as integer
+        if not isValidAndNotEmpty(episodeId) then return 0
+        raw = get_user_setting(RESUME_KEY)
+        if not isValidAndNotEmpty(raw) then return 0
+        parsed = ParseJson(raw)
+        if type(parsed) <> "roAssociativeArray" and type(parsed) <> "AssociativeArray" then return 0
+        value = parsed.LookupCI(episodeId)
+        if not isValid(value) then return 0
+        if type(value) = "Integer" or type(value) = "roInt" or type(value) = "roInteger" or type(value) = "LongInteger"
+            return value
+        end if
+        parsedValue = Val(value)
+        if parsedValue > 0 then return Int(parsedValue)
+        return 0
+    end function
+
+    sub clearLocalResume(episodeId as string)
+        saveLocalResume(episodeId, 0)
+    end sub
+end namespace

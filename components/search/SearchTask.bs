@@ -3,28 +3,59 @@ import "pkg:/source/api/baserequest.bs"
 import "pkg:/source/utils/config.bs"
 import "pkg:/source/api/Image.bs"
 import "pkg:/source/utils/deviceCapabilities.bs"
+import "pkg:/source/utils/searchIndex.bs"
 
 sub init()
     m.top.functionName = "search"
 end sub
 
+function publishSearchResults(items as object, requestId as integer, complete as boolean) as object
+    ranked = items
+    if not isValid(ranked) then ranked = []
+    return {
+        Items: searchItemsToResults(ranked),
+        TotalRecordCount: ranked.count(),
+        requestId: requestId,
+        complete: complete
+    }
+end function
+
 sub search()
     requestId = m.top.requestId
-    results = {
-        Items: [],
-        TotalRecordCount: 0,
-        requestId: requestId
-    }
+    query = ""
+    if m.top.query <> invalid then query = m.top.query.Trim()
 
-    if m.top.query <> invalid and m.top.query <> ""
-        searchResults = searchMedia(m.top.query)
-        if isValid(searchResults)
-            results = searchResults
-            results.requestId = requestId
-        end if
+    if Len(query) < searchIndex.MIN_QUERY_LENGTH
+        m.top.results = publishSearchResults([], requestId, true)
+        return
     end if
 
-    if m.top.requestId = requestId
-        m.top.results = results
+    localItems = []
+    try
+        localItems = searchIndex.localMatches(query)
+    catch e
+        print "Local search cache read failed: "; e.message
+        localItems = []
+    end try
+
+    if m.global.searchRequestId <> requestId then return
+    m.top.results = publishSearchResults(localItems, requestId, false)
+
+    serverItems = []
+    searchResults = searchMedia(query)
+    if not isValid(searchResults)
+        ' A replaced query is a normal cancellation.
+        return
     end if
+    if isValid(searchResults.Items)
+        for each node in searchResults.Items
+            if isValid(node) and isValid(node.json)
+                serverItems.push(node.json)
+            end if
+        end for
+    end if
+
+    if m.global.searchRequestId <> requestId then return
+    merged = searchIndex.mergeResults(localItems, serverItems, query)
+    m.top.results = publishSearchResults(merged, requestId, true)
 end sub

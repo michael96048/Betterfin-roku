@@ -1,6 +1,7 @@
 ' needed for SignOut() and ServerInfo()
 import "pkg:/source/utils/misc.bs"
 import "pkg:/source/utils/session.bs"
+import "pkg:/source/utils/searchIndex.bs"
 
 function get_token(user as string, password as string)
     url = "Users/AuthenticateByName?format=json"
@@ -34,6 +35,7 @@ end function
 sub SignOut(deleteSavedEntry = true as boolean)
     m.global.queueManager.callFunc("clear")
     m.global.audioPlayer.control = "stop"
+    searchIndex.clearCurrent()
 
     if deleteSavedEntry
         unset_user_setting("token")

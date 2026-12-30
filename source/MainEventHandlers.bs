@@ -15,6 +15,8 @@ import "pkg:/source/utils/watchState.bs"
 import "pkg:/source/utils/trailers.bs"
 import "pkg:/source/utils/camQuality.bs"
 import "pkg:/source/utils/qualityWatch.bs"
+import "pkg:/source/utils/searchIndex.bs"
+import "pkg:/source/utils/showShuffleWatch.bs"
 
 sub onQuickPlayEvent(msg)
     m.global.queueManager.callFunc("setForceTranscode", PlaybackMethod.PLAYNORMALLY)
@@ -48,6 +50,9 @@ sub onQuickPlayEvent(msg)
     startLoadingSpinner()
     m.global.queueManager.callFunc("clear") ' empty queue/playlist
     m.global.queueManager.callFunc("resetShuffle") ' turn shuffle off
+    if not isStringEqual(selectedItemType, ItemType.PLAYLIST)
+        showShuffleWatch.noteNormalPlayback(chainLookupReturn(itemNode, "id", ""), chainLookupReturn(itemNode, "json.SeriesId", ""))
+    end if
 
     if isStringEqual(selectedItemType, ItemType.EPISODE) and MainAction.maybePromptEpisodeJump(itemNode, { quickPlay: true })
         stopLoadingSpinner()
@@ -341,6 +346,7 @@ sub onDeepLinkingEvent(args)
     startLoadingSpinner()
     m.global.queueManager.callFunc("clear") ' empty queue/playlist
     m.global.queueManager.callFunc("resetShuffle") ' turn shuffle off
+    showShuffleWatch.noteNormalPlayback(args.contentId, "")
 
     mediaType = LCase(args.mediaType)
 
@@ -1638,6 +1644,7 @@ sub onRoDeviceInfoEvent(msg)
     event = msg.GetInfo()
 
     if event.exitedScreensaver = true
+        searchIndex.maybeSync("resume")
         group = m.global.sceneManager.callFunc("getActiveScene")
         if isValid(group)
             ' refresh the current view
@@ -2631,7 +2638,7 @@ sub onShuffleShowPlaylistTaskDone()
         return
     end if
 
-    m.global.showShufflePlayback = true
+    showShuffleWatch.beginSession()
     m.global.queueManager.callFunc("resetShuffle")
     m.global.queueManager.callFunc("set", queue)
     m.global.queueManager.callFunc("playQueue")

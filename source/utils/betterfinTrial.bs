@@ -51,7 +51,7 @@ namespace betterfinTrial
         return betterfinApiPostJson("/v1/trial/status", {
             deviceHash: betterfinDeviceHash(),
             platform: "roku",
-            appVersion: "v0.1.0-beta.15"
+            appVersion: "v0.1.0-beta.16"
         })
     end function
 

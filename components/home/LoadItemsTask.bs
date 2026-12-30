@@ -18,6 +18,7 @@ import "pkg:/source/utils/showPlaylists.bs"
 import "pkg:/source/utils/recommendations.bs"
 import "pkg:/source/utils/camQuality.bs"
 import "pkg:/source/utils/qualityWatch.bs"
+import "pkg:/source/utils/showShuffleWatch.bs"
 
 sub init()
     m.top.itemsToLoad = "libraries"
@@ -237,7 +238,7 @@ function loadContinueWatching() as object
         return []
     end if
 
-    merged = mergeUnifiedContinueWatching(resumeItems, nextUpItems)
+    merged = showShuffleWatch.filterContinueWatching(mergeUnifiedContinueWatching(resumeItems, nextUpItems))
     for each item in merged
         itemType = LCase(item.LookupCI("Type") ?? "")
         results.push(continueWatchingHomeData(item, itemType = "episode"))

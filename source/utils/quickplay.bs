@@ -1,5 +1,6 @@
 ' All of the Quick Play logic seperated by media type
 import "pkg:/source/utils/showPlaylists.bs"
+import "pkg:/source/utils/showShuffleWatch.bs"
 
 namespace quickplay
 
@@ -566,7 +567,7 @@ namespace quickplay
             seriesIds = showPlaylists.getSeriesIds(itemNode.id)
             grouped = showPlaylists.fetchEpisodesBySeries(seriesIds)
             queue = showPlaylists.buildFairShowQueue(grouped, CreateObject("roDateTime").AsSeconds())
-            m.global.showShufflePlayback = true
+            showShuffleWatch.beginSession()
             if isValidAndNotEmpty(queue)
                 quickplay.pushToQueue(queue)
             else

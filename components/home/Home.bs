@@ -10,6 +10,7 @@ import "pkg:/source/utils/config.bs"
 import "pkg:/source/utils/deviceCapabilities.bs"
 import "pkg:/source/utils/misc.bs"
 import "pkg:/source/utils/showPlaylists.bs"
+import "pkg:/source/utils/searchIndex.bs"
 
 sub init()
     m.isFirstRun = true
@@ -90,6 +91,8 @@ sub OnScreenShown()
         group = m.global.sceneManager.callFunc("getActiveScene")
         group.lastFocus = m.top
     end if
+
+    searchIndex.maybeSync("home")
 
     if not m.isFirstRun
         if m.homeRows.callFunc("isFocusOnFavoriteRow")

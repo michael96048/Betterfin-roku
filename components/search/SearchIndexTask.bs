@@ -1,0 +1,24 @@
+import "pkg:/source/utils/searchIndex.bs"
+import "pkg:/source/utils/misc.bs"
+import "pkg:/source/utils/parsedUrl.bs"
+
+sub init()
+    m.top.functionName = "syncIndex"
+end sub
+
+sub syncIndex()
+    generation = m.top.generation
+    try
+        searchIndex.runSync(m.top.forceFull = true, generation)
+    catch e
+        ' A stopped or replaced sync is a normal cancellation, not a failure.
+        if not searchIndex.syncCancelled(generation)
+            print "Search cache sync failed: "; e.message
+        end if
+    end try
+
+    if not searchIndex.syncCancelled(generation)
+        m.global.searchIndexSyncing = false
+    end if
+    m.top.done = true
+end sub

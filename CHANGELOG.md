@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.1.0-beta.16
+
+- Search waits for two characters and a short pause, shows on-device Movies and TV matches immediately, and ignores results from an older query.
+- Betterfin keeps a compact on-device title cache per server and user, syncs it in the background, and can rebuild it from Settings.
+- Show-Shuffle playback no longer leaves a server resume position, and Continue Watching hides titles started from shuffle until they are played normally.
+
 ## v0.1.0-beta.15
 
 - Fixed Report a Problem so focus can leave the type buttons and reach the message field, diagnostics option, Send, and Cancel.

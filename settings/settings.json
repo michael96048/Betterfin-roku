@@ -1559,6 +1559,12 @@
     "type": "action"
   },
   {
+    "title": "Rebuild Search Cache",
+    "description": "Clear the on-device Movies and TV title cache and download it again from your server. Search still works while the cache rebuilds.",
+    "settingName": "rebuildSearchCache",
+    "type": "action"
+  },
+  {
     "title": "Automatically Send Error Reports",
     "description": "Send sanitized crash and playback error reports. Server URLs, usernames, tokens, and IP addresses are removed. You can turn this off anytime.",
     "settingName": "ui.autoErrorReports",

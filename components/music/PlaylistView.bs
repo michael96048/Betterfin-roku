@@ -6,6 +6,7 @@ import "pkg:/source/enums/TaskControl.bs"
 import "pkg:/source/enums/ViewLoadStatus.bs"
 import "pkg:/source/utils/misc.bs"
 import "pkg:/source/utils/showPlaylists.bs"
+import "pkg:/source/utils/showShuffleWatch.bs"
 
 sub init()
     m.focuedItem = 0
@@ -685,7 +686,7 @@ sub onShowShuffleTaskDone()
         return
     end if
 
-    m.global.showShufflePlayback = true
+    showShuffleWatch.beginSession()
     m.global.queueManager.callFunc("resetShuffle")
     m.global.queueManager.callFunc("set", queue)
     m.global.queueManager.callFunc("playQueue")

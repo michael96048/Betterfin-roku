@@ -10,6 +10,7 @@ import "pkg:/source/utils/misc.bs"
 import "pkg:/source/utils/autoQuality.bs"
 import "pkg:/source/utils/betterfinTrial.bs"
 import "pkg:/source/utils/deviceProfiles.bs"
+import "pkg:/source/utils/searchIndex.bs"
 
 sub init()
     m.top.optionsAvailable = false
@@ -542,6 +543,14 @@ sub handleSettingsAction(settingName as string)
     if isStringEqual(settingName, "customizeHomeRows")
         group = CreateObject("roSGNode", "CustomizeHomeRows")
         m.global.sceneManager.callFunc("pushScene", group)
+        return
+    end if
+
+    if isStringEqual(settingName, "rebuildSearchCache")
+        searchIndex.rebuild()
+        m.global.sceneManager.callFunc("standardDialog", tr("Rebuild Search Cache"), {
+            data: ["<p>" + tr("Betterfin is rebuilding the Movies and TV title cache from your server.") + "</p>"]
+        })
         return
     end if
 

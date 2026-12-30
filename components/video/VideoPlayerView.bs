@@ -18,6 +18,7 @@ import "pkg:/source/enums/TransportCommand.bs"
 import "pkg:/source/enums/VideoControl.bs"
 import "pkg:/source/utils/config.bs"
 import "pkg:/source/utils/misc.bs"
+import "pkg:/source/utils/showShuffleWatch.bs"
 
 const REPLAY_RETRIES = 3
 const BUFFERING_LOGO_RIGHT_PADDING = 30
@@ -1689,8 +1690,14 @@ sub onState(msg)
         end if
 
         if m.playReported = false
-            if chainLookupReturn(m.global, "showShufflePlayback", false)
-                m.top.seek = 0
+            if showShuffleWatch.isActive()
+                resumeSeconds = showShuffleWatch.localResumeSeconds(m.top.id)
+                if resumeSeconds > 0
+                    m.top.seek = resumeSeconds
+                else
+                    m.top.seek = 0
+                end if
+                showShuffleWatch.recordStarted(m.top.id, m.top.showID)
             end if
             ReportPlayback("start")
             m.playReported = true
@@ -1998,9 +2005,41 @@ end function
 
 '
 ' Report playback to server
+function shufflePlaybackFinished() as boolean
+    if isStringEqual(m.top.state, MediaPlaybackState.FINISHED) then return true
+    if not isValid(m.top.position) or not isValid(m.top.duration) then return false
+    if m.top.duration <= 0 then return false
+    return (m.top.position / m.top.duration) >= 0.9
+end function
+
+sub reportShowShuffleStop()
+    if not isValidAndNotEmpty(m.top.id) then return
+
+    finished = shufflePlaybackFinished()
+    if finished
+        ' Marking played clears the resume point. It can also advance Jellyfin Next Up
+        ' for that series; Continue Watching hides those Next Up rows until a normal play.
+        showShuffleWatch.clearLocalResume(m.top.id)
+    else
+        positionSeconds = 0
+        if isValid(m.top.position) then positionSeconds = Int(m.top.position)
+        showShuffleWatch.saveLocalResume(m.top.id, positionSeconds)
+    end if
+
+    ' Never leave a server resume position from Show-Shuffle playback.
+    m.showShuffleStopTask = CreateObject("roSGNode", "ShowShuffleStopTask")
+    m.showShuffleStopTask.itemId = m.top.id
+    m.showShuffleStopTask.markPlayed = finished
+    m.showShuffleStopTask.control = "RUN"
+end sub
+
 sub ReportPlayback(state = "update" as string)
-    ' Show-Shuffle must never write Jellyfin watch state, resume, Continue Watching, or Next Up.
-    if chainLookupReturn(m.global, "showShufflePlayback", false) then return
+    if showShuffleWatch.isActive()
+        if inArray(["stop", "finished"], state)
+            reportShowShuffleStop()
+        end if
+        return
+    end if
 
     if m.top.position = invalid then return
 
@@ -2958,9 +2997,16 @@ end sub
 ' Types handled: "play", "pause", "playpause", "seek"
 '
 sub restoreKeptWatchAnchor()
-    wasShowShuffle = chainLookupReturn(m.global, "showShufflePlayback", false)
-    m.global.showShufflePlayback = false
-    if wasShowShuffle then return
+    ' Keep the Show-Shuffle session open across queued episodes. Clearing it on
+    ' every stop made the next shuffled episode report a normal resume position.
+    if showShuffleWatch.isActive()
+        queueCount = m.global.queueManager.callFunc("getCount")
+        queuePosition = m.global.queueManager.callFunc("getPosition")
+        if queueCount <= 0 or queuePosition >= queueCount - 1
+            showShuffleWatch.endSession()
+        end if
+        return
+    end if
 
     anchor = m.global.keepWatchAnchor
     if not isValid(anchor) or not anchor.DoesExist("id") then return

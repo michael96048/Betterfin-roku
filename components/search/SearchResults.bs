@@ -6,6 +6,7 @@ import "pkg:/source/enums/TaskControl.bs"
 import "pkg:/source/enums/ViewLoadStatus.bs"
 import "pkg:/source/utils/config.bs"
 import "pkg:/source/utils/deviceCapabilities.bs"
+import "pkg:/source/utils/searchIndex.bs"
 
 sub init()
     m.top.imageDisplayMode = "scaleToZoom"
@@ -24,25 +25,39 @@ sub init()
     m.loadStatus = ViewLoadStatus.INIT
 end sub
 
+sub cancelSearchTask()
+    if isValid(m.searchTask)
+        m.searchTask.unobserveField("results")
+        m.searchTask.control = "STOP"
+        m.searchTask = invalid
+    end if
+end sub
+
 sub stopSearchWork()
     if isValid(m.searchDebounce)
         m.searchDebounce.control = "stop"
     end if
 
-    if isValid(m.searchTask)
-        m.searchTask.unobserveField("results")
-    end if
-
+    cancelSearchTask()
     stopLoadingSpinner()
 end sub
 
+sub clearSearchResults()
+    m.searchRow.itemData = { Items: [], TotalRecordCount: 0 }
+    m.searchHelpText.visible = true
+end sub
+
 sub searchMedias()
-    query = m.top.searchAlpha
+    query = ""
+    if m.top.searchAlpha <> invalid then query = m.top.searchAlpha.Trim()
     stopSearchWork()
     m.searchRequestId++
+    m.global.searchRequestId = m.searchRequestId
 
-    if query = invalid or query.len() = 0
+    if Len(query) < searchIndex.MIN_QUERY_LENGTH
         m.pendingSearchQuery = ""
+        clearSearchResults()
+        m.top.overhangTitle = tr("Search")
         return
     end if
 
@@ -54,13 +69,12 @@ end sub
 
 sub runDebouncedSearch()
     query = m.pendingSearchQuery
-    if query = invalid or query = "" then return
+    if query = invalid or Len(query) < searchIndex.MIN_QUERY_LENGTH then return
 
-    if isValid(m.searchTask)
-        m.searchTask.unobserveField("results")
-    end if
+    cancelSearchTask()
 
     m.searchRequestId++
+    m.global.searchRequestId = m.searchRequestId
     m.searchTask = CreateObject("roSGNode", "SearchTask")
     m.searchTask.observeField("results", "loadResults")
     m.searchTask.query = query
@@ -72,8 +86,6 @@ sub loadResults()
     if not isValid(m.searchTask) then return
 
     results = m.searchTask.results
-    m.searchTask.unobserveField("results")
-
     if not isValid(results)
         stopLoadingSpinner()
         return
@@ -83,12 +95,18 @@ sub loadResults()
         return
     end if
 
-    stopLoadingSpinner()
+    if results.complete = true
+        m.searchTask.unobserveField("results")
+        stopLoadingSpinner()
+    else if chainLookupReturn(results, "TotalRecordCount", 0) > 0
+        stopLoadingSpinner()
+    end if
+
     m.searchRow.itemData = results
     m.searchRow.query = m.top.SearchAlpha
     m.searchHelpText.visible = false
     if chainLookupReturn(results, "TotalRecordCount", 0) = 0
-        if m.searchRow.isinFocusChain()
+        if results.complete = true and m.searchRow.isinFocusChain()
             m.searchAlphabox.setFocus(true)
             group = m.global.sceneManager.callFunc("getActiveScene")
             group.lastFocus = m.searchAlphabox
@@ -167,6 +185,8 @@ sub OnScreenShown()
     else
         focusSearchVoiceInput()
     end if
+
+    searchIndex.maybeSync("search")
 
     if isStringEqual(m.loadStatus, ViewLoadStatus.INIT)
         m.loadStatus = ViewLoadStatus.FIRSTLOAD

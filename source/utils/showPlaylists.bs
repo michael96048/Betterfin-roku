@@ -404,14 +404,21 @@ namespace showPlaylists
 
     function lastPlayedSeconds(episode as object, nowSeconds = 0 as integer) as integer
         if nowSeconds < 0 then nowSeconds = 0
-        ' Show-Shuffle uses only its own recently-shuffled timestamps.
-        ' Jellyfin watched status and resume position are ignored here.
+        ' Prefer the local shuffle timestamp. A finished shuffle episode is also
+        ' marked played, so a recent server play date keeps the 30-day avoid rule.
         episodeId = episode.LookupCI("Id")
         if not isValidAndNotEmpty(episodeId)
             episodeId = episode.LookupCI("id")
         end if
         shuffledAt = showShuffleHistory.shuffledAt(episodeId ?? "")
         if shuffledAt > 0 then return shuffledAt
+        if not episodeWasPlayed(episode) then return 0
+        lastPlayed = chainLookupReturn(episode, "UserData.LastPlayedDate", "")
+        if not isValidAndNotEmpty(lastPlayed) then return 0
+        playedAt = CreateObject("roDateTime")
+        playedAt.FromISO8601String(lastPlayed)
+        playedSeconds = playedAt.AsSeconds()
+        if playedSeconds > 0 then return playedSeconds
         return 0
     end function
 

@@ -1,0 +1,23 @@
+import "pkg:/source/api/sdk.bs"
+import "pkg:/source/utils/misc.bs"
+import "pkg:/source/utils/parsedUrl.bs"
+
+sub init()
+    m.top.functionName = "clearShuffleResume"
+end sub
+
+sub clearShuffleResume()
+    itemId = m.top.itemId
+    if itemId = invalid or itemId = "" then return
+
+    if m.top.markPlayed = true
+        api.users.MarkPlayed(itemId, { userId: m.global.session.user.id })
+    end if
+
+    api.users.UpdateUserData(itemId, {
+        userId: m.global.session.user.id
+    }, {
+        PlaybackPositionTicks: 0,
+        Played: m.top.markPlayed = true
+    })
+end sub
