@@ -84,6 +84,62 @@ function searchEditDistance(left as string, right as string) as integer
     return previous[Len(right)]
 end function
 
+' True when two 5+ character strings differ by one insertion, deletion,
+' substitution, or adjacent transposition. This stays linear so a 9,000-title
+' cache can be scanned without a full edit-distance matrix.
+function searchOneEditMatch(query as string, title as string) as boolean
+    left = compactSearchText(query)
+    right = compactSearchText(title)
+    if left = "" or right = "" then return false
+    if Len(left) < 5 and Len(right) < 5 then return false
+    if left = right then return true
+
+    leftLen = Len(left)
+    rightLen = Len(right)
+    if leftLen > rightLen + 1 or rightLen > leftLen + 1 then return false
+
+    if leftLen = rightLen
+        diffs = 0
+        swapAt = -1
+        for i = 1 to leftLen
+            if Mid(left, i, 1) <> Mid(right, i, 1)
+                diffs++
+                if diffs = 1 then swapAt = i
+                if diffs > 2 then return false
+            end if
+        end for
+        if diffs = 1 then return true
+        if diffs = 2 and swapAt > 0 and swapAt < leftLen
+            if Mid(left, swapAt + 1, 1) = Mid(right, swapAt + 1, 1) then return false
+            return Mid(left, swapAt, 1) = Mid(right, swapAt + 1, 1) and Mid(left, swapAt + 1, 1) = Mid(right, swapAt, 1)
+        end if
+        return false
+    end if
+
+    shorter = left
+    longer = right
+    if rightLen < leftLen
+        shorter = right
+        longer = left
+    end if
+
+    shortIndex = 1
+    longIndex = 1
+    skipped = false
+    while shortIndex <= Len(shorter) and longIndex <= Len(longer)
+        if Mid(shorter, shortIndex, 1) = Mid(longer, longIndex, 1)
+            shortIndex++
+            longIndex++
+        else if skipped
+            return false
+        else
+            skipped = true
+            longIndex++
+        end if
+    end while
+    return true
+end function
+
 function searchTitleScore(query as string, title as string) as integer
     normalizedQuery = normalizeSearchText(query)
     normalizedTitle = normalizeSearchText(title)
@@ -118,6 +174,8 @@ function searchTitleScore(query as string, title as string) as integer
     end for
 
     if queryTokens.count() > 0 and matchedTokens = queryTokens.count() then return 75
+
+    if searchOneEditMatch(query, title) then return 72
 
     allowedFull = 1
     if Len(compactQuery) >= 6 then allowedFull = 2

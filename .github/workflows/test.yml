@@ -34,6 +34,11 @@ jobs:
       - name: Package sideload zip
         run: npm run package
 
+      - name: Record sideload zip checksum
+        run: |
+          ls -l betterfin-roku.zip
+          sha256sum betterfin-roku.zip
+
       - name: Save build output as artifact
         uses: actions/upload-artifact@v7
         with:

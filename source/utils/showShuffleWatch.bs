@@ -6,6 +6,7 @@ import "pkg:/source/utils/misc.bs"
 namespace showShuffleWatch
     const REGISTRY_KEY = "betterfin.showShuffle.watch"
     const RESUME_KEY = "betterfin.showShuffle.resume"
+    const SNAPSHOT_KEY = "betterfin.showShuffle.snapshot"
 
     function emptyState() as object
         return { episodes: {}, series: {} }
@@ -78,7 +79,7 @@ namespace showShuffleWatch
         return state.series.DoesExist(LCase(seriesId))
     end function
 
-    function itemId(item as object) as string
+    function lookupItemId(item as object) as string
         if not isValid(item) then return ""
         found = item.LookupCI("Id")
         if isValidAndNotEmpty(found) then return found
@@ -104,7 +105,7 @@ namespace showShuffleWatch
     end function
 
     function shouldHideFromContinueWatching(item as object) as boolean
-        episodeId = itemId(item)
+        episodeId = lookupItemId(item)
         if startedFromShuffle(episodeId) then return true
 
         seriesId = itemSeriesId(item)
@@ -164,4 +165,34 @@ namespace showShuffleWatch
     sub clearLocalResume(episodeId as string)
         saveLocalResume(episodeId, 0)
     end sub
+
+    function loadSnapshots() as object
+        raw = get_user_setting(SNAPSHOT_KEY)
+        if isValidAndNotEmpty(raw)
+            parsed = ParseJson(raw)
+            if type(parsed) = "roAssociativeArray" or type(parsed) = "AssociativeArray"
+                return parsed
+            end if
+        end if
+        return {}
+    end function
+
+    sub saveWatchSnapshot(episodeId as string, played as boolean, playCount as integer, lastPlayedDate as string)
+        if not isValidAndNotEmpty(episodeId) then return
+        snapshots = loadSnapshots()
+        snapshots[LCase(episodeId)] = {
+            played: played,
+            playCount: playCount,
+            lastPlayedDate: lastPlayedDate
+        }
+        set_user_setting(SNAPSHOT_KEY, FormatJson(snapshots))
+    end sub
+
+    function watchSnapshot(episodeId as string) as object
+        if not isValidAndNotEmpty(episodeId) then return invalid
+        snapshots = loadSnapshots()
+        saved = snapshots.LookupCI(episodeId)
+        if not isValid(saved) then return invalid
+        return saved
+    end function
 end namespace

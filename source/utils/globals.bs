@@ -29,6 +29,17 @@ sub setConstants()
     })
 end sub
 
+function betterfinDisplayVersion() as string
+    label = "v0.1.0-beta.17 (32)"
+    stampPath = "pkg:/source/static/buildStamp.json"
+    fs = CreateObject("roFileSystem")
+    if not fs.Exists(stampPath) then return label
+
+    parsed = ParseJson(ReadAsciiFile(stampPath))
+    if not isValid(parsed) or not isValidAndNotEmpty(parsed.label) then return label
+    return label + " - Built " + parsed.label
+end function
+
 ' Save information from roAppInfo to m.global.app
 sub SaveAppToGlobal()
     appInfo = CreateObject("roAppInfo")
@@ -38,7 +49,7 @@ sub SaveAppToGlobal()
             id: appInfo.GetID(),
             isDev: appInfo.IsDev(),
             version: appInfo.GetVersion(),
-            displayVersion: "v0.1.0-beta.16",
+            displayVersion: betterfinDisplayVersion(),
             lastRunVersion: lastRunVersion
         }
     })

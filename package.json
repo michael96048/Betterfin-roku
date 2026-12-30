@@ -1,7 +1,7 @@
 {
   "name": "betterfin-roku",
   "type": "module",
-  "version": "0.1.0-beta.16",
+  "version": "0.1.0-beta.17",
   "description": "Independent Roku client for Jellyfin media servers",
   "dependencies": {
     "@rokucommunity/bslib": "0.1.1",
@@ -16,7 +16,7 @@
     "undent": "1.0.1"
   },
   "scripts": {
-    "build": "npx rimraf build/ out/ && npx bsc --project bsconfig.json",
+    "build": "node scripts/write-build-stamp.mjs && npx rimraf build/ out/ && npx bsc --project bsconfig.json",
     "lint": "npx bslint --project bsconfig.json",
     "test": "node tests/run-show-shuffle-tests.mjs && node tests/run-bulk2-tests.mjs",
     "package": "npm run build && npx rimraf betterfin-roku.zip && cd build/staging && zip -9 -r ../../betterfin-roku.zip . -x '*.map'"

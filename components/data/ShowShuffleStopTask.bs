@@ -1,23 +1,94 @@
 import "pkg:/source/api/sdk.bs"
 import "pkg:/source/utils/misc.bs"
 import "pkg:/source/utils/parsedUrl.bs"
+import "pkg:/source/utils/showShuffleWatch.bs"
 
 sub init()
-    m.top.functionName = "clearShuffleResume"
+    m.top.functionName = "runShuffleWatchTask"
 end sub
 
-sub clearShuffleResume()
+function readUserData(itemId as string) as object
+    item = api.items.GetByID(itemId, { userId: m.global.session.user.id })
+    if not isValid(item) then return invalid
+    return item.LookupCI("UserData")
+end function
+
+function snapshotFromUserData(userData as object) as object
+    played = false
+    playCount = 0
+    lastPlayedDate = ""
+    if isValid(userData)
+        played = userData.LookupCI("Played") = true
+        countValue = userData.LookupCI("PlayCount")
+        if isValid(countValue) then playCount = countValue
+        dateValue = userData.LookupCI("LastPlayedDate")
+        if isValidAndNotEmpty(dateValue) then lastPlayedDate = dateValue
+    end if
+    return { played: played, playCount: playCount, lastPlayedDate: lastPlayedDate }
+end function
+
+sub rememberSnapshot(itemId as string)
+    userData = readUserData(itemId)
+    if not isValid(userData) then return
+    snapshot = snapshotFromUserData(userData)
+    showShuffleWatch.saveWatchSnapshot(itemId, snapshot.played = true, snapshot.playCount, snapshot.lastPlayedDate)
+end sub
+
+function restoreBody(snapshot as object, finished as boolean) as object
+    body = { PlaybackPositionTicks: 0 }
+    if finished
+        body.Played = true
+        return body
+    end if
+    if isValid(snapshot)
+        body.Played = snapshot.played = true
+        if isValid(snapshot.playCount) then body.PlayCount = snapshot.playCount
+        if isValidAndNotEmpty(snapshot.lastPlayedDate)
+            body.LastPlayedDate = snapshot.lastPlayedDate
+        end if
+    end if
+    return body
+end function
+
+sub clearParentResume(parentId as string)
+    if not isValidAndNotEmpty(parentId) then return
+    userData = readUserData(parentId)
+    if not isValid(userData) then return
+    ticks = userData.LookupCI("PlaybackPositionTicks")
+    if not isValid(ticks) or ticks <= 0 then return
+    snapshot = snapshotFromUserData(userData)
+    api.users.UpdateUserData(parentId, {
+        userId: m.global.session.user.id
+    }, restoreBody(snapshot, false))
+end sub
+
+sub runShuffleWatchTask()
     itemId = m.top.itemId
     if itemId = invalid or itemId = "" then return
 
-    if m.top.markPlayed = true
+    if m.top.action = "snapshot"
+        rememberSnapshot(itemId)
+        return
+    end if
+
+    finished = m.top.markPlayed = true
+    snapshot = showShuffleWatch.watchSnapshot(itemId)
+    if not isValid(snapshot) and not finished
+        ' No progress was reported, so the current server state is still the prior state.
+        userData = readUserData(itemId)
+        if isValid(userData)
+            snapshot = snapshotFromUserData(userData)
+        end if
+    end if
+
+    if finished
         api.users.MarkPlayed(itemId, { userId: m.global.session.user.id })
     end if
 
     api.users.UpdateUserData(itemId, {
         userId: m.global.session.user.id
-    }, {
-        PlaybackPositionTicks: 0,
-        Played: m.top.markPlayed = true
-    })
+    }, restoreBody(snapshot, finished))
+
+    clearParentResume(m.top.seasonId)
+    clearParentResume(m.top.seriesId)
 end sub

@@ -68,23 +68,18 @@ namespace searchIndex
         }
     end function
 
+    function twoDigits(value as integer) as string
+        text = StrI(value).Trim()
+        if Len(text) < 2 then text = "0" + text
+        return text
+    end function
+
     function utcInstant(epochSeconds as integer) as string
         if epochSeconds < 0 then epochSeconds = 0
         stamp = CreateObject("roDateTime")
         stamp.FromSeconds(epochSeconds)
-        iso = stamp.ToISOString()
-        if iso = invalid or iso = "" then return "1970-01-01T00:00:00Z"
-        if Right(iso, 1) <> "Z"
-            ' Drop any local offset and publish a UTC instant.
-            plusAt = Instr(1, iso, "+")
-            minusAt = Instr(11, iso, "-")
-            cutAt = 0
-            if plusAt > 0 then cutAt = plusAt
-            if minusAt > 0 and (cutAt = 0 or minusAt < cutAt) then cutAt = minusAt
-            if cutAt > 0 then iso = Left(iso, cutAt - 1)
-            if Right(iso, 1) <> "Z" then iso = iso + "Z"
-        end if
-        return iso
+        ' Build the UTC instant from the clock fields. Do not append a local offset.
+        return StrI(stamp.GetYear()).Trim() + "-" + twoDigits(stamp.GetMonth()) + "-" + twoDigits(stamp.GetDayOfMonth()) + "T" + twoDigits(stamp.GetHours()) + ":" + twoDigits(stamp.GetMinutes()) + ":" + twoDigits(stamp.GetSeconds()) + "Z"
     end function
 
     function minDateLastSaved(lastSyncSeconds as integer) as string
@@ -155,14 +150,14 @@ namespace searchIndex
         if not isValid(item) then return invalid
         itemType = item.LookupCI("Type") ?? ""
         if LCase(itemType) <> "movie" and LCase(itemType) <> "series" then return invalid
-        itemId = item.LookupCI("Id") ?? ""
-        if itemId = "" then return invalid
+        entryId = item.LookupCI("Id") ?? ""
+        if entryId = "" then return invalid
         year = item.LookupCI("ProductionYear")
         if not isValid(year) then year = 0
         imageTag = chainLookupReturn(item, "ImageTags.Primary", "")
         if imageTag = "" then imageTag = chainLookupReturn(item, "ImageTags.primary", "")
         return {
-            id: itemId,
+            id: entryId,
             name: item.LookupCI("Name") ?? "",
             sortName: item.LookupCI("SortName") ?? "",
             originalTitle: item.LookupCI("OriginalTitle") ?? "",
@@ -218,10 +213,20 @@ namespace searchIndex
         return entries
     end function
 
+    function readTextIfExists(path as string) as string
+        if path = "" then return ""
+        if Left(path, 5) <> "tmp:/" and Left(path, 9) <> "cachefs:/" then return ""
+        fs = CreateObject("roFileSystem")
+        if not fs.Exists(path) then return ""
+        raw = ReadAsciiFile(path)
+        if not isValid(raw) then return ""
+        return raw
+    end function
+
     function readMeta(scope as string) as object
         path = metaPath(scope)
         if path = "" then return invalid
-        raw = ReadAsciiFile(path)
+        raw = readTextIfExists(path)
         if not isValidAndNotEmpty(raw) then return invalid
         parts = raw.Trim().Split(Chr(9))
         if parts.count() < 2 then return invalid
@@ -236,7 +241,7 @@ namespace searchIndex
         index.scope = scope
         path = cachePath(scope)
         if path = "" then return index
-        raw = ReadAsciiFile(path)
+        raw = readTextIfExists(path)
         if isValidAndNotEmpty(raw)
             lines = raw.Split(Chr(10))
             seen = {}
@@ -342,10 +347,8 @@ namespace searchIndex
             generation = m.global.searchIndexGeneration
         end if
         m.global.searchIndexGeneration = generation + 1
-        task = m.global.searchIndexTask
-        if isValid(task)
-            task.control = "STOP"
-        end if
+        ' Generation checks stop the running sync. Do not STOP the Task node
+        ' from the render thread while it may be reading its own fields.
         m.global.searchIndexSyncing = false
     end sub
 
@@ -444,6 +447,9 @@ namespace searchIndex
         scored = []
         for i = 0 to index.ids.count() - 1
             score = bestScore(query, index.names[i], index.originalTitles[i], index.sortNames[i])
+            if score < 40 and searchOneEditMatch(query, index.names[i]) then score = 72
+            if score < 40 and searchOneEditMatch(query, index.originalTitles[i]) then score = 70
+            if score < 40 and searchOneEditMatch(query, index.sortNames[i]) then score = 68
             if score < 40 then continue for
             scored.push({ index: i, score: score })
         end for
@@ -479,7 +485,7 @@ namespace searchIndex
         return matches
     end function
 
-    function itemId(item as object) as string
+    function lookupItemId(item as object) as string
         if not isValid(item) then return ""
         found = item.LookupCI("Id")
         if isValidAndNotEmpty(found) then return found
@@ -493,7 +499,7 @@ namespace searchIndex
         order = []
         if isValid(localItems)
             for each item in localItems
-                id = itemId(item)
+                id = lookupItemId(item)
                 if id = "" then continue for
                 key = LCase(id)
                 if not byId.DoesExist(key)
@@ -504,7 +510,7 @@ namespace searchIndex
         end if
         if isValid(serverItems)
             for each item in serverItems
-                id = itemId(item)
+                id = lookupItemId(item)
                 if id = "" then continue for
                 key = LCase(id)
                 if not byId.DoesExist(key)
@@ -595,6 +601,7 @@ namespace searchIndex
                 exit while
             end if
             page = pageEntries(data, idsOnly)
+            pageCount = data.Items.count()
             for each entry in page
                 collected.push(entry)
             end for
@@ -603,9 +610,12 @@ namespace searchIndex
                 partial.partial = true
                 partial.scope = scopeKey()
                 publish(partial)
+                partial = invalid
             end if
-            if data.Items.count() < PAGE_SIZE then exit while
-            startIndex = startIndex + data.Items.count()
+            page = invalid
+            data = invalid
+            if pageCount < PAGE_SIZE then exit while
+            startIndex = startIndex + pageCount
         end while
         return collected
     end function

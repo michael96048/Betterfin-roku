@@ -22,6 +22,7 @@ end function
 
 sub search()
     requestId = m.top.requestId
+    m.activeSearchRequestId = requestId
     query = ""
     if m.top.query <> invalid then query = m.top.query.Trim()
 

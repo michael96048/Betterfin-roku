@@ -27,8 +27,9 @@ end sub
 
 sub cancelSearchTask()
     if isValid(m.searchTask)
+        ' Leave the task running and ignore its result. Stopping it from the
+        ' render thread can abort a field lookup inside the request.
         m.searchTask.unobserveField("results")
-        m.searchTask.control = "STOP"
         m.searchTask = invalid
     end if
 end sub

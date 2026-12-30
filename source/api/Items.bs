@@ -136,9 +136,11 @@ sub appendTypedSearchResults(candidates as object, seen as object, query as stri
 end sub
 
 function searchRequestIsCurrent() as boolean
-    if not isValid(m.top) or not isValid(m.top.requestId) then return true
-    if not isValid(m.global.searchRequestId) then return true
-    return m.top.requestId = m.global.searchRequestId
+    ' Do not read SearchTask fields here. The render thread may stop or replace
+    ' that node while this request is running, and a field lookup can abort.
+    if not isValid(m.global) or not isValid(m.global.searchRequestId) then return true
+    if not isValid(m.activeSearchRequestId) then return true
+    return m.activeSearchRequestId = m.global.searchRequestId
 end function
 
 function searchMedia(query as string)

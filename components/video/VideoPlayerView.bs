@@ -1698,6 +1698,10 @@ sub onState(msg)
                     m.top.seek = 0
                 end if
                 showShuffleWatch.recordStarted(m.top.id, m.top.showID)
+                m.showShuffleSnapshotTask = CreateObject("roSGNode", "ShowShuffleStopTask")
+                m.showShuffleSnapshotTask.action = "snapshot"
+                m.showShuffleSnapshotTask.itemId = m.top.id
+                m.showShuffleSnapshotTask.control = "RUN"
             end if
             ReportPlayback("start")
             m.playReported = true
@@ -2028,7 +2032,9 @@ sub reportShowShuffleStop()
 
     ' Never leave a server resume position from Show-Shuffle playback.
     m.showShuffleStopTask = CreateObject("roSGNode", "ShowShuffleStopTask")
+    m.showShuffleStopTask.action = "stop"
     m.showShuffleStopTask.itemId = m.top.id
+    m.showShuffleStopTask.seriesId = m.top.showID
     m.showShuffleStopTask.markPlayed = finished
     m.showShuffleStopTask.control = "RUN"
 end sub

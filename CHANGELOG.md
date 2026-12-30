@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.1.0-beta.17
+
+- Fixed the Movies and TV title cache so the first sync can finish and save.
+- Search treats one wrong, missing, or swapped letter as a match for longer titles.
+- An unfinished Show-Shuffle stop restores the episode's previous played state and clears the resume position.
+- About and What's New show the build number and Central build time.
+
 ## v0.1.0-beta.16
 
 - Search waits for two characters and a short pause, shows on-device Movies and TV matches immediately, and ignores results from an older query.

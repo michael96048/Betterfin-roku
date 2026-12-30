@@ -20,7 +20,7 @@ Login credentials and session tokens are stored on the Roku using the device reg
 
 Show-shuffle playlist membership (which TV series belong to a playlist) is stored on your Jellyfin server as user display preferences for the Betterfin client, with a local copy on the Roku as a fallback. That data stays between your Roku and your Jellyfin server.
 
-Show-Shuffle recently-played episode timestamps are stored locally on the Roku, and may also be saved as Betterfin display preferences on your Jellyfin server. Show-Shuffle playback does not leave a Jellyfin resume position. A finished shuffle episode is marked played on your Jellyfin server so the 30-day avoid rule can see it. Continue Watching hides items started from shuffle until those titles are played normally.
+Show-Shuffle recently-played episode timestamps are stored locally on the Roku, and may also be saved as Betterfin display preferences on your Jellyfin server. Show-Shuffle playback does not leave a Jellyfin resume position. An unfinished shuffle stop restores the episode's previous played state, play count, and last played date. A finished shuffle episode is marked played on your Jellyfin server so the 30-day avoid rule can see it. Continue Watching hides items started from shuffle until those titles are played normally.
 
 Betterfin keeps an on-device title cache of Movies and TV Series names, years, and image tags so search can show local matches quickly. That cache stays in Roku cache storage for the signed-in server and user. It is not sent to the Betterfin developers. You can rebuild it in Betterfin Settings, and Betterfin clears it when you sign out.
 

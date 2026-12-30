@@ -1,0 +1,6 @@
+[
+  {
+    "description": "Betterfin 0.1.0-beta.17 fixes the on-device search cache, matches one-letter title typos, and restores the previous watched state when a Show-Shuffle episode is stopped early.",
+    "author": "Betterfin"
+  }
+]

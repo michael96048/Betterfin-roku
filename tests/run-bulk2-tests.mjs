@@ -495,8 +495,8 @@ const seriesDetailsSource = read("components/tvshows/TVSeriesDetails.bs");
 assert(!movieDetailsSource.includes("watchState."), "Movie details route watch-state actions through Main");
 assert(!seriesDetailsSource.includes("watchState."), "Series details route watch-state actions through Main");
 
-assert(read("manifest").includes("build_version=31"), "manifest build version is 31");
-assert(read("source/utils/globals.bs").includes('displayVersion: "v0.1.0-beta.16"'), "About screen displays v0.1.0-beta.16");
+assert(read("manifest").includes("build_version=32"), "manifest build version is 32");
+assert(read("source/utils/globals.bs").includes('v0.1.0-beta.17 (32)'), "About screen displays v0.1.0-beta.17 build 32");
 assert(read("settings/settings.json").includes(`"settingName": "playback.autoQuality",
             "type": "bool",
             "default": "true"`), "Auto Quality defaults to enabled");
@@ -910,7 +910,7 @@ function imdbParentalGuideUrl(imdbId) {
   return `imdb.com/title/${String(imdbId).trim()}/parentalguide`;
 }
 assert(imdbParentalGuideUrl("tt1234567") === "imdb.com/title/tt1234567/parentalguide", "Parents Guide builds the IMDb parentalguide URL");
-assert(read("source/utils/betterfinTrial.bs").includes('appVersion: "v0.1.0-beta.16"'), "trial status reports v0.1.0-beta.16");
+assert(read("source/utils/betterfinTrial.bs").includes('appVersion: "v0.1.0-beta.17"'), "trial status reports v0.1.0-beta.17");
 assert(read("components/SearchBox.xml").includes("VoiceTextEditBox"), "Search uses a native VoiceTextEditBox");
 assert(read("components/SearchBox.xml").includes('voiceEnabled="true"'), "Search VoiceTextEditBox is voice enabled");
 assert(read("components/search/SearchResults.bs").includes("focusVoiceSearch"), "Search focuses the voice text box on launch");
@@ -1132,9 +1132,9 @@ const playedUpgrade = applyFetchedMovies(
   [{ Id: "cam-1", Type: "Movie", Path: "/movies/Upgraded/Upgraded.1080p.mkv", UserData: { Played: true, LastPlayedDate: "2026-02-01" } }]
 );
 assert(playedUpgrade.pinned.length === 0 && playedUpgrade.remaining.length === 0, "a newly played upgraded movie is removed from the watch list");
-assert(read("README.md").includes("v0.1.0-beta.16"), "README displays v0.1.0-beta.16");
-assert(read("package.json").includes('"version": "0.1.0-beta.16"'), "package version is 0.1.0-beta.16");
-assert(read("CHANGELOG.md").includes("v0.1.0-beta.16"), "CHANGELOG includes beta.16");
+assert(read("README.md").includes("v0.1.0-beta.17"), "README displays v0.1.0-beta.17");
+assert(read("package.json").includes('"version": "0.1.0-beta.17"'), "package version is 0.1.0-beta.17");
+assert(read("CHANGELOG.md").includes("v0.1.0-beta.17"), "CHANGELOG includes beta.17");
 assert(read("source/static/whatsNew/0.1.24.json").includes("0.1.0-beta.15"), "What's New includes the beta.15 notes");
 assert(read("source/static/whatsNew/0.1.25.json").includes("0.1.0-beta.15"), "What's New includes the 0.1.25 Home crash fix notes");
 assert(read("source/static/whatsNew/0.1.26.json").includes("0.1.0-beta.15"), "What's New includes the 0.1.26 error-report default notes");
@@ -1404,14 +1404,15 @@ for (let i = 0; i < feedbackBoxes.length; i++) {
 
 assert(read("components/search/SearchResults.xml").includes('duration="0.3"'), "search waits about 300 ms after typing pauses");
 assert(read("components/search/SearchResults.bs").includes("searchIndex.MIN_QUERY_LENGTH"), "search waits for at least two characters");
-assert(read("components/search/SearchResults.bs").includes('m.searchTask.control = "STOP"'), "a new search cancels the in-flight request");
+assert(read("components/search/SearchResults.bs").includes("m.searchTask.unobserveField(\"results\")"), "a new search ignores the previous in-flight request");
+assert(!read("source/api/Items.bs").includes("m.top.requestId"), "search cancellation does not look up SearchTask fields");
 assert(read("components/search/SearchResults.bs").includes("results.requestId <> m.searchRequestId"), "search ignores stale results from an older query");
 assert(read("source/utils/searchIndex.bs").includes("cachefs:/"), "title cache prefers cachefs");
 assert(read("source/utils/searchIndex.bs").includes('return "tmp:/"'), "title cache falls back to tmp");
 assert(!read("source/utils/searchIndex.bs").includes("registry_write"), "title cache is not stored in the registry");
 assert(read("source/utils/searchIndex.bs").includes("PAGE_SIZE = 1500"), "full title sync uses large pages");
 assert(read("source/utils/searchIndex.bs").includes("EnableUserData"), "title sync does not request user data");
-assert(read("source/utils/searchIndex.bs").includes('Right(iso, 1) <> "Z"') || read("source/utils/searchIndex.bs").includes('iso + "Z"'), "incremental sync sends a UTC instant ending in Z");
+assert(read("source/utils/searchIndex.bs").includes('twoDigits(stamp.GetSeconds()) + "Z"'), "incremental sync sends a UTC instant ending in Z");
 assert(read("source/utils/searchIndex.bs").includes("OVERLAP_SECONDS = 60"), "incremental sync overlaps by one minute");
 assert(read("source/utils/searchIndex.bs").includes("minDateLastSaved"), "incremental sync uses minDateLastSaved");
 assert(read("source/utils/searchIndex.bs").includes("HOME_SYNC_SECONDS = 600"), "Home checks the title cache at most every 10 minutes");
@@ -1426,6 +1427,7 @@ assert(read("PRIVACY.md").includes("on-device title cache"), "PRIVACY.md mention
 
 assert(read("components/video/VideoPlayerView.bs").includes("reportShowShuffleStop"), "Show-Shuffle stop clears the server resume position");
 assert(read("components/data/ShowShuffleStopTask.bs").includes("PlaybackPositionTicks: 0"), "Show-Shuffle stop writes a cleared resume position");
+assert(read("components/data/ShowShuffleStopTask.bs").includes("snapshot.played = true"), "an unfinished Show-Shuffle stop restores the previous played state");
 assert(read("components/data/ShowShuffleStopTask.bs").includes("MarkPlayed"), "a finished Show-Shuffle episode is marked played");
 assert(read("components/video/VideoPlayerView.bs").includes("showShuffleWatch.isActive()"), "Show-Shuffle skips periodic server progress reports");
 assert(!read("components/video/VideoPlayerView.bs").includes("m.global.showShufflePlayback = false"), "stopping one shuffle episode does not end the shuffle session");
@@ -1456,5 +1458,52 @@ function hideShuffleContinueWatching(item, shuffleEpisodes, shuffleSeries) {
 assert(hideShuffleContinueWatching({ Id: "ep-1", SeriesId: "s1", UserData: { PlaybackPositionTicks: 500 } }, new Set(["ep-1"]), new Set(["s1"])), "a shuffle-started episode is hidden from Continue Watching");
 assert(hideShuffleContinueWatching({ Id: "ep-2", SeriesId: "s1", UserData: { PlaybackPositionTicks: 0 } }, new Set(["ep-1"]), new Set(["s1"])), "Next Up after a shuffle play stays hidden until a normal play");
 assert(!hideShuffleContinueWatching({ Id: "ep-3", SeriesId: "s2", UserData: { PlaybackPositionTicks: 800 } }, new Set(["ep-1"]), new Set(["s1"])), "a normally played episode stays in Continue Watching");
+
+assert(read("source/utils/searchIndex.bs").includes("entryId = item.LookupCI"), "title cache does not reuse the itemId function name for a local value");
+assert(read("source/utils/searchIndex.bs").includes("fs.Exists(path)"), "title cache checks that the cache file exists before reading");
+assert(read("source/utils/searchIndex.bs").includes('return StrI(stamp.GetYear())'), "incremental sync builds a UTC timestamp ending in Z");
+assert(read("source/utils/searchMatch.bs").includes("function searchOneEditMatch("), "search accepts one wrong, missing, or swapped letter");
+assert(read("components/WhatsNewDialog.bs").includes("m.global.app.displayVersion"), "What's New shows the build stamp");
+assert(read("scripts/write-build-stamp.mjs").includes("America/Chicago"), "build stamp uses Central time");
+assert(read("source/static/whatsNew/0.1.32.json").includes("0.1.0-beta.17"), "What's New includes the beta.17 notes");
+
+function searchOneEditMatch(query, title) {
+  const compact = (value) => String(value ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "");
+  const left = compact(query);
+  const right = compact(title);
+  if (!left || !right) return false;
+  if (left.length < 5 && right.length < 5) return false;
+  if (left === right) return true;
+  if (Math.abs(left.length - right.length) > 1) return false;
+  if (left.length === right.length) {
+    const diffs = [];
+    for (let i = 0; i < left.length; i++) if (left[i] !== right[i]) diffs.push(i);
+    if (diffs.length === 1) return true;
+    if (diffs.length === 2 && diffs[1] === diffs[0] + 1) {
+      return left[diffs[0]] === right[diffs[1]] && left[diffs[1]] === right[diffs[0]];
+    }
+    return false;
+  }
+  const shorter = left.length < right.length ? left : right;
+  const longer = left.length < right.length ? right : left;
+  let shortIndex = 0;
+  let longIndex = 0;
+  let skipped = false;
+  while (shortIndex < shorter.length && longIndex < longer.length) {
+    if (shorter[shortIndex] === longer[longIndex]) {
+      shortIndex++;
+      longIndex++;
+    } else if (skipped) {
+      return false;
+    } else {
+      skipped = true;
+      longIndex++;
+    }
+  }
+  return true;
+}
+assert(searchOneEditMatch("maetsro", "Maestro"), "maetsro matches Maestro by an adjacent transposition");
+assert(searchOneEditMatch("maestro", "Maestro"), "an exact longer title still matches");
+assert(!searchOneEditMatch("maetsro", "Other Show"), "an unrelated title does not match a one-edit query");
 
 console.log("All bulk build 2 tests passed");
