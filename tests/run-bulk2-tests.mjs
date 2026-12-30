@@ -495,8 +495,8 @@ const seriesDetailsSource = read("components/tvshows/TVSeriesDetails.bs");
 assert(!movieDetailsSource.includes("watchState."), "Movie details route watch-state actions through Main");
 assert(!seriesDetailsSource.includes("watchState."), "Series details route watch-state actions through Main");
 
-assert(read("manifest").includes("build_version=34"), "manifest build version is 34");
-assert(read("source/utils/globals.bs").includes('v0.1.0-beta.17 (34)'), "About screen displays v0.1.0-beta.17 build 34");
+assert(read("manifest").includes("build_version=35"), "manifest build version is 34");
+assert(read("source/utils/globals.bs").includes('v0.1.0-beta.17 (35)'), "About screen displays v0.1.0-beta.17 build 34");
 assert(read("settings/settings.json").includes(`"settingName": "playback.autoQuality",
             "type": "bool",
             "default": "true"`), "Auto Quality defaults to enabled");

@@ -6,8 +6,9 @@
   </interface>
   <children>
     <Poster id="ocean" uri="pkg:/images/screensaver/night-water.png" width="1920" height="1080" />
-    <Poster id="highlightA" uri="pkg:/images/screensaver/water-highlight.png" width="1920" height="280" translation="[0, 280]" opacity="0.55" />
-    <Poster id="highlightB" uri="pkg:/images/screensaver/water-highlight.png" width="1920" height="280" translation="[-240, 620]" opacity="0.4" />
+    <Poster id="highlightA" uri="pkg:/images/screensaver/water-highlight.png" width="1920" height="220" translation="[0, 250]" opacity="0.7" />
+    <Poster id="highlightB" uri="pkg:/images/screensaver/water-highlight.png" width="1920" height="220" translation="[-160, 560]" opacity="0.55" />
+    <Poster id="highlightC" uri="pkg:/images/screensaver/water-highlight.png" width="1920" height="220" translation="[-80, 820]" opacity="0.45" />
     <Group id="ringLayer" />
     <Group id="titleLayer" />
     <Label id="nextWatch" text="NEXT WATCH?" visible="false" color="0x73CFFFFF" />
@@ -21,8 +22,9 @@
       <Vector2DFieldInterpolator id="legInterp" fieldToInterp="finAnchor.translation" />
     </Animation>
     <Animation id="highlightDrift" repeat="true" easeFunction="linear">
-      <Vector2DFieldInterpolator id="highlightInterpA" key="[0, 1]" keyValue="[[0, 280], [-180, 280]]" fieldToInterp="highlightA.translation" />
-      <Vector2DFieldInterpolator id="highlightInterpB" key="[0, 1]" keyValue="[[-240, 620], [-40, 620]]" fieldToInterp="highlightB.translation" />
+      <Vector2DFieldInterpolator id="highlightInterpA" key="[0, 1]" keyValue="[[0, 250], [-140, 250]]" fieldToInterp="highlightA.translation" />
+      <Vector2DFieldInterpolator id="highlightInterpB" key="[0, 1]" keyValue="[[-160, 560], [-20, 560]]" fieldToInterp="highlightB.translation" />
+      <Vector2DFieldInterpolator id="highlightInterpC" key="[0, 1]" keyValue="[[-80, 820], [-200, 820]]" fieldToInterp="highlightC.translation" />
     </Animation>
     <Timer id="motionTimer" duration="0.08" repeat="true" />
   </children>

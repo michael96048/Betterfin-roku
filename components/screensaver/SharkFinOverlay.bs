@@ -28,13 +28,13 @@ sub buildPools()
     titleLayer = m.top.findNode("titleLayer")
     for i = 0 to 11
         label = CreateObject("roSGNode", "Label")
-        label.color = "0xA0CAEFFF"
+            label.color = "0x8AA4B8FF"
         label.visible = false
         titleLayer.appendChild(label)
         m.titlePool.push(label)
 
-        reflection = CreateObject("roSGNode", "Label")
-        reflection.color = "0x4B9BDCAA"
+        reflection = CreateObject("roSGNode", "Poster")
+        reflection.uri = "pkg:/images/screensaver/title-smudge.png"
         reflection.visible = false
         titleLayer.appendChild(reflection)
         m.reflectionPool.push(reflection)
@@ -83,7 +83,7 @@ sub startOverlay()
             if names.count() >= 12 then exit for
             names.push(m.deck[i])
         end for
-        m.titles = sharkFinMotion.layoutTitles(names, 7)
+        m.titles = sharkFinMotion.layoutTitles(names, 1 + Rnd(3))
         if sharkFinMotion.hitsTitles(m.finX, m.finY, m.titles, -1)
             m.finX = 1100.0
         end if
@@ -141,6 +141,20 @@ sub beginLeg()
     m.targetId = choice.title.id
     m.lastTargetId = choice.title.id
     m.visited[StrI(choice.title.id).Trim()] = true
+    region = "far"
+    if choice.title.cy > 720
+        region = "near"
+    else if choice.title.cy > 500
+        region = "mid"
+    end if
+    if choice.title.cx < 800
+        region = region + "-left"
+    else if choice.title.cx > 1200
+        region = region + "-right"
+    else
+        region = region + "-center"
+    end if
+    m.visited[region] = true
     m.heading = choice.leg.exitHeading
     duration = choice.leg.points.count() * 0.11
     if duration < 4 then duration = 4
@@ -355,10 +369,10 @@ sub renderTitles()
             titleFont.uri = "font:SystemFontFile"
             titleFont.size = title.size
             label.font = titleFont
-            reflection.font = titleFont
-            reflection.text = text
-            reflection.translation = [title.x, title.y + title.height + 4]
-            reflection.opacity = title.opacity * 0.12
+            reflection.width = title.width * 0.9
+            reflection.height = 22
+            reflection.translation = [title.cx - reflection.width / 2, title.y + title.height + 2]
+            reflection.opacity = 0.22 + title.opacity * 0.15
             reflection.visible = true
         else
             label.visible = false
@@ -379,12 +393,13 @@ sub renderHighlight()
         return
     end if
 
-    m.titleGlow.visible = true
-    m.titleGlow.width = target.width + 80
-    m.titleGlow.height = 70
-    m.titleGlow.translation = [target.cx - m.titleGlow.width / 2, target.cy - 20]
-    m.titleGlow.opacity = 0.7
-    m.nextWatch.visible = true
+    finClear = not sharkFinMotion.hitsTarget(m.finX, m.finY, target)
+    m.titleGlow.visible = finClear
+    m.titleGlow.width = target.width + 140
+    m.titleGlow.height = 96
+    m.titleGlow.translation = [target.cx - m.titleGlow.width / 2, target.cy - 40]
+    m.titleGlow.opacity = 0.95
+    m.nextWatch.visible = finClear
     m.nextWatch.translation = [target.cx - 70, target.y - 36]
 
     for i = 0 to m.titlePool.count() - 1
@@ -393,7 +408,7 @@ sub renderHighlight()
             m.titlePool[i].color = "0xEAF6FFFF"
         else if i < m.titles.count()
             m.titlePool[i].opacity = m.titles[i].opacity
-            m.titlePool[i].color = "0xA0CAEFFF"
+            m.titlePool[i].color = "0x8AA4B8FF"
         end if
     end for
 
@@ -406,8 +421,8 @@ sub renderHighlight()
         ring.width = width
         ring.height = height
         ring.translation = [target.cx - width / 2, target.y + target.height + 8]
-        ring.opacity = (1 - phase) * 0.7
-        ring.visible = true
+        ring.opacity = (1 - phase) * 0.85
+        ring.visible = finClear
     end for
 end sub
 

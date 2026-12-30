@@ -1,7 +1,7 @@
 ' Night-water fin motion: forward-only swimming, limited turns, and title avoidance.
 namespace sharkFinMotion
     const SAFE_FRACTION = 0.05
-    const MIN_TURN_RADIUS = 22.0
+    const MIN_TURN_RADIUS = 28.0
     const FIN_MARGIN = 18.0
     const HORIZON = 145.0
     const SAMPLE_STEP = 16.0
@@ -50,7 +50,7 @@ namespace sharkFinMotion
 
     function finSize(y as float) as object
         t = clampValue((y - 200.0) / 850.0, 0.0, 1.0)
-        w = 176.0 + t * 44.0
+        w = 168.0 + t * 40.0
         return { w: w, h: w * 414.0 / 784.0 }
     end function
 
@@ -86,7 +86,8 @@ namespace sharkFinMotion
     end function
 
     function hitsTarget(x as float, y as float, title as object) as boolean
-        return overlaps(finBox(x, y), titleBox(title, 10.0))
+        guard = { x: title.x - 8.0, y: title.y - 36.0, width: title.width + 16.0, height: title.height + 44.0 }
+        return overlaps(finBox(x, y), guard)
     end function
 
     function pathClear(points as object, titles as object) as boolean
@@ -124,29 +125,46 @@ namespace sharkFinMotion
     end function
 
     function baseSlots() as object
+        return layoutSlots(0)
+    end function
+
+    function layoutSlots(seed as integer) as object
+        pick = seed mod 3
+        if pick = 1
+            return [
+                { x: 420.0, y: 330.0 }, { x: 1080.0, y: 330.0 }, { x: 1500.0, y: 370.0 },
+                { x: 860.0, y: 560.0 }, { x: 1320.0, y: 575.0 }, { x: 500.0, y: 780.0 },
+                { x: 960.0, y: 790.0 }, { x: 1500.0, y: 800.0 }
+            ]
+        else if pick = 2
+            return [
+                { x: 500.0, y: 325.0 }, { x: 1080.0, y: 330.0 }, { x: 1500.0, y: 370.0 },
+                { x: 860.0, y: 560.0 }, { x: 1320.0, y: 575.0 }, { x: 500.0, y: 780.0 },
+                { x: 960.0, y: 790.0 }, { x: 1480.0, y: 790.0 }
+            ]
+        end if
         return [
-            { x: 360.0, y: 232.0 }, { x: 900.0, y: 226.0 }, { x: 1460.0, y: 238.0 },
-            { x: 690.0, y: 520.0 }, { x: 1250.0, y: 512.0 }, { x: 1680.0, y: 526.0 },
-            { x: 370.0, y: 790.0 }, { x: 920.0, y: 782.0 }, { x: 1480.0, y: 796.0 },
-            { x: 700.0, y: 980.0 }, { x: 1260.0, y: 972.0 }, { x: 1660.0, y: 984.0 }
+            { x: 460.0, y: 335.0 }, { x: 1080.0, y: 330.0 }, { x: 1500.0, y: 370.0 },
+            { x: 860.0, y: 560.0 }, { x: 1320.0, y: 575.0 }, { x: 500.0, y: 780.0 },
+            { x: 960.0, y: 790.0 }, { x: 1480.0, y: 790.0 }
         ]
     end function
 
     function layoutTitles(names as object, seed as integer) as object
-        slots = baseSlots()
+        slots = layoutSlots(seed)
         titles = []
         state = seed
         count = names.count()
         if count > slots.count() then count = slots.count()
         for i = 0 to count - 1
             state = (state * 1664525 + 1013904223) mod 2147483647
-            jitterX = ((state mod 1000) / 1000.0 - 0.5) * 12.0
+            jitterX = ((state mod 1000) / 1000.0 - 0.5) * 8.0
             state = (state * 1664525 + 1013904223) mod 2147483647
-            jitterY = ((state mod 1000) / 1000.0 - 0.5) * 8.0
-            x = clampValue(slots[i].x + jitterX, 250.0, 1700.0)
-            y = clampValue(slots[i].y + jitterY, 220.0, 960.0)
+            jitterY = ((state mod 1000) / 1000.0 - 0.5) * 6.0
+            x = clampValue(slots[i].x + jitterX, 280.0, 1560.0)
+            y = clampValue(slots[i].y + jitterY, 300.0, 860.0)
             depth = clampValue((y - HORIZON) / (SCREEN_HEIGHT - HORIZON), 0.0, 1.0)
-            size = 24.0 + depth * 28.0
+            size = 20.0 + depth * 16.0
             maxChars = 18
             if size < 32 then maxChars = 22
             lines = wrapTitle(names[i], maxChars)
@@ -172,46 +190,52 @@ namespace sharkFinMotion
                 width: width,
                 height: height,
                 size: size,
-                opacity: 0.38 + depth * 0.42,
+                opacity: 0.28 + depth * 0.34,
                 slot: i
             })
         end for
         return titles
     end function
 
-    function orbitFits(orbit as object, title as object, titles as object) as boolean
-        for i = 0 to 63
-            a = (i / 64.0) * 6.2831853
-            px = orbit.cx + orbit.rx * Cos(a)
-            py = orbit.cy + orbit.ry * Sin(a)
-            if hitsTitles(px, py, titles, title.id) or hitsTarget(px, py, title) then return false
+    function appendLine(points as object, x0 as float, y0 as float, x1 as float, y1 as float) as object
+        span = Sqr((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0))
+        steps = Int(span / 14.0)
+        if steps < 2 then steps = 2
+        for i = 0 to steps
+            points.push({ x: x0 + (x1 - x0) * i / steps, y: y0 + (y1 - y0) * i / steps })
         end for
-        return true
+        return points
+    end function
+
+    function appendArc(points as object, cx as float, cy as float, radius as float, a0 as float, a1 as float) as object
+        for i = 0 to 8
+            a = a0 + (a1 - a0) * i / 8.0
+            points.push({ x: cx + Cos(a) * radius, y: cy + Sin(a) * radius })
+        end for
+        return points
     end function
 
     function orbitFor(title as object, titles as object) as object
-        fin = finSize(title.cy + 40.0)
-        scales = [1.0, 0.93, 0.86]
-        places = ["below", "above"]
-        shifts = [0.0, -36.0, 36.0, -72.0, 72.0]
-        for each place in places
-            for each scale in scales
-                rx = 118.0 * scale
-                ry = 50.0 * scale
-                if place = "below"
-                    gap = title.height / 2 + ry + fin.h * 0.98 + 14.0
-                    cy = title.cy + gap
-                else
-                    gap = title.height / 2 + ry + 42.0
-                    cy = title.cy - gap
-                end if
-                for each shift in shifts
-                    orbit = { cx: title.cx + shift, cy: cy, rx: rx, ry: ry, place: place }
-                    if orbitFits(orbit, title, titles) then return orbit
-                end for
-            end for
+        fin = finSize(title.cy)
+        left = title.cx - (title.width / 2 + fin.w / 2 + 28.0)
+        right = title.cx + (title.width / 2 + fin.w / 2 + 28.0)
+        top = title.y - 52.0 - fin.h * 0.14
+        bottom = title.y + title.height + 24.0 + fin.h * 1.05
+        radius = 42.0
+        points = []
+        points = appendLine(points, left, bottom - radius, left, top + radius)
+        points = appendArc(points, left + radius, top + radius, radius, 3.14159265, 4.71238898)
+        points = appendLine(points, left + radius, top, right - radius, top)
+        points = appendArc(points, right - radius, top + radius, radius, 4.71238898, 6.2831853)
+        points = appendLine(points, right, top + radius, right, bottom - radius)
+        points = appendArc(points, right - radius, bottom - radius, radius, 0.0, 1.5707963)
+        points = appendLine(points, right - radius, bottom, left + radius, bottom)
+        points = appendArc(points, left + radius, bottom - radius, radius, 1.5707963, 3.14159265)
+        for each point in points
+            if hitsTitles(point.x, point.y, titles, title.id) or hitsTarget(point.x, point.y, title) then return invalid
         end for
-        return invalid
+        if not (title.cx > left and title.cx < right and title.cy > top and title.cy < bottom) then return invalid
+        return { cx: title.cx, cy: title.cy, left: left, right: right, top: top, bottom: bottom, points: points }
     end function
 
     function bezier(p0 as object, t0 as float, p1 as object, t1 as float, n as integer) as object
@@ -346,31 +370,28 @@ namespace sharkFinMotion
         orbit = orbitFor(title, titles)
         if not isValid(orbit) then return invalid
         best = invalid
-        dirs = [1.0, -1.0]
+        dirs = [1, -1]
+        count = orbit.points.count()
         for each dir in dirs
-            for i = 0 to 19
-                angle = (i / 20.0) * 6.2831853
-                entry = { x: orbit.cx + orbit.rx * Cos(angle), y: orbit.cy + orbit.ry * Sin(angle) }
-                tan = tangentAt(orbit, angle, dir)
+            for entryStep = 0 to 11
+                index = Int(entryStep * count / 12)
+                entry = orbit.points[index]
+                nextIndex = index + dir
+                if nextIndex < 0 then nextIndex = count - 1
+                if nextIndex >= count then nextIndex = 0
+                tan = headingOf(entry, orbit.points[nextIndex])
                 approach = viaPath(start, headingRad, entry, tan, titles)
                 if not isValid(approach) then continue for
-                sweep = dir * 3.14159265 * 1.25
-                circle = []
-                clear = true
-                for s = 0 to 48
-                    a = angle + sweep * (s / 48.0)
-                    px = orbit.cx + orbit.rx * Cos(a)
-                    py = orbit.cy + orbit.ry * Sin(a)
-                    if hitsTitles(px, py, titles, title.id) or hitsTarget(px, py, title)
-                        clear = false
-                        exit for
-                    end if
-                    circle.push({ x: px, y: py })
-                end for
-                if not clear then continue for
                 joined = approach
-                for c = 1 to circle.count() - 1
-                    joined.push(circle[c])
+                for c = 1 to count
+                    pick = index + dir * c
+                    while pick < 0
+                        pick = pick + count
+                    end while
+                    while pick >= count
+                        pick = pick - count
+                    end while
+                    joined.push(orbit.points[pick])
                 end for
                 points = dropShortSteps(resample(joined))
                 if not pathClear(points, titles) then continue for
@@ -417,6 +438,20 @@ namespace sharkFinMotion
             if title.id = lastId then continue for
             score = distance(start, { x: title.cx, y: title.cy })
             if visited.DoesExist(StrI(title.id).Trim()) then score = score + 500
+            region = "far"
+            if title.cy > 720
+                region = "near"
+            else if title.cy > 500
+                region = "mid"
+            end if
+            if title.cx < 800
+                region = region + "-left"
+            else if title.cx > 1200
+                region = region + "-right"
+            else
+                region = region + "-center"
+            end if
+            if visited.DoesExist(region) then score = score + 700
             order.push({ title: title, score: score })
         end for
         for i = 0 to order.count() - 2
