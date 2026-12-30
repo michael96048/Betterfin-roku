@@ -8,24 +8,34 @@ sub init()
     m.reflectionPool = []
     m.wakePool = []
     m.ringPool = []
+    m.glowPool = []
     m.timer = m.top.findNode("motionTimer")
     m.timer.observeField("fire", "onMotionTick")
     m.stage = m.top.findNode("stage")
     m.finAnchor = m.top.findNode("finAnchor")
     m.fin = m.top.findNode("fin")
     m.finReflection = m.top.findNode("finReflection")
+    m.finRipple = m.top.findNode("finRipple")
     m.nextWatch = m.top.findNode("nextWatch")
     m.titleGlow = m.top.findNode("titleGlow")
+    watchFont = CreateObject("roSGNode", "Font")
+    watchFont.uri = "font:SystemFontFile"
+    watchFont.size = 22
+    m.nextWatch.font = watchFont
     m.loopAnimation = m.top.findNode("loopAnimation")
     m.loopInterp = m.top.findNode("loopInterp")
     m.widthInterp = m.top.findNode("widthInterp")
     m.heightInterp = m.top.findNode("heightInterp")
     m.scaleInterp = m.top.findNode("scaleInterp")
     m.finShiftInterp = m.top.findNode("finShiftInterp")
+    m.finCenterInterp = m.top.findNode("finCenterInterp")
     m.reflectWidthInterp = m.top.findNode("reflectWidthInterp")
     m.reflectHeightInterp = m.top.findNode("reflectHeightInterp")
     m.reflectScaleInterp = m.top.findNode("reflectScaleInterp")
     m.reflectShiftInterp = m.top.findNode("reflectShiftInterp")
+    m.reflectCenterInterp = m.top.findNode("reflectCenterInterp")
+    m.rippleWidthInterp = m.top.findNode("rippleWidthInterp")
+    m.rippleShiftInterp = m.top.findNode("rippleShiftInterp")
     m.layoutFade = m.top.findNode("layoutFade")
     m.fadeInterp = m.top.findNode("fadeInterp")
     m.highlightDrift = m.top.findNode("highlightDrift")
@@ -69,6 +79,15 @@ sub buildPools()
         ringLayer.appendChild(ring)
         m.ringPool.push(ring)
     end for
+
+    glowLayer = m.top.findNode("glowLayer")
+    for i = 0 to 7
+        glow = CreateObject("roSGNode", "Label")
+        glow.color = "0x2AA0FFFF"
+        glow.visible = false
+        glowLayer.appendChild(glow)
+        m.glowPool.push(glow)
+    end for
 end sub
 
 sub startOverlay()
@@ -83,7 +102,6 @@ sub startOverlay()
     m.stage.opacity = 1
     m.top.visible = true
     m.top.setFocus(true)
-    m.highlightDrift.duration = 18
     m.highlightDrift.control = "start"
     beginLayout()
     m.timer.control = "start"
@@ -99,10 +117,12 @@ sub stopOverlay()
     hidePool(m.reflectionPool)
     hidePool(m.wakePool)
     hidePool(m.ringPool)
+    hidePool(m.glowPool)
     m.nextWatch.visible = false
     m.titleGlow.visible = false
     m.fin.visible = false
     m.finReflection.visible = false
+    m.finRipple.visible = false
     m.titles = []
     m.wake = []
     m.fading = false
@@ -207,25 +227,52 @@ sub playLoop()
     heights = []
     scales = []
     shifts = []
+    centers = []
     reflectHeights = []
     reflectShifts = []
+    reflectCenters = []
+    rippleWidths = []
+    rippleShifts = []
     fin = m.routes.fin
+    ' Hold the old mirror until the narrowest sample, then flip in one step.
+    flipHold = 0.00001
     for i = 0 to count
         index = i mod count
         point = points[index]
-        keys.push(i / count)
-        positions.push([point[0], point[1]])
         depth = sharkFinMotion.depthScale(point[1], m.routes.safeArea)
         narrow = m.layout.narrow[index]
-        drawWidth = fin.posterWidth * depth * narrow
-        drawHeight = drawWidth * fin.height / fin.width
+        drawHeight = fin.posterWidth * depth * fin.height / fin.width
+        drawWidth = drawHeight * fin.width / fin.height * narrow
+        facing = m.layout.facing[index]
+        if i > 0
+            prevFacing = m.layout.facing[(index - 1 + count) mod count]
+            if facing <> prevFacing
+                keys.push(i / count - flipHold)
+                positions.push([point[0], point[1]])
+                widths.push(drawWidth)
+                heights.push(drawHeight)
+                scales.push([prevFacing, 1])
+                shifts.push([-drawWidth / 2, -drawHeight * fin.anchorY])
+                centers.push([drawWidth / 2, drawHeight / 2])
+                reflectHeights.push(drawHeight * 0.38)
+                reflectShifts.push([-drawWidth / 2, 2])
+                reflectCenters.push([drawWidth / 2, drawHeight * 0.19])
+                rippleWidths.push(drawWidth + 36 * depth)
+                rippleShifts.push([-(drawWidth + 36 * depth) / 2, -4])
+            end if
+        end if
+        keys.push(i / count)
+        positions.push([point[0], point[1]])
         widths.push(drawWidth)
         heights.push(drawHeight)
-        scaleX = m.layout.facing[index]
-        scales.push([scaleX, 1])
+        scales.push([facing, 1])
         shifts.push([-drawWidth / 2, -drawHeight * fin.anchorY])
-        reflectHeights.push(drawHeight * 0.32)
+        centers.push([drawWidth / 2, drawHeight / 2])
+        reflectHeights.push(drawHeight * 0.38)
         reflectShifts.push([-drawWidth / 2, 2])
+        reflectCenters.push([drawWidth / 2, drawHeight * 0.19])
+        rippleWidths.push(drawWidth + 36 * depth)
+        rippleShifts.push([-(drawWidth + 36 * depth) / 2, -4])
     end for
     m.loopInterp.key = keys
     m.loopInterp.keyValue = positions
@@ -237,6 +284,8 @@ sub playLoop()
     m.scaleInterp.keyValue = scales
     m.finShiftInterp.key = keys
     m.finShiftInterp.keyValue = shifts
+    m.finCenterInterp.key = keys
+    m.finCenterInterp.keyValue = centers
     m.reflectWidthInterp.key = keys
     m.reflectWidthInterp.keyValue = widths
     m.reflectHeightInterp.key = keys
@@ -245,6 +294,13 @@ sub playLoop()
     m.reflectScaleInterp.keyValue = scales
     m.reflectShiftInterp.key = keys
     m.reflectShiftInterp.keyValue = reflectShifts
+    m.reflectCenterInterp.key = keys
+    m.reflectCenterInterp.keyValue = reflectCenters
+    m.rippleWidthInterp.key = keys
+    m.rippleWidthInterp.keyValue = rippleWidths
+    m.rippleShiftInterp.key = keys
+    m.rippleShiftInterp.keyValue = rippleShifts
+    m.finRipple.height = 28
     rate = m.routes.playbackRate
     if rate <= 0 then rate = 0.75
     m.loopAnimation.duration = (m.layout.durationMs / 1000.0) / rate
@@ -252,6 +308,7 @@ sub playLoop()
     m.loopStartedAt.Mark()
     m.fin.visible = true
     m.finReflection.visible = true
+    m.finRipple.visible = true
     m.loopAnimation.control = "start"
 end sub
 
@@ -406,31 +463,75 @@ function titleOpacity(y as float) as float
     return 0.34 + depth * 0.38
 end function
 
+function litFontSize(y as float) as integer
+    depth = sharkFinMotion.depthScale(y, m.routes.safeArea)
+    ' Poster Toy Story sits near this depth at about 56 px.
+    return Int(34 + depth * 34)
+end function
+
 function titleColor(y as float) as string
     if y < 280 then return "0x6E8496FF"
     if y < 560 then return "0x86A0B2FF"
     return "0xA9BCC8FF"
 end function
 
+function routeSample(loopTime as dynamic) as object
+    points = m.layout.points
+    count = points.count()
+    duration = m.layout.durationMs
+    wrapped = loopTime
+    if duration > 0
+        while wrapped < 0
+            wrapped = wrapped + duration
+        end while
+        while wrapped >= duration
+            wrapped = wrapped - duration
+        end while
+    end if
+    u = (wrapped / duration) * count
+    index = Int(u) mod count
+    frac = u - Int(u)
+    a = points[index]
+    b = points[(index + 1) mod count]
+    facing = m.layout.facing[index]
+    narrow = m.layout.narrow[index] * (1 - frac) + m.layout.narrow[(index + 1) mod count] * frac
+    return {
+        x: a[0] * (1 - frac) + b[0] * frac,
+        y: a[1] * (1 - frac) + b[1] * frac,
+        facing: facing,
+        narrow: narrow
+    }
+end function
+
 sub renderWake()
-    count = m.wake.count()
+    now = loopMs()
+    depthNow = sharkFinMotion.depthScale(m.finAnchor.translation[1], m.routes.safeArea)
     for i = 0 to m.wakePool.count() - 1
         node = m.wakePool[i]
-        if i < count - 1
-            point = m.wake[i]
-            nxt = m.wake[i + 1]
-            heading = sharkFinMotion.headingOf({ x: point.x, y: point.y }, { x: nxt.x, y: nxt.y })
-            age = (i + 1) / count
-            node.width = 36 + age * 70
-            node.height = 10 + age * 12
-            node.translation = [point.x - node.width / 2, point.y - node.height / 2]
-            node.scaleRotateCenter = [node.width / 2, node.height / 2]
-            node.rotation = heading
-            node.opacity = age * 0.28
-            node.visible = not wakeHitsTitle(point.x, point.y, node.width, node.height)
+        ' The first sprite sits on the trailing base; later sprites follow the path back.
+        delay = i * 48
+        sample = routeSample(now - delay)
+        ahead = routeSample(now - delay + 40)
+        depth = sharkFinMotion.depthScale(sample.y, m.routes.safeArea)
+        finWidth = m.routes.fin.posterWidth * depth * sample.narrow
+        trail = i / (m.wakePool.count() - 1)
+        back = finWidth * 0.28
+        if sample.facing > 0
+            x = sample.x + back
         else
-            node.visible = false
+            x = sample.x - back
         end if
+        y = sample.y + 2
+        node.width = (52 - trail * 36) * depthNow
+        node.height = (16 - trail * 12) * depthNow
+        node.translation = [x - node.width / 2, y - node.height / 2]
+        heading = sharkFinMotion.headingOf({ x: sample.x, y: sample.y }, { x: ahead.x, y: ahead.y })
+        node.scaleRotateCenter = [node.width / 2, node.height / 2]
+        node.rotation = heading
+        fade = (1 - trail)
+        node.opacity = 0.62 * fade * fade
+        if wakeHitsTitle(x, y, node.width, node.height) then node.opacity = 0
+        node.visible = node.opacity > 0.012
     end for
 end sub
 
@@ -454,6 +555,7 @@ sub renderHighlight()
     if not isValid(title)
         m.nextWatch.visible = false
         m.titleGlow.visible = false
+        hidePool(m.glowPool)
         for each ring in m.ringPool
             ring.visible = false
         end for
@@ -471,7 +573,10 @@ sub renderHighlight()
         return
     end if
 
-    grown = Int(title.size * 1.25)
+    grown = litFontSize(title.cy)
+    grownWidth = textWidth(title.text, grown)
+    grownX = title.cx - grownWidth / 2
+    grownY = title.cy - grown * 0.58
     for i = 0 to m.titlePool.count() - 1
         if i = title.slot
             m.titlePool[i].opacity = 1
@@ -480,8 +585,7 @@ sub renderHighlight()
             titleFont.uri = "font:SystemFontFile"
             titleFont.size = grown
             m.titlePool[i].font = titleFont
-            grownWidth = textWidth(title.text, grown)
-            m.titlePool[i].translation = [title.cx - grownWidth / 2, title.cy - grown * 0.58]
+            m.titlePool[i].translation = [grownX, grownY]
         else if m.titlePool[i].visible
             slot = m.layout.slots[i]
             m.titlePool[i].opacity = titleOpacity(slot.y)
@@ -489,13 +593,26 @@ sub renderHighlight()
         end if
     end for
 
+    offsets = [[-2, 0], [2, 0], [0, -2], [0, 2], [-2, -2], [2, -2], [-2, 2], [2, 2]]
+    glowFont = CreateObject("roSGNode", "Font")
+    glowFont.uri = "font:SystemFontFile"
+    glowFont.size = grown
+    for i = 0 to m.glowPool.count() - 1
+        glow = m.glowPool[i]
+        glow.text = title.text
+        glow.font = glowFont
+        glow.opacity = 0.16
+        glow.translation = [grownX + offsets[i][0], grownY + offsets[i][1]]
+        glow.visible = true
+    end for
+
     m.titleGlow.visible = true
-    m.titleGlow.width = title.width + 180
-    m.titleGlow.height = 110
-    m.titleGlow.translation = [title.cx - m.titleGlow.width / 2, title.cy - 48]
-    m.titleGlow.opacity = 0.92
+    m.titleGlow.width = grownWidth + 220
+    m.titleGlow.height = 120
+    m.titleGlow.translation = [title.cx - m.titleGlow.width / 2, title.cy - 58]
+    m.titleGlow.opacity = 0.55
     m.nextWatch.visible = true
-    m.nextWatch.translation = [title.cx - 62, title.cy - grown - 8]
+    m.nextWatch.translation = [title.cx - 68, title.cy - grown - 10]
 
     age = loopMs() - visit.brightenMs
     for i = 0 to m.ringPool.count() - 1

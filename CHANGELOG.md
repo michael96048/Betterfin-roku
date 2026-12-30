@@ -3,6 +3,7 @@
 ## v0.1.0-beta.17
 
 - The idle fin overlay follows the shared night-water routes, lights each circled title once, and changes layouts with a slow fade. It does not replace the Roku system screensaver.
+- Build 37 softens the water, title glow, wake, and fin waterline, and turns the fin as one sprite.
 - Fixed the Movies and TV title cache so the first sync can finish and save.
 - Search treats one wrong, missing, or swapped letter as a match for longer titles.
 - An unfinished Show-Shuffle stop restores the episode's previous played state and clears the resume position.

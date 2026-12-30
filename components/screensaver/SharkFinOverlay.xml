@@ -6,18 +6,19 @@
   </interface>
   <children>
     <Poster id="ocean" uri="pkg:/images/screensaver/night-water.png" width="1920" height="1080" />
-    <Poster id="highlightA" uri="pkg:/images/screensaver/water-highlight.png" width="1920" height="220" translation="[0, 250]" opacity="0.85" />
-    <Poster id="highlightB" uri="pkg:/images/screensaver/water-highlight.png" width="1920" height="220" translation="[-160, 560]" opacity="0.7" />
-    <Poster id="highlightC" uri="pkg:/images/screensaver/water-highlight.png" width="1920" height="220" translation="[-80, 820]" opacity="0.58" />
+    <Poster id="highlightA" uri="pkg:/images/screensaver/water-highlight-a.png" width="2016" height="1080" translation="[-48, 0]" opacity="0.82" />
+    <Poster id="highlightB" uri="pkg:/images/screensaver/water-highlight-b.png" width="2016" height="1080" translation="[-48, 0]" opacity="0.7" />
     <Group id="stage">
       <Group id="ringLayer" />
-      <Group id="titleLayer" />
-      <Label id="nextWatch" text="NEXT WATCH?" visible="false" color="0x9AD8FFFF" />
       <Poster id="titleGlow" uri="pkg:/images/screensaver/title-glow.png" visible="false" />
+      <Group id="glowLayer" />
+      <Group id="titleLayer" />
+      <Label id="nextWatch" text="NEXT WATCH?" visible="false" color="0x73C8FFFF" />
       <Group id="wakeLayer" />
       <Group id="finAnchor">
-        <Poster id="finReflection" uri="pkg:/images/screensaver/fin.png" opacity="0.16" />
-        <Poster id="fin" uri="pkg:/images/screensaver/fin.png" />
+        <Poster id="finReflection" uri="pkg:/images/screensaver/fin.png" opacity="0.18" scaleRotateCenter="[0, 0]" />
+        <Poster id="fin" uri="pkg:/images/screensaver/fin.png" scaleRotateCenter="[0, 0]" />
+        <Poster id="finRipple" uri="pkg:/images/screensaver/fin-ripple.png" opacity="0.72" />
       </Group>
     </Group>
     <Animation id="loopAnimation" repeat="false" easeFunction="linear">
@@ -26,18 +27,23 @@
       <FloatFieldInterpolator id="heightInterp" fieldToInterp="fin.height" />
       <Vector2DFieldInterpolator id="scaleInterp" fieldToInterp="fin.scale" />
       <Vector2DFieldInterpolator id="finShiftInterp" fieldToInterp="fin.translation" />
+      <Vector2DFieldInterpolator id="finCenterInterp" fieldToInterp="fin.scaleRotateCenter" />
       <FloatFieldInterpolator id="reflectWidthInterp" fieldToInterp="finReflection.width" />
       <FloatFieldInterpolator id="reflectHeightInterp" fieldToInterp="finReflection.height" />
       <Vector2DFieldInterpolator id="reflectScaleInterp" fieldToInterp="finReflection.scale" />
       <Vector2DFieldInterpolator id="reflectShiftInterp" fieldToInterp="finReflection.translation" />
+      <Vector2DFieldInterpolator id="reflectCenterInterp" fieldToInterp="finReflection.scaleRotateCenter" />
+      <FloatFieldInterpolator id="rippleWidthInterp" fieldToInterp="finRipple.width" />
+      <Vector2DFieldInterpolator id="rippleShiftInterp" fieldToInterp="finRipple.translation" />
     </Animation>
     <Animation id="layoutFade" repeat="false" easeFunction="linear" duration="1.6">
       <FloatFieldInterpolator id="fadeInterp" fieldToInterp="stage.opacity" key="[0, 1]" keyValue="[1, 0]" />
     </Animation>
-    <Animation id="highlightDrift" repeat="true" easeFunction="linear">
-      <Vector2DFieldInterpolator id="highlightInterpA" key="[0, 1]" keyValue="[[0, 250], [-140, 250]]" fieldToInterp="highlightA.translation" />
-      <Vector2DFieldInterpolator id="highlightInterpB" key="[0, 1]" keyValue="[[-160, 560], [-20, 560]]" fieldToInterp="highlightB.translation" />
-      <Vector2DFieldInterpolator id="highlightInterpC" key="[0, 1]" keyValue="[[-80, 820], [-200, 820]]" fieldToInterp="highlightC.translation" />
+    <Animation id="highlightDrift" repeat="true" easeFunction="linear" duration="16">
+      <Vector2DFieldInterpolator id="highlightInterpA" key="[0, 0.5, 1]" keyValue="[[-48, 0], [-42, 0], [-48, 0]]" fieldToInterp="highlightA.translation" />
+      <Vector2DFieldInterpolator id="highlightInterpB" key="[0, 0.5, 1]" keyValue="[[-48, 0], [-54, 0], [-48, 0]]" fieldToInterp="highlightB.translation" />
+      <FloatFieldInterpolator id="highlightOpacityA" key="[0, 0.5, 1]" keyValue="[0.62, 0.88, 0.62]" fieldToInterp="highlightA.opacity" />
+      <FloatFieldInterpolator id="highlightOpacityB" key="[0, 0.5, 1]" keyValue="[0.78, 0.52, 0.78]" fieldToInterp="highlightB.opacity" />
     </Animation>
     <Timer id="motionTimer" duration="0.05" repeat="true" />
   </children>

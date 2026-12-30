@@ -10,7 +10,8 @@ import { fileURLToPath } from "node:url";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SOURCE = join(root, "scripts/screensaverRoutes.source.json");
 const OUT = join(root, "source/static/screensaverRoutes.json");
-const OUT_HZ = 20;
+const OUT_HZ = 30;
+const TURN_REAL_MS = 300;
 
 function catmull(p0, p1, p2, p3, t) {
   const t2 = t * t;
@@ -44,7 +45,12 @@ function resample(waypoints, sourceHz, outHz) {
   return points;
 }
 
-function keyframes(points, floor) {
+function smoothstep(edge) {
+  const x = Math.max(0, Math.min(1, edge));
+  return x * x * (3 - 2 * x);
+}
+
+function keyframes(points, floor, durationMs, playbackRate) {
   const n = points.length;
   const vx = [];
   for (let i = 0; i < n; i++) {
@@ -62,27 +68,51 @@ function keyframes(points, floor) {
     }
     return sum / weight;
   });
-    const facing = [];
-    const narrow = [];
-    let scaleX = smooth[0] > 0 ? -1 : 1;
-    for (let i = 0; i < n; i++) {
-      const prev = points[(i - 1 + n) % n];
-      const next = points[(i + 1) % n];
-      const speed = Math.hypot(next[0] - prev[0], next[1] - prev[1]) / 2 || 1;
-      if (smooth[i] > 0.35) scaleX = -1;
-      else if (smooth[i] < -0.35) scaleX = 1;
-      facing.push(scaleX);
+  const facing = [];
+  const narrow = [];
+  let scaleX = smooth[0] > 0 ? -1 : 1;
+  for (let i = 0; i < n; i++) {
+    const prev = points[(i - 1 + n) % n];
+    const next = points[(i + 1) % n];
+    const speed = Math.hypot(next[0] - prev[0], next[1] - prev[1]) / 2 || 1;
+    if (smooth[i] > 0.35) scaleX = -1;
+    else if (smooth[i] < -0.35) scaleX = 1;
+    facing.push(scaleX);
     const portion = Math.min(1, Math.abs(smooth[i]) / speed);
-    narrow.push(Math.round((floor + (1 - floor) * portion) * 100) / 100);
+    narrow.push(floor + (1 - floor) * portion);
   }
-  return { facing, narrow };
+
+  const halfRouteMs = (TURN_REAL_MS * playbackRate) / 2;
+  const sampleMs = durationMs / n;
+  const half = Math.max(2, Math.ceil(halfRouteMs / sampleMs));
+  const flips = [];
+  for (let i = 0; i < n; i++) {
+    if (facing[i] !== facing[(i - 1 + n) % n]) flips.push(i);
+  }
+  for (const flip of flips) {
+    const before = facing[(flip - 1 + n) % n];
+    const after = facing[flip];
+    for (let d = -half; d <= half; d++) {
+      const index = (flip + d + n) % n;
+      const u = 1 - Math.abs(d * sampleMs) / halfRouteMs;
+      if (u <= 0) continue;
+      const eased = smoothstep(u);
+      const turned = narrow[index] * (1 - eased) + 0.25 * eased;
+      narrow[index] = Math.min(narrow[index], turned);
+      facing[index] = d < 0 ? before : after;
+    }
+  }
+  return {
+    facing,
+    narrow: narrow.map((value) => Math.round(value * 100) / 100),
+  };
 }
 
 function main() {
   const source = JSON.parse(readFileSync(SOURCE, "utf8"));
   const layouts = source.layouts.map((layout) => {
     const points = resample(layout.waypoints, layout.sampleHz, OUT_HZ);
-    const keys = keyframes(points, source.fin.narrowFloor);
+    const keys = keyframes(points, source.fin.narrowFloor, layout.durationMs, source.playbackRate);
     return {
       id: layout.id,
       name: layout.name,

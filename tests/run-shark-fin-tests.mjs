@@ -27,8 +27,8 @@ function depthScale(y) {
 
 function finBox(x, y, narrow) {
   const scale = depthScale(y);
-  const w = fin.posterWidth * scale * narrow;
-  const h = w * fin.height / fin.width;
+  const h = fin.posterWidth * scale * fin.height / fin.width;
+  const w = h * fin.width / fin.height * narrow;
   const spriteLeft = x - w / 2;
   const spriteTop = y - h * fin.anchorY;
   return {
@@ -101,7 +101,7 @@ for (const layout of packed.layouts) {
     maxTurn = Math.max(maxTurn, turn(a, b, c));
     const tMs = ((i + 1) % n) / n * layout.durationMs;
     const narrow = layout.narrow[(i + 1) % n];
-    assert(narrow >= fin.narrowFloor - 0.001, `${layout.name} keeps the fin at least 55 percent wide`);
+    assert(narrow >= 0.24, `${layout.name} never narrows the fin below the turn`);
     const box = finBox(b[0], b[1], narrow);
     layout.slots.forEach((slot, slotIndex) => {
       const visit = layout.visits.find((item) => item.slot === slotIndex);
@@ -112,6 +112,31 @@ for (const layout of packed.layouts) {
   }
   console.log(`PASS: ${layout.name} fin stays clear of every text box`);
   assert(maxTurn < 0.45, `${layout.name} has no heading jump, including the loop close`);
+  const sampleMs = layout.durationMs / n;
+  const halfRouteMs = (300 * packed.playbackRate) / 2;
+  const flips = [];
+  for (let i = 0; i < n; i++) {
+    if (layout.facing[i] !== layout.facing[(i - 1 + n) % n]) flips.push(i);
+  }
+  for (const flip of flips) {
+    let reach = 0;
+    while ((reach + 1) * sampleMs < halfRouteMs) reach++;
+    const realMs = (reach * 2) * sampleMs / packed.playbackRate;
+    assert(layout.narrow[flip] <= 0.28, `${layout.name} flips the fin at its narrowest turn`);
+    assert(layout.narrow[flip] <= layout.narrow[(flip - 1 + n) % n], `${layout.name} is narrowest when the mirror flips`);
+    assert(layout.narrow[flip] <= layout.narrow[(flip + 1) % n], `${layout.name} widens again after the mirror flips`);
+    assert(layout.facing[(flip - 1 + n) % n] !== layout.facing[flip], `${layout.name} changes mirror only at the turn`);
+    assert(layout.narrow[(flip - reach - 1 + n) % n] >= fin.narrowFloor - 0.001, `${layout.name} is at least 55 percent wide before the turn`);
+    assert(layout.narrow[(flip + reach + 1) % n] >= fin.narrowFloor - 0.001, `${layout.name} is at least 55 percent wide after the turn`);
+    assert(realMs >= 250 && realMs <= 350, `${layout.name} turn lasts about 300 ms`);
+  }
+  for (let i = 0; i < n; i++) {
+    const nearFlip = flips.some((flip) => {
+      const delta = Math.min((i - flip + n) % n, (flip - i + n) % n);
+      return delta * sampleMs <= halfRouteMs + sampleMs;
+    });
+    if (!nearFlip) assert(layout.narrow[i] >= fin.narrowFloor - 0.001, `${layout.name} keeps the fin at least 55 percent wide`);
+  }
 
   for (const visit of layout.visits) {
     const slot = layout.slots[visit.slot];
@@ -165,9 +190,16 @@ assert(read("components/screensaver/SharkFinOverlay.bs").includes('m.timer.contr
 assert(!overlay.includes("lunge"), "eating motion is removed");
 assert(!read("manifest").toLowerCase().includes("screensaver"), "manifest does not declare a system screensaver");
 assert(overlay.includes("return true"), "the dismiss key does not fall through");
-assert(read("source/static/whatsNew/0.1.36.json").includes("fin"), "What's New mentions the fin overlay");
-assert(read("source/utils/globals.bs").includes("v0.1.0-beta.17 (36)"), "About screen displays build 36");
-assert(read("manifest").includes("build_version=36"), "manifest build version is 36");
+assert(read("source/static/whatsNew/0.1.37.json").includes("fin"), "What's New mentions the fin overlay");
+assert(read("source/utils/globals.bs").includes("v0.1.0-beta.17 (37)"), "About screen displays build 37");
+assert(read("manifest").includes("build_version=37"), "manifest build version is 37");
+assert(read("components/screensaver/SharkFinOverlay.bs").includes("drawHeight * fin.width / fin.height * narrow"), "narrowing changes fin width and leaves height to depth");
+assert(read("components/screensaver/SharkFinOverlay.bs").includes("prevFacing"), "the fin holds one mirror until the narrowest turn sample");
+assert(read("components/screensaver/SharkFinOverlay.xml").includes("finCenterInterp"), "mirroring stays centered on the single fin sprite");
+assert(read("components/screensaver/SharkFinOverlay.bs").includes("delay = i * 48"), "the wake starts at the fin trailing base");
+assert((read("components/screensaver/SharkFinOverlay.xml").match(/uri="pkg:\/images\/screensaver\/fin.png"/g) || []).length === 2, "the overlay draws one fin and its water reflection");
+assert(!existsSync(join(root, "images/screensaver/water-highlight.png")), "the sheet-music water strip is removed");
+assert(existsSync(join(root, "images/screensaver/water-highlight-a.png")), "water highlights come from the generated layers");
 
 function shouldShowIdleOverlay(enabled, idleSeconds, delaySeconds, playbackActive, overlayVisible) {
   if (!enabled || playbackActive || overlayVisible || delaySeconds < 1) return false;
