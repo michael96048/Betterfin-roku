@@ -124,6 +124,11 @@ sub Main (args as dynamic) as void
     device = CreateObject("roDeviceInfo")
     device.setMessagePort(m.port)
     device.EnableScreensaverExitedEvent(true)
+    universalControlName = "roUniversalControlEvent"
+    m.universalControl = CreateObject(universalControlName)
+    if isValid(m.universalControl) then m.universalControl.SetMessagePort(m.port)
+    m.global.addField("lowGeneralMemory", "boolean", false)
+    m.global.lowGeneralMemory = false
     device.EnableAudioGuideChangedEvent(true)
     device.EnableLowGeneralMemoryEvent(true)
     device.EnableCodecCapChangedEvent(true)
@@ -255,6 +260,8 @@ sub Main (args as dynamic) as void
             end if
         else if isNodeEvent(msg, "state")
             onStateEvent(msg)
+        else if type(msg) = "roUniversalControlEvent"
+            m.scene.callFunc("noteSharkFinActivity")
         else if type(msg) = "roDeviceInfoEvent"
             onRoDeviceInfoEvent(msg)
         else if type(msg) = "roAppMemoryMonitorEvent" or type(msg) = "roAppMemoryNotificationEvent"

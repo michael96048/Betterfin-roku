@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="SharkFinOverlay" extends="Group">
+  <interface>
+    <function name="startOverlay" />
+    <function name="stopOverlay" />
+  </interface>
+  <children>
+    <Poster id="ocean" uri="pkg:/images/screensaver/ocean.png" width="1920" height="1080" />
+    <Group id="wakeLayer" />
+    <Group id="titleLayer" />
+    <Label id="nextWatch" text="NEXT WATCH?" visible="false" color="0xFFFFFFFF" />
+    <Group id="letterLayer" />
+    <Group id="rippleLayer" />
+    <Group id="dropLayer" />
+    <Group id="finClip" clippingRect="[0, 0, 280, 98]">
+      <Poster id="fin" uri="pkg:/images/screensaver/betterfin-fin.png" width="280" height="98" />
+    </Group>
+    <Timer id="frameTimer" duration="0.05" repeat="true" />
+  </children>
+</component>

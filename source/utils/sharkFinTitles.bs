@@ -1,0 +1,62 @@
+' Title choices for the in-app fin overlay.
+namespace sharkFinTitles
+    const DISPLAY_COUNT = 12
+
+    function fallback() as object
+        return [
+            "Harbor Lights",
+            "Northbound",
+            "The Quiet Reef",
+            "Evening Tide",
+            "Signal Fire",
+            "Blue Meridian",
+            "Last Ferry",
+            "Open Water",
+            "Cedar Lane",
+            "Midnight Atlas",
+            "Copper Sky",
+            "Second Wind",
+            "Glass Harbor",
+            "Winter Channel",
+            "Amber Shoal",
+            "Distant Pier"
+        ]
+    end function
+
+    function choose(cachedNames as object) as object
+        unique = []
+        seen = {}
+        if isValid(cachedNames)
+            for each name in cachedNames
+                if not isValid(name) then continue for
+                text = name.Trim()
+                if text = "" then continue for
+                key = LCase(text)
+                if seen.DoesExist(key) then continue for
+                seen[key] = true
+                unique.push(text)
+            end for
+        end if
+        if unique.count() = 0 then return fallback()
+        if unique.count() >= DISPLAY_COUNT then return unique
+        for each title in fallback()
+            if unique.count() >= DISPLAY_COUNT then exit for
+            if not seen.DoesExist(LCase(title))
+                unique.push(title)
+                seen[LCase(title)] = true
+            end if
+        end for
+        return unique
+    end function
+
+    function cachedNames() as object
+        names = []
+        index = m.global.searchIndex
+        if isValid(index) and isValid(index.names)
+            for each name in index.names
+                names.push(name)
+            end for
+        end if
+        return choose(names)
+    end function
+end namespace

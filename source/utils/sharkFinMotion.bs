@@ -1,0 +1,204 @@
+' Placement, tilt, and safe-area helpers for the in-app fin overlay.
+namespace sharkFinMotion
+    const SAFE_FRACTION = 0.05
+    const REGION_COLUMNS = 4
+    const REGION_ROWS = 3
+    const TITLE_GAP = 16
+    const GRID_COLUMNS = 4
+    const GRID_ROWS = 4
+
+    function safeInset(size as float) as float
+        return size * SAFE_FRACTION
+    end function
+
+    function maxTitleWidth(screenWidth as float) as float
+        usable = screenWidth - safeInset(screenWidth) * 2
+        return (usable / GRID_COLUMNS) - TITLE_GAP
+    end function
+
+    function knot(ax as float, ay as float, bx as float, by as float) as float
+        dx = bx - ax
+        dy = by - ay
+        distance = Sqr(dx * dx + dy * dy)
+        rooted = Sqr(distance)
+        if rooted < 0.0001 then return 0.0001
+        return rooted
+    end function
+
+    function blend(a as float, b as float, ta as float, tb as float, t as float) as float
+        span = tb - ta
+        if span < 0.0001 then span = 0.0001
+        mix = (t - ta) / span
+        if mix < 0 then mix = 0
+        if mix > 1 then mix = 1
+        return a + (b - a) * mix
+    end function
+
+    function catmullRom(p0 as object, p1 as object, p2 as object, p3 as object, t as float) as object
+        if t < 0 then t = 0
+        if t > 1 then t = 1
+        t0 = 0.0
+        t1 = t0 + knot(p0.x, p0.y, p1.x, p1.y)
+        t2 = t1 + knot(p1.x, p1.y, p2.x, p2.y)
+        t3 = t2 + knot(p2.x, p2.y, p3.x, p3.y)
+        span = t2 - t1
+        if span < 0.0001 then span = 0.0001
+        u = t1 + span * t
+        a1x = blend(p0.x, p1.x, t0, t1, u)
+        a1y = blend(p0.y, p1.y, t0, t1, u)
+        a2x = blend(p1.x, p2.x, t1, t2, u)
+        a2y = blend(p1.y, p2.y, t1, t2, u)
+        a3x = blend(p2.x, p3.x, t2, t3, u)
+        a3y = blend(p2.y, p3.y, t2, t3, u)
+        b1x = blend(a1x, a2x, t0, t2, u)
+        b1y = blend(a1y, a2y, t0, t2, u)
+        b2x = blend(a2x, a3x, t1, t3, u)
+        b2y = blend(a2y, a3y, t1, t3, u)
+        return { x: blend(b1x, b2x, t1, t2, u), y: blend(b1y, b2y, t1, t2, u) }
+    end function
+
+    function regionCenters(width as float, height as float) as object
+        left = safeInset(width)
+        top = safeInset(height)
+        usableW = width - left * 2
+        usableH = height - top * 2
+        centers = []
+        for row = 0 to REGION_ROWS - 1
+            for column = 0 to REGION_COLUMNS - 1
+                centers.push({
+                    x: left + usableW * (column + 0.5) / REGION_COLUMNS,
+                    y: top + usableH * (row + 0.5) / REGION_ROWS
+                })
+            end for
+        end for
+        return centers
+    end function
+
+    function regionIndex(x as float, y as float, width as float, height as float) as integer
+        left = safeInset(width)
+        top = safeInset(height)
+        usableW = width - left * 2
+        usableH = height - top * 2
+        if usableW < 1 then usableW = 1
+        if usableH < 1 then usableH = 1
+        column = Int(((x - left) / usableW) * REGION_COLUMNS)
+        row = Int(((y - top) / usableH) * REGION_ROWS)
+        if column < 0 then column = 0
+        if column > REGION_COLUMNS - 1 then column = REGION_COLUMNS - 1
+        if row < 0 then row = 0
+        if row > REGION_ROWS - 1 then row = REGION_ROWS - 1
+        return row * REGION_COLUMNS + column
+    end function
+
+    function overlaps(a as object, b as object) as boolean
+        separated = a.x + a.width + TITLE_GAP <= b.x or b.x + b.width + TITLE_GAP <= a.x or a.y + a.height + TITLE_GAP <= b.y or b.y + b.height + TITLE_GAP <= a.y
+        return not separated
+    end function
+
+    function insideSafeArea(slot as object, screenWidth as float, screenHeight as float) as boolean
+        left = safeInset(screenWidth)
+        top = safeInset(screenHeight)
+        return slot.x >= left and slot.y >= top and slot.x + slot.width <= screenWidth - left and slot.y + slot.height <= screenHeight - top
+    end function
+
+    function tiltDegrees(dx as float, dy as float) as float
+        if dx = 0 and dy = 0 then return 0
+        slope = Atn(dy / Abs(dx)) * 57.2957795
+        if slope > 16 then slope = 16
+        if slope < -16 then slope = -16
+        if dx < 0 then return -slope
+        return slope
+    end function
+
+    function rotatedHalfExtents(finWidth as float, finHeight as float, tilt as float) as object
+        radians = tilt / 57.2957795
+        cosine = Abs(Cos(radians))
+        sine = Abs(Sin(radians))
+        return {
+            halfWidth: (finWidth * cosine + finHeight * sine) / 2,
+            halfHeight: (finWidth * sine + finHeight * cosine) / 2
+        }
+    end function
+
+    function clampFinCenter(x as float, y as float, finWidth as float, finHeight as float, screenWidth as float, screenHeight as float, tilt as float) as object
+        extents = rotatedHalfExtents(finWidth, finHeight, tilt)
+        left = safeInset(screenWidth) + extents.halfWidth
+        top = safeInset(screenHeight) + extents.halfHeight
+        right = screenWidth - safeInset(screenWidth) - extents.halfWidth
+        bottom = screenHeight - safeInset(screenHeight) - extents.halfHeight
+        if right < left then right = left
+        if bottom < top then bottom = top
+        if x < left then x = left
+        if x > right then x = right
+        if y < top then y = top
+        if y > bottom then y = bottom
+        return { x: x, y: y }
+    end function
+
+    function finFullyVisible(x as float, y as float, finWidth as float, finHeight as float, screenWidth as float, screenHeight as float, tilt as float) as boolean
+        extents = rotatedHalfExtents(finWidth, finHeight, tilt)
+        left = safeInset(screenWidth)
+        top = safeInset(screenHeight)
+        return x - extents.halfWidth >= left - 0.5 and y - extents.halfHeight >= top - 0.5 and x + extents.halfWidth <= screenWidth - left + 0.5 and y + extents.halfHeight <= screenHeight - top + 0.5
+    end function
+
+    function ellipsize(text as string, maxWidth as float, charWidth as float) as string
+        if Len(text) * charWidth <= maxWidth then return text
+        candidate = text
+        while Len(candidate) > 1
+            candidate = Left(candidate, Len(candidate) - 1).Trim()
+            fitted = candidate + "..."
+            if Len(fitted) * charWidth <= maxWidth then return fitted
+        end while
+        return "..."
+    end function
+
+    function placeTitle(id as integer, text as string, width as float, height as float, screenWidth as float, screenHeight as float, occupied as object) as object
+        left = safeInset(screenWidth)
+        top = safeInset(screenHeight)
+        usableW = screenWidth - left * 2
+        usableH = screenHeight - top * 2
+        maxX = screenWidth - left - width
+        maxY = screenHeight - top - height
+        if maxX < left or maxY < top then return invalid
+
+        for row = 0 to GRID_ROWS - 1
+            for column = 0 to GRID_COLUMNS - 1
+                cellX = left + usableW * (column + 0.5) / GRID_COLUMNS
+                cellY = top + usableH * (row + 0.5) / GRID_ROWS
+                x = cellX - width / 2
+                y = cellY - height / 2
+                if x < left then x = left
+                if x > maxX then x = maxX
+                if y < top then y = top
+                if y > maxY then y = maxY
+                slot = { id: id, text: text, x: x, y: y, width: width, height: height, source: text }
+                if insideSafeArea(slot, screenWidth, screenHeight)
+                    blocked = false
+                    for each other in occupied
+                        if overlaps(slot, other)
+                            blocked = true
+                            exit for
+                        end if
+                    end for
+                    if not blocked then return slot
+                end if
+            end for
+        end for
+        return invalid
+    end function
+
+    function shouldShowIdleOverlay(enabled as boolean, idleSeconds as integer, delaySeconds as integer, playbackActive as boolean, overlayVisible as boolean) as boolean
+        if not enabled then return false
+        if playbackActive then return false
+        if overlayVisible then return false
+        if delaySeconds < 1 then return false
+        return idleSeconds >= delaySeconds
+    end function
+
+    function playbackIsActive(sceneName as string, audioState as string) as boolean
+        if sceneName = "VideoPlayerView" or sceneName = "AudioPlayerView" then return true
+        state = LCase(audioState)
+        return state = "playing" or state = "paused" or state = "buffering"
+    end function
+end namespace

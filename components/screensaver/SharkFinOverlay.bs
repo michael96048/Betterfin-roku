@@ -1,0 +1,469 @@
+import "pkg:/source/utils/misc.bs"
+import "pkg:/source/utils/sharkFinMotion.bs"
+import "pkg:/source/utils/sharkFinTitles.bs"
+
+sub init()
+    m.top.visible = false
+    m.screenWidth = 1920.0
+    m.screenHeight = 1080.0
+    m.finWidth = 280.0
+    m.finHeight = 98.0
+    m.titlePool = []
+    m.letterPool = []
+    m.wakePool = []
+    m.ripplePool = []
+    m.dropPool = []
+    m.timer = m.top.findNode("frameTimer")
+    m.timer.observeField("fire", "onFrame")
+    m.finClip = m.top.findNode("finClip")
+    m.fin = m.top.findNode("fin")
+    m.nextWatch = m.top.findNode("nextWatch")
+    buildPools()
+end sub
+
+sub buildPools()
+    titleLayer = m.top.findNode("titleLayer")
+    for i = 0 to 11
+        label = CreateObject("roSGNode", "Label")
+        label.color = "0xD7E6F5FF"
+        label.visible = false
+        titleLayer.appendChild(label)
+        m.titlePool.push(label)
+    end for
+
+    letterLayer = m.top.findNode("letterLayer")
+    for i = 0 to 39
+        label = CreateObject("roSGNode", "Label")
+        label.color = "0xD7E6F5FF"
+        label.visible = false
+        letterLayer.appendChild(label)
+        m.letterPool.push(label)
+    end for
+
+    wakeLayer = m.top.findNode("wakeLayer")
+    for i = 0 to 15
+        dot = CreateObject("roSGNode", "Poster")
+        dot.uri = "pkg:/images/screensaver/ripple.png"
+        dot.width = 18
+        dot.height = 8
+        dot.visible = false
+        wakeLayer.appendChild(dot)
+        m.wakePool.push(dot)
+    end for
+
+    rippleLayer = m.top.findNode("rippleLayer")
+    for i = 0 to 2
+        ring = CreateObject("roSGNode", "Poster")
+        ring.uri = "pkg:/images/screensaver/ripple.png"
+        ring.visible = false
+        rippleLayer.appendChild(ring)
+        m.ripplePool.push(ring)
+    end for
+
+    dropLayer = m.top.findNode("dropLayer")
+    for i = 0 to 9
+        drop = CreateObject("roSGNode", "Poster")
+        drop.uri = "pkg:/images/screensaver/ripple.png"
+        drop.width = 8
+        drop.height = 8
+        drop.visible = false
+        dropLayer.appendChild(drop)
+        m.dropPool.push(drop)
+    end for
+end sub
+
+sub startOverlay()
+    m.lowMemory = chainLookupReturn(m.global, "lowGeneralMemory", false) = true
+    m.titles = []
+    m.letters = []
+    m.drops = []
+    m.wake = []
+    m.visited = {}
+    m.deck = sharkFinTitles.cachedNames()
+    m.deckIndex = 0
+    m.nextId = 1
+    m.phase = "swim"
+    m.phaseTime = 0.0
+    m.pendingAt = -1.0
+    m.pendingTitle = ""
+    m.targetId = -1
+    m.dip = 0.0
+    m.ripple = 0.0
+    m.finTilt = 0.0
+    m.facingRight = true
+    m.regions = sharkFinMotion.regionCenters(m.screenWidth, m.screenHeight)
+    m.regionOrder = shuffledRegions()
+    m.regionCursor = 0
+    for i = 0 to sharkFinTitles.DISPLAY_COUNT - 1
+        placeNextTitle()
+    end for
+    start = sharkFinMotion.clampFinCenter(m.screenWidth * 0.5, m.screenHeight * 0.5, m.finWidth, m.finHeight, m.screenWidth, m.screenHeight, 0)
+    m.finX = start.x
+    m.finY = start.y
+    beginHunt()
+    m.top.visible = true
+    m.top.setFocus(true)
+    m.timer.control = "start"
+    renderFrame()
+end sub
+
+sub stopOverlay()
+    m.timer.control = "stop"
+    m.top.visible = false
+    hidePool(m.titlePool)
+    hidePool(m.letterPool)
+    hidePool(m.wakePool)
+    hidePool(m.ripplePool)
+    hidePool(m.dropPool)
+    m.nextWatch.visible = false
+    m.titles = []
+    m.letters = []
+    m.drops = []
+    m.wake = []
+end sub
+
+sub hidePool(pool as object)
+    for each node in pool
+        node.visible = false
+    end for
+end sub
+
+function shuffledRegions() as object
+    order = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    for i = 11 to 1 step -1
+        j = Rnd(i + 1) - 1
+        swap = order[i]
+        order[i] = order[j]
+        order[j] = swap
+    end for
+    return order
+end function
+
+function visibleSources() as object
+    seen = {}
+    for each slot in m.titles
+        seen[LCase(slot.source)] = true
+    end for
+    return seen
+end function
+
+function nextTitle() as string
+    if m.deck.count() = 0 then m.deck = sharkFinTitles.fallback()
+    seen = visibleSources()
+    for pass = 0 to 1
+        for i = 0 to m.deck.count() - 1
+            index = (m.deckIndex + i) mod m.deck.count()
+            title = m.deck[index]
+            if not seen.DoesExist(LCase(title))
+                m.deckIndex = index + 1
+                return title
+            end if
+        end for
+        m.deckIndex = 0
+    end for
+    return ""
+end function
+
+sub placeNextTitle()
+    raw = nextTitle()
+    if raw = "" then return
+    fitted = sharkFinMotion.ellipsize(raw, sharkFinMotion.maxTitleWidth(m.screenWidth), 14.0)
+    width = Len(fitted) * 14.0
+    height = 36.0
+    slot = sharkFinMotion.placeTitle(m.nextId, fitted, width, height, m.screenWidth, m.screenHeight, m.titles)
+    if not isValid(slot) then return
+    slot.source = raw
+    m.nextId = m.nextId + 1
+    m.titles.push(slot)
+end sub
+
+sub beginHunt()
+    if m.titles.count() = 0 then return
+    if m.regionCursor >= m.regionOrder.count()
+        m.regionOrder = shuffledRegions()
+        m.regionCursor = 0
+    end if
+    region = m.regions[m.regionOrder[m.regionCursor]]
+    m.regionCursor = m.regionCursor + 1
+    best = m.titles[0]
+    bestDist = 99999999.0
+    for each slot in m.titles
+        cx = slot.x + slot.width / 2
+        cy = slot.y + slot.height / 2
+        dx = cx - region.x
+        dy = cy - region.y
+        dist = dx * dx + dy * dy
+        if dist < bestDist
+            bestDist = dist
+            best = slot
+        end if
+    end for
+    m.targetId = best.id
+    finish = sharkFinMotion.clampFinCenter(best.x + best.width / 2, best.y + best.height / 2, m.finWidth, m.finHeight, m.screenWidth, m.screenHeight, m.finTilt)
+    start = { x: m.finX, y: m.finY }
+    mid = { x: (start.x + finish.x) / 2, y: (start.y + finish.y) / 2 - m.screenHeight * 0.06 }
+    m.path = [
+        { x: start.x - (finish.x - start.x) * 0.15, y: start.y },
+        start,
+        mid,
+        finish,
+        { x: finish.x + (finish.x - start.x) * 0.15, y: finish.y }
+    ]
+    m.phase = "swim"
+    m.phaseTime = 0.0
+    m.showNextWatch = false
+    m.dip = 0.0
+end sub
+
+function pointOnPath(t as float) as object
+    segments = m.path.count() - 3
+    if segments <= 0 then return { x: m.finX, y: m.finY }
+    if t > 0.999 then t = 0.999
+    scaled = t * segments
+    index = Int(scaled)
+    if index > segments - 1 then index = segments - 1
+    localT = scaled - index
+    return sharkFinMotion.catmullRom(m.path[index], m.path[index + 1], m.path[index + 2], m.path[index + 3], localT)
+end function
+
+sub moveFin(point as object, ahead as object)
+    dx = ahead.x - point.x
+    dy = ahead.y - point.y
+    if dx * dx + dy * dy > 0.4
+        m.facingRight = dx >= 0
+        m.finTilt = sharkFinMotion.tiltDegrees(dx, dy)
+    end if
+    clamped = sharkFinMotion.clampFinCenter(point.x, point.y, m.finWidth, m.finHeight, m.screenWidth, m.screenHeight, m.finTilt)
+    m.finX = clamped.x
+    m.finY = clamped.y
+    m.wake.push(clamped)
+    if m.wake.count() > 16 then m.wake.shift()
+    region = sharkFinMotion.regionIndex(m.finX, m.finY, m.screenWidth, m.screenHeight)
+    m.visited[StrI(region).Trim()] = true
+end sub
+
+sub onFrame()
+    dt = 0.05
+    m.phaseTime = m.phaseTime + dt
+    if m.phase = "swim"
+        traveled = m.phaseTime / 2.4
+        if traveled > 1 then traveled = 1
+        point = pointOnPath(traveled)
+        aheadT = traveled + 0.02
+        if aheadT > 1 then aheadT = 1
+        moveFin(point, pointOnPath(aheadT))
+        m.showNextWatch = traveled > 0.72
+        if traveled >= 1
+            m.phase = "lunge"
+            m.phaseTime = 0.0
+        end if
+    else if m.phase = "lunge"
+        target = titleById(m.targetId)
+        if isValid(target)
+            dip = m.phaseTime / 0.45
+            if dip > 1 then dip = 1
+            center = sharkFinMotion.clampFinCenter(target.x + target.width / 2, target.y + target.height / 2 + dip * m.finHeight * 0.18, m.finWidth, m.finHeight, m.screenWidth, m.screenHeight, m.finTilt)
+            m.finX = center.x
+            m.finY = center.y
+            m.dip = dip * 0.45
+        end if
+        if m.phaseTime >= 0.45
+            breakTarget()
+            m.phase = "splash"
+            m.phaseTime = 0.0
+            m.ripple = 0.0
+        end if
+    else if m.phase = "splash"
+        m.ripple = m.phaseTime / 0.9
+        if m.ripple > 1 then m.ripple = 1
+        remain = 1 - (m.phaseTime / 0.35)
+        if remain < 0 then remain = 0
+        m.dip = remain * 0.45
+        if m.phaseTime >= 1.15
+            m.dip = 0.0
+            beginHunt()
+        end if
+    end if
+
+    stepLetters(dt)
+    stepDrops(dt)
+    if m.pendingAt >= 0
+        m.pendingAt = m.pendingAt - dt
+        if m.pendingAt <= 0
+            m.pendingAt = -1
+            placeNextTitle()
+        end if
+    end if
+    renderFrame()
+end sub
+
+function titleById(id as integer) as object
+    for each slot in m.titles
+        if slot.id = id then return slot
+    end for
+    return invalid
+end function
+
+sub breakTarget()
+    target = titleById(m.targetId)
+    if not isValid(target) then return
+    remaining = []
+    for each slot in m.titles
+        if slot.id <> target.id then remaining.push(slot)
+    end for
+    m.titles = remaining
+    m.splashX = target.x + target.width / 2
+    m.splashY = target.y + target.height / 2
+    if m.lowMemory
+        m.letters.push({ text: target.text, x: target.x, y: target.y, vx: 0.0, vy: 40.0, alpha: 1.0, whole: true })
+    else
+        cursor = target.x
+        for i = 1 to Len(target.text)
+            glyph = Mid(target.text, i, 1)
+            m.letters.push({
+                text: glyph,
+                x: cursor,
+                y: target.y,
+                vx: (Rnd(0) - 0.5) * 180,
+                vy: -40 - Rnd(0) * 80,
+                alpha: 1.0,
+                whole: false
+            })
+            cursor = cursor + 14
+        end for
+    end if
+    for i = 0 to 9
+        m.drops.push({
+            x: m.splashX,
+            y: m.splashY,
+            vx: (Rnd(0) - 0.5) * 220,
+            vy: -120 - Rnd(0) * 140,
+            alpha: 1.0
+        })
+    end for
+    m.pendingTitle = nextTitle()
+    m.pendingAt = 1.0
+    m.showNextWatch = false
+    m.targetId = -1
+end sub
+
+sub stepLetters(dt as float)
+    kept = []
+    for each letter in m.letters
+        letter.vy = letter.vy + 220 * dt
+        letter.x = letter.x + letter.vx * dt
+        letter.y = letter.y + letter.vy * dt
+        letter.alpha = letter.alpha - dt * 0.7
+        if letter.alpha > 0 and letter.y <= m.screenHeight then kept.push(letter)
+    end for
+    m.letters = kept
+end sub
+
+sub stepDrops(dt as float)
+    kept = []
+    for each drop in m.drops
+        drop.vy = drop.vy + 380 * dt
+        drop.x = drop.x + drop.vx * dt
+        drop.y = drop.y + drop.vy * dt
+        drop.alpha = drop.alpha - dt * 0.9
+        if drop.alpha > 0 then kept.push(drop)
+    end for
+    m.drops = kept
+end sub
+
+sub renderFrame()
+    for i = 0 to m.titlePool.count() - 1
+        label = m.titlePool[i]
+        if i < m.titles.count()
+            slot = m.titles[i]
+            label.text = slot.text
+            label.translation = [slot.x, slot.y]
+            label.visible = true
+            if slot.id = m.targetId
+                label.color = "0xFFFFFFFF"
+            else
+                label.color = "0xD7E6F5FF"
+            end if
+        else
+            label.visible = false
+        end if
+    end for
+
+    target = titleById(m.targetId)
+    if m.showNextWatch and isValid(target)
+        m.nextWatch.visible = true
+        m.nextWatch.translation = [target.x, target.y - 28]
+    else
+        m.nextWatch.visible = false
+    end if
+
+    for i = 0 to m.letterPool.count() - 1
+        label = m.letterPool[i]
+        if i < m.letters.count()
+            letter = m.letters[i]
+            label.text = letter.text
+            label.translation = [letter.x, letter.y]
+            label.opacity = letter.alpha
+            label.visible = true
+        else
+            label.visible = false
+        end if
+    end for
+
+    for i = 0 to m.wakePool.count() - 1
+        dot = m.wakePool[i]
+        if i < m.wake.count()
+            point = m.wake[i]
+            dot.translation = [point.x - 9, point.y + 14]
+            dot.opacity = (i + 1) / m.wake.count() * 0.28
+            dot.visible = true
+        else
+            dot.visible = false
+        end if
+    end for
+
+    for i = 0 to m.ripplePool.count() - 1
+        ring = m.ripplePool[i]
+        if m.ripple > 0
+            size = 36 + m.ripple * (80 + i * 56)
+            ring.width = size
+            ring.height = size * 0.35
+            ring.translation = [m.splashX - size / 2, m.splashY - size * 0.18]
+            ring.opacity = (1 - m.ripple) * 0.7
+            ring.visible = true
+        else
+            ring.visible = false
+        end if
+    end for
+
+    for i = 0 to m.dropPool.count() - 1
+        dropNode = m.dropPool[i]
+        if i < m.drops.count()
+            drop = m.drops[i]
+            dropNode.translation = [drop.x, drop.y]
+            dropNode.opacity = drop.alpha
+            dropNode.visible = true
+        else
+            dropNode.visible = false
+        end if
+    end for
+
+    visibleHeight = m.finHeight * (1 - m.dip)
+    m.finClip.clippingRect = [0, 0, m.finWidth, visibleHeight]
+    m.finClip.translation = [m.finX - m.finWidth / 2, m.finY - m.finHeight / 2]
+    m.fin.scaleRotateCenter = [m.finWidth / 2, m.finHeight / 2]
+    if m.facingRight
+        m.fin.scale = [1, 1]
+    else
+        m.fin.scale = [-1, 1]
+    end if
+    m.fin.rotation = m.finTilt
+end sub
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    if not m.top.visible then return false
+    if press
+        m.top.getScene().callFunc("dismissSharkFinOverlay")
+    end if
+    return true
+end function

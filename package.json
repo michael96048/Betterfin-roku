@@ -18,7 +18,7 @@
   "scripts": {
     "build": "node scripts/write-build-stamp.mjs && npx rimraf build/ out/ && npx bsc --project bsconfig.json",
     "lint": "npx bslint --project bsconfig.json",
-    "test": "node tests/run-show-shuffle-tests.mjs && node tests/run-bulk2-tests.mjs",
+    "test": "node tests/run-show-shuffle-tests.mjs && node tests/run-bulk2-tests.mjs && node tests/run-shark-fin-tests.mjs",
     "package": "npm run build && npx rimraf betterfin-roku.zip && cd build/staging && zip -9 -r ../../betterfin-roku.zip . -x '*.map'"
   },
   "repository": {

@@ -1644,6 +1644,7 @@ sub onRoDeviceInfoEvent(msg)
     event = msg.GetInfo()
 
     if event.exitedScreensaver = true
+        m.scene.callFunc("dismissSharkFinOverlay")
         searchIndex.maybeSync("resume")
         group = m.global.sceneManager.callFunc("getActiveScene")
         if isValid(group)
@@ -1666,6 +1667,9 @@ sub onRoDeviceInfoEvent(msg)
 
     if isValid(event.generalMemoryLevel)
         print "event.generalMemoryLevel = ", event.generalMemoryLevel
+        if LCase(event.generalMemoryLevel) = "low"
+            m.global.lowGeneralMemory = true
+        end if
         trimInMemoryCaches()
         return
     end if

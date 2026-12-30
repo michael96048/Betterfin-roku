@@ -1,10 +1,92 @@
 import "pkg:/source/enums/ColorPalette.bs"
 import "pkg:/source/enums/KeyCode.bs"
 import "pkg:/source/utils/misc.bs"
+import "pkg:/source/utils/sharkFinMotion.bs"
 
 sub init()
     m.top.backgroundURI = ""
     m.spinner = m.top.findNode("spinner")
+    m.sharkFinOverlay = m.top.findNode("sharkFinOverlay")
+    m.sharkFinIdleTimer = m.top.findNode("sharkFinIdleTimer")
+    m.sharkFinPlaybackTimer = m.top.findNode("sharkFinPlaybackTimer")
+    m.sharkFinIdleTimer.observeField("fire", "onSharkFinIdle")
+    m.sharkFinPlaybackTimer.observeField("fire", "onSharkFinPlaybackTick")
+    m.sharkFinWasPlaying = false
+    m.sharkFinPlaybackTimer.control = "start"
+    noteSharkFinActivity()
+end sub
+
+function sharkFinEnabled() as boolean
+    return toBool(chainLookupReturn(m.global.session, "user.settings.`ui.sharkFinScreensaver`", "true"), true)
+end function
+
+function sharkFinDelaySeconds() as integer
+    raw = chainLookupReturn(m.global.session, "user.settings.`ui.sharkFinScreensaverDelay`", "2")
+    minutes = Int(Val(raw))
+    if minutes < 1 then minutes = 2
+    return minutes * 60
+end function
+
+function sharkFinPlaybackActive() as boolean
+    sceneName = ""
+    if isValid(m.global.sceneManager)
+        active = m.global.sceneManager.callFunc("getActiveScene")
+        if isValid(active) then sceneName = active.subtype()
+    end if
+    audioState = ""
+    if isValid(m.global.audioPlayer) and isValid(m.global.audioPlayer.state)
+        audioState = m.global.audioPlayer.state
+    end if
+    return sharkFinMotion.playbackIsActive(sceneName, audioState)
+end function
+
+sub noteSharkFinActivity()
+    if not isValid(m.sharkFinIdleTimer) then return
+    m.sharkFinIdleTimer.control = "stop"
+    if not sharkFinEnabled() then return
+    m.sharkFinIdleTimer.duration = sharkFinDelaySeconds()
+    m.sharkFinIdleTimer.control = "start"
+end sub
+
+sub dismissSharkFinOverlay()
+    if isValid(m.sharkFinOverlay) and m.sharkFinOverlay.visible
+        m.sharkFinOverlay.callFunc("stopOverlay")
+    end if
+    noteSharkFinActivity()
+    active = invalid
+    if isValid(m.global.sceneManager)
+        active = m.global.sceneManager.callFunc("getActiveScene")
+    end if
+    if isValid(active)
+        if isValid(active.lastFocus)
+            active.lastFocus.setFocus(true)
+        else
+            active.setFocus(true)
+        end if
+    end if
+end sub
+
+sub onSharkFinIdle()
+    if not sharkFinMotion.shouldShowIdleOverlay(sharkFinEnabled(), sharkFinDelaySeconds(), sharkFinDelaySeconds(), sharkFinPlaybackActive(), m.sharkFinOverlay.visible)
+        noteSharkFinActivity()
+        return
+    end if
+    if isValid(m.top.dialog)
+        noteSharkFinActivity()
+        return
+    end if
+    m.sharkFinOverlay.callFunc("startOverlay")
+end sub
+
+sub onSharkFinPlaybackTick()
+    playing = sharkFinPlaybackActive()
+    if playing
+        if m.sharkFinOverlay.visible then m.sharkFinOverlay.callFunc("stopOverlay")
+        m.sharkFinIdleTimer.control = "stop"
+    else if m.sharkFinWasPlaying
+        noteSharkFinActivity()
+    end if
+    m.sharkFinWasPlaying = playing
 end sub
 
 ' Triggered when the isLoading boolean component field is changed
@@ -44,6 +126,12 @@ sub disableRemoteChanged()
 end sub
 
 function onKeyEvent(key as string, press as boolean) as boolean
+    if isValid(m.sharkFinOverlay) and m.sharkFinOverlay.visible
+        if press then dismissSharkFinOverlay()
+        return true
+    end if
+
+    if press then noteSharkFinActivity()
     if not press then return false
 
     if key = "back"
