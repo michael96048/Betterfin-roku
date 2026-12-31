@@ -1,6 +1,7 @@
 import { readFileSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { spawnSync } from "node:child_process";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -40,15 +41,28 @@ const overlay = read("components/screensaver/SharkFinOverlay.bs");
 const overlayXml = read("components/screensaver/SharkFinOverlay.xml");
 
 assert(existsSync(join(root, "images/screensaver/app-icon.png")), "the screensaver uses the resized chrome horizon fin icon");
-assert(overlayXml.includes('uri="pkg:/images/screensaver/app-icon.png"'), "the overlay poster is the app icon");
+assert(existsSync(join(root, "images/screensaver/app-icon-left.png")), "the screensaver ships a mirrored copy of the same icon");
+assert(overlayXml.includes('uri="pkg:/images/screensaver/app-icon.png"'), "the overlay poster starts on the right-facing app icon");
 assert((overlayXml.match(/<Poster /g) || []).length === 1, "the screensaver draws one poster");
 assert(overlayXml.includes('<Timer id="motionTimer"'), "motion is driven by one timer");
 assert(!overlay.includes("assignTitles"), "the screensaver does not assign titles");
 assert(!overlay.includes("sharkFinTitles"), "the screensaver does not read the title cache");
-assert(!overlay.includes("fin-left.png"), "the overlay does not load a second fin image");
-assert(!existsSync(join(root, "images/screensaver/fin-left.png")), "the duplicated left-facing fin image is absent");
-assert(overlay.includes("m.icon.scale = [-1, 1]"), "a leftward glide flips the icon with scale x = -1");
-assert(overlayXml.includes("scaleRotateCenter=\"[140, 57]\""), "the icon flip is centered on the poster");
+assert(!overlay.includes("scale = [-1, 1]"), "the overlay does not flip the icon with a negative scale");
+assert(overlay.includes('m.icon.uri = "pkg:/images/screensaver/app-icon-left.png"'), "a leftward glide swaps the poster to the mirrored icon uri");
+assert(overlay.includes('m.icon.uri = "pkg:/images/screensaver/app-icon.png"'), "a rightward glide swaps the poster back to the right-facing icon uri");
+const flipCheck = spawnSync("python3", ["-c", `
+from PIL import Image
+right = Image.open("images/screensaver/app-icon.png")
+left = Image.open("images/screensaver/app-icon-left.png")
+assert right.size == left.size
+w, h = right.size
+rp, lp = right.load(), left.load()
+for y in range(h):
+    for x in range(w):
+        if rp[x, y] != lp[w - 1 - x, y]:
+            raise SystemExit("left icon is not a pixel flip of the right icon")
+`], { cwd: root, encoding: "utf8" });
+assert(flipCheck.status === 0, "the left icon is the right icon flipped pixel-for-pixel");
 assert(overlay.includes('m.timer.control = "stop"'), "hiding the overlay stops its timer");
 assert(overlay.includes("return true"), "the dismiss key is consumed");
 assert(!read("manifest").toLowerCase().includes("screensaver"), "manifest does not declare a system screensaver");
@@ -60,7 +74,7 @@ let state = { x: 1600, y: 400, vx: 220, vy: 150 };
 for (let i = 0; i < 40; i++) state = bounce(state, 0.033);
 assert(state.x <= 1640 && state.x >= 0, "the icon stays inside the horizontal screen bounds");
 assert(state.vx < 0, "hitting the right edge reverses horizontal travel");
-assert(state.vx < 0 ? -1 : 1, "leftward travel uses the mirrored scale");
+assert(state.vx < 0, "leftward travel uses the mirrored icon uri");
 
 state = { x: 10, y: 10, vx: -220, vy: -150 };
 state = bounce(state, 0.2);

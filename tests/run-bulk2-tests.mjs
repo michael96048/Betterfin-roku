@@ -497,8 +497,8 @@ assert(!seriesDetailsSource.includes("watchState."), "Series details route watch
 
 assert(read("manifest").includes("major_version=0"), "manifest major version is 0");
 assert(read("manifest").includes("minor_version=9"), "manifest minor version is 9");
-assert(read("manifest").includes("build_version=43"), "manifest build version is 43");
-assert(read("source/utils/globals.bs").includes('0.9.0 (43)'), "About screen displays 0.9.0 build 43");
+assert(read("manifest").includes("build_version=44"), "manifest build version is 44");
+assert(read("source/utils/globals.bs").includes('0.9.0 (44)'), "About screen displays 0.9.0 build 44");
 assert(!read("source/utils/globals.bs").includes("beta"), "About screen no longer shows a beta version");
 assert(read("settings/settings.json").includes(`"settingName": "playback.autoQuality",
             "type": "bool",
@@ -1513,6 +1513,7 @@ assert(read("components/search/SearchTask.bs").includes("search "), "search prin
 assert(read("components/search/SearchTask.bs").includes("publishSearchResults(localItems, requestId, true)"), "local search publishes without waiting for the server");
 assert(read("source/static/whatsNew/0.9.42.json").includes("build 42"), "What's New includes the build 42 search and screensaver fixes");
 assert(read("source/static/whatsNew/0.9.43.json").includes("build 43"), "What's New includes the build 43 Parents Guide simplification");
+assert(read("source/static/whatsNew/0.9.44.json").includes("build 44"), "What's New includes the build 44 screensaver direction fix");
 assert(!read("components/screensaver/SharkFinOverlay.bs").includes("sharkFinTitles"), "the idle overlay does not read the title cache");
 assert(read("components/search/SearchResults.bs").includes('tr("No Results Found")'), "an empty finished search shows No Results Found");
 

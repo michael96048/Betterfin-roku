@@ -2,6 +2,7 @@
 
 ## 0.9.0 (release candidate 1)
 
+- Build 44 faces the idle app icon the way it moves by showing a mirrored copy of the same icon when it glides left.
 - Build 43 simplifies Parents Guide and replaces the idle screen with the app icon bouncing on a dark background. Parents Guide shows only the rating and guide details that are present, keeps the phone QR code when the title has an IMDb id, and says No parents guide available for this title when there is no IMDb id.
 - Build 42 makes a short search return quickly, starts the server search at the same time, and keeps a fresh title cache. The idle fin waits 5 minutes, resets on every key press, and faces the direction it swims.
 - Build 41 shows search results from the title cache or the server, and the idle fin faces the direction it swims.

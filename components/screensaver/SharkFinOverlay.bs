@@ -12,6 +12,7 @@ sub init()
     m.y = 420.0
     m.vx = 220.0
     m.vy = 150.0
+    m.facingLeft = false
 end sub
 
 sub startOverlay()
@@ -55,11 +56,16 @@ end sub
 sub placeIcon()
     if not isValid(m.icon) then return
     m.icon.translation = [m.x, m.y]
-    ' The chrome fin points right. Flip the same poster when it travels left.
-    if m.vx < 0
-        m.icon.scale = [-1, 1]
-    else
-        m.icon.scale = [1, 1]
+    ' The chrome fin points right. This device does not draw a negative scale,
+    ' so a leftward glide swaps in the pre-mirrored copy of the same icon.
+    facingLeft = m.vx < 0
+    if facingLeft <> m.facingLeft
+        m.facingLeft = facingLeft
+        if facingLeft
+            m.icon.uri = "pkg:/images/screensaver/app-icon-left.png"
+        else
+            m.icon.uri = "pkg:/images/screensaver/app-icon.png"
+        end if
     end if
 end sub
 
