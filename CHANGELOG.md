@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.11
+
+- Build 55 is version 0.9.11. MKV remux starts at or before the saved position, stereo AAC is copied, and details artwork refreshes when the item changes.
+
 ## 0.9.10
 
 - Build 54 is version 0.9.10. DirectPlay MKV is remuxed so resume and seeking work, and the next queued episode keeps its own saved position.

@@ -1,0 +1,6 @@
+[
+  {
+    "description": "Betterfin 0.9.11 build 55 starts remuxed MKV resume at or before the saved position, copies stereo AAC, and refreshes details artwork when the item changes.",
+    "author": "Betterfin"
+  }
+]

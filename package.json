@@ -1,7 +1,7 @@
 {
   "name": "betterfin-roku",
   "type": "module",
-  "version": "0.9.10",
+  "version": "0.9.11",
   "description": "Independent Roku client for Jellyfin media servers",
   "dependencies": {
     "@rokucommunity/bslib": "0.1.1",

@@ -255,6 +255,14 @@ end sub
 ' setBackdropImage: If item has a backdrop image, use it as the background for the view
 '
 ' @param {object} itemData - meta data for current item
+sub clearDetailsArtwork()
+    movieLogo = m.top.findNode("movieLogo")
+    if isValid(movieLogo) then movieLogo.uri = ""
+    movieBackdrop = m.top.findNode("movieBackdrop")
+    if isValid(movieBackdrop) then movieBackdrop.uri = ""
+    m.top.logoImageURI = ""
+end sub
+
 sub setBackdropImage(itemData as object)
     ' Create a blank background so the user's background image doesn't bleed over
     movieBackground = m.top.findNode("movieBackground")
@@ -375,6 +383,7 @@ sub itemContentChanged()
 
     itemData = item.json
     m.top.id = itemData.id
+    clearDetailsArtwork()
     ' -1 means playback has not chosen a start position yet. 0 is an explicit start from the beginning.
     item.startingPoint = -1
     updateCamWarningBanner(itemData)
@@ -402,6 +411,9 @@ sub itemContentChanged()
 
     setBackdropImage(itemData)
     setLogoImage(itemData)
+    if LCase(itemData.type) = VideoType.EPISODE or LCase(itemData.type) = VideoType.SERIES
+        m.top.logoImageURI = ItemImageURL(itemData, ImageType.LOGO, imageSizes.LOGO)
+    end if
 
     ' Set default video source if user hasn't selected one yet
     if m.top.selectedVideoStreamId = "" and isValid(itemData.MediaSources)

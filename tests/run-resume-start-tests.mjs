@@ -49,6 +49,14 @@ assert(needsCorrectiveResumeSeek("beginning", 300, 0, false, false) === false, "
 assert(needsCorrectiveResumeSeek("resume", 300, 0, true, false) === false, "Show-Shuffle does not corrective-seek to the server position");
 assert(needsCorrectiveResumeSeek("resume", 300, 0, false, true) === false, "the corrective seek runs only once");
 
+function remuxStartTicks(savedTicks) {
+  const backoffTicks = 100000000;
+  if (savedTicks <= backoffTicks) return 0;
+  return savedTicks - backoffTicks;
+}
+assert(remuxStartTicks(2400000000) === 2300000000, "MKV remux asks the server to start 10 seconds before the saved point");
+assert(remuxStartTicks(50000000) === 0, "MKV remux start time does not go below zero");
+
 function isActive(showShufflePlayback) {
   return showShufflePlayback === true;
 }

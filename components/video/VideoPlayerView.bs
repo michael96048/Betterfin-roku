@@ -1790,8 +1790,6 @@ sub onState(msg)
 #end if
                         if resumeSeconds > 0
                             m.top.seek = resumeSeconds
-                        else
-                            m.top.seek = 0
                         end if
                         showShuffleWatch.recordStarted(m.top.id, m.top.showID)
                         m.showShuffleSnapshotTask = CreateObject("roSGNode", "ShowShuffleStopTask")

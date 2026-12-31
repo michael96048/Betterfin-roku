@@ -357,6 +357,12 @@ function getTranscodingProfiles(videoCodec = string.EMPTY as string) as object
         end for
     end for
 
+    ' HLS profiles never listed aac, so stereo AAC was re-encoded to MP3.
+    if di.CanDecodeAudio({ Codec: "aac", ChCnt: 2 }).Result
+        if Instr(1, LCase(mp4AudioCodecs), "aac") = 0 then mp4AudioCodecs = mp4AudioCodecs + ",aac"
+        if Instr(1, LCase(tsAudioCodecs), "aac") = 0 then tsAudioCodecs = tsAudioCodecs + ",aac"
+    end if
+
     ' add aac to TranscodingProfile for stereo audio
     ' NOTE: multichannel aac is not supported. only decode to stereo on some devices
     transcodingProfiles.push({

@@ -349,12 +349,13 @@ sub LoadItems_AddVideoContent(video as object, mediaSourceId as dynamic, audio_s
     userForce = chainLookupReturn(m.global.session, "user.settings.`playback.media.forceTranscode`", PlaybackMethod.PLAYNORMALLY)
     if LCase(video.container) = "mkv" and not meta.live and isStringEqual(userForce, PlaybackMethod.PLAYNORMALLY) and isStringEqual(m.global.queueManager.callFunc("getForceTranscode"), PlaybackMethod.PLAYNORMALLY)
         m.global.queueManager.callFunc("setForceTranscode", PlaybackMethod.FORCETRANSCODEALLOWREMUX)
-        remuxInfo = ItemPostPlaybackInfo(video.id, mediaSourceId, audio_stream_idx, m.top.selectedSubtitleIndex, playbackPosition)
+        remuxTicks = remuxStartTicks(playbackPosition)
+        remuxInfo = ItemPostPlaybackInfo(video.id, mediaSourceId, audio_stream_idx, m.top.selectedSubtitleIndex, remuxTicks)
         if isValid(remuxInfo) and isValid(remuxInfo.MediaSources) and isValid(remuxInfo.MediaSources[0]) and isValid(remuxInfo.MediaSources[0].TranscodingUrl)
             m.playbackInfo = remuxInfo
             video.directPlaySupported = false
             video.mkvRemuxed = true
-            print "[bf-start] item="; video.id; " mkv remux startTicks="; playbackPosition
+            print "[bf-start] item="; video.id; " mkv remux startTicks="; remuxTicks; " savedTicks="; playbackPosition
         else
             m.global.queueManager.callFunc("setForceTranscode", PlaybackMethod.PLAYNORMALLY)
         end if

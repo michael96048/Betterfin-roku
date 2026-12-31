@@ -11,6 +11,13 @@ function playbackStartTicks(intent as string, savedTicks as dynamic, shuffleActi
     return 0
 end function
 
+' HLS remux can snap the first segment forward. Ask the server to start earlier so playback is not after the saved point.
+function remuxStartTicks(savedTicks as longinteger) as longinteger
+    backoffTicks = 100000000
+    if savedTicks <= backoffTicks then return 0
+    return savedTicks - backoffTicks
+end function
+
 function playbackStartIntent(item as object) as string
     if not isValid(item) then return "default"
     intent = ""
