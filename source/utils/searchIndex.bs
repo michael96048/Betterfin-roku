@@ -33,10 +33,12 @@ namespace searchIndex
     end function
 
     function storageRoot() as string
-        fs = CreateObject("roFileSystem")
-        if fs.Exists("cachefs:/")
-            return "cachefs:/"
-        end if
+        ' cachefs:/ is the preferred root. Do not probe it with roFileSystem:
+        ' that object is invalid on the render thread.
+        return "cachefs:/"
+    end function
+
+    function fallbackRoot() as string
         return "tmp:/"
     end function
 
@@ -44,6 +46,10 @@ namespace searchIndex
         if scope = "" then scope = scopeKey()
         if scope = "" then return ""
         return storageRoot() + "betterfin-search-" + scope + ".idx"
+    end function
+
+    function cacheFileName(scope as string) as string
+        return "betterfin-search-" + scope + ".idx"
     end function
 
     function metaPath(scope = "" as string) as string
@@ -77,6 +83,7 @@ namespace searchIndex
     function utcInstant(epochSeconds as integer) as string
         if epochSeconds < 0 then epochSeconds = 0
         stamp = CreateObject("roDateTime")
+        if not isValid(stamp) then return ""
         stamp.FromSeconds(epochSeconds)
         ' Build the UTC instant from the clock fields. Do not append a local offset.
         return StrI(stamp.GetYear()).Trim() + "-" + twoDigits(stamp.GetMonth()) + "-" + twoDigits(stamp.GetDayOfMonth()) + "T" + twoDigits(stamp.GetHours()) + ":" + twoDigits(stamp.GetMinutes()) + ":" + twoDigits(stamp.GetSeconds()) + "Z"
@@ -216,17 +223,23 @@ namespace searchIndex
     function readTextIfExists(path as string) as string
         if path = "" then return ""
         if Left(path, 5) <> "tmp:/" and Left(path, 9) <> "cachefs:/" then return ""
-        fs = CreateObject("roFileSystem")
-        if not fs.Exists(path) then return ""
+        ' ReadAsciiFile does not need roFileSystem, which is unavailable on the render thread.
         raw = ReadAsciiFile(path)
         if not isValid(raw) then return ""
         return raw
     end function
 
+    function readScopedText(scope as string, suffix as string) as string
+        if scope = "" then return ""
+        fileName = cacheFileName(scope) + suffix
+        raw = readTextIfExists(storageRoot() + fileName)
+        if raw <> "" then return raw
+        return readTextIfExists(fallbackRoot() + fileName)
+    end function
+
     function readMeta(scope as string) as object
-        path = metaPath(scope)
-        if path = "" then return invalid
-        raw = readTextIfExists(path)
+        if scope = "" then return invalid
+        raw = readScopedText(scope, ".meta")
         if not isValidAndNotEmpty(raw) then return invalid
         parts = raw.Trim().Split(Chr(9))
         if parts.count() < 2 then return invalid
@@ -239,9 +252,8 @@ namespace searchIndex
     function readFileIndex(scope as string) as object
         index = emptyIndex()
         index.scope = scope
-        path = cachePath(scope)
-        if path = "" then return index
-        raw = readTextIfExists(path)
+        if scope = "" then return index
+        raw = readScopedText(scope, "")
         if isValidAndNotEmpty(raw)
             lines = raw.Split(Chr(10))
             seen = {}
@@ -264,16 +276,17 @@ namespace searchIndex
 
     function writeTextAtomically(path as string, text as string) as boolean
         if path = "" then return false
-        tmpPath = path + ".tmp"
-        if not WriteAsciiFile(tmpPath, text) then return false
-        fs = CreateObject("roFileSystem")
-        if fs.Exists(path) then fs.Delete(path)
-        if not fs.Rename(tmpPath, path)
-            ' Rename can fail across some volumes; copy then delete the temp file.
-            if not WriteAsciiFile(path, text) then return false
-            fs.Delete(tmpPath)
-        end if
-        return true
+        ' Write the final path directly. Rename needs roFileSystem, which must not
+        ' run on the render thread, and a failed cache write must not crash search.
+        if WriteAsciiFile(path, text) then return true
+        return false
+    end function
+
+    function writeScopedText(scope as string, suffix as string, text as string) as boolean
+        if scope = "" then return false
+        fileName = cacheFileName(scope) + suffix
+        if writeTextAtomically(storageRoot() + fileName, text) then return true
+        return writeTextAtomically(fallbackRoot() + fileName, text)
     end function
 
     function writeIndex(index as object) as boolean
@@ -290,9 +303,9 @@ namespace searchIndex
                 imageTag: index.imageTags[i]
             }))
         end for
-        if not writeTextAtomically(cachePath(index.scope), lines.Join(Chr(10))) then return false
+        if not writeScopedText(index.scope, "", lines.Join(Chr(10))) then return false
         meta = StrI(index.lastSyncSeconds).Trim() + Chr(9) + StrI(index.lastRemovalCheckSeconds).Trim()
-        return writeTextAtomically(metaPath(index.scope), meta)
+        return writeScopedText(index.scope, ".meta", meta)
     end function
 
     sub publish(index as object)
@@ -303,42 +316,45 @@ namespace searchIndex
     function current() as object
         scope = scopeKey()
         if scope = "" then return emptyIndex()
-        cached = m.global.searchIndex
-        if isValid(cached) and cached.scope = scope and isValid(cached.ids)
-            return cached
+        if isValid(m.global)
+            cached = m.global.searchIndex
+            if isValid(cached) and cached.scope = scope and isValid(cached.ids)
+                return cached
+            end if
         end if
         loaded = readFileIndex(scope)
         publish(loaded)
         return loaded
     end function
 
+    sub deleteCacheFile(path as string)
+        if path = "" then return
+        if Left(path, 5) <> "tmp:/" and Left(path, 9) <> "cachefs:/" then return
+        DeleteFile(path)
+    end sub
+
     sub clearScope(scope as string)
         if scope = "" then return
-        fs = CreateObject("roFileSystem")
-        paths = [cachePath(scope), metaPath(scope), cachePath(scope) + ".tmp", metaPath(scope) + ".tmp"]
-        for each path in paths
-            if path <> "" and fs.Exists(path) then fs.Delete(path)
-        end for
-        ' Also clear the other volume in case a previous run fell back.
-        otherRoot = "tmp:/"
-        if storageRoot() = "tmp:/" then otherRoot = "cachefs:/"
-        otherPaths = [
-            otherRoot + "betterfin-search-" + scope + ".idx",
-            otherRoot + "betterfin-search-" + scope + ".idx.meta",
-            otherRoot + "betterfin-search-" + scope + ".idx.tmp",
-            otherRoot + "betterfin-search-" + scope + ".idx.meta.tmp"
-        ]
-        for each path in otherPaths
-            if fs.Exists(path) then fs.Delete(path)
+        fileName = cacheFileName(scope)
+        roots = [storageRoot(), fallbackRoot()]
+        for each root in roots
+            deleteCacheFile(root + fileName)
+            deleteCacheFile(root + fileName + ".meta")
+            deleteCacheFile(root + fileName + ".tmp")
+            deleteCacheFile(root + fileName + ".meta.tmp")
         end for
     end sub
 
     sub clearCurrent()
-        cancelSync()
-        scope = scopeKey()
-        clearScope(scope)
-        publish(emptyIndex())
-        m.global.searchQueryCache = {}
+        try
+            cancelSync()
+            scope = scopeKey()
+            clearScope(scope)
+            publish(emptyIndex())
+            if isValid(m.global) then m.global.searchQueryCache = {}
+        catch e
+            print "Search cache clear skipped: "; e.message
+        end try
     end sub
 
     sub cancelSync()
@@ -632,7 +648,9 @@ namespace searchIndex
         end if
         publish(existing)
 
-        startedAt = CreateObject("roDateTime").AsSeconds()
+        clock = CreateObject("roDateTime")
+        if not isValid(clock) then return false
+        startedAt = clock.AsSeconds()
         needsFull = forceFull or existing.lastSyncSeconds <= 0 or existing.ids.count() = 0
 
         if needsFull
@@ -692,9 +710,14 @@ namespace searchIndex
         end if
         m.global.searchIndexGeneration = generation
         m.global.searchIndexSyncing = true
-        m.global.searchIndexLastCheck = CreateObject("roDateTime").AsSeconds()
+        clock = CreateObject("roDateTime")
+        if isValid(clock) then m.global.searchIndexLastCheck = clock.AsSeconds()
 
         task = CreateObject("roSGNode", "SearchIndexTask")
+        if not isValid(task)
+            m.global.searchIndexSyncing = false
+            return
+        end if
         task.forceFull = forceFull
         task.generation = generation
         m.global.searchIndexTask = task
@@ -702,8 +725,18 @@ namespace searchIndex
     end sub
 
     sub maybeSync(reason as string)
+        try
+            maybeSyncNow(reason)
+        catch e
+            print "Search cache sync skipped: "; e.message
+        end try
+    end sub
+
+    sub maybeSyncNow(reason as string)
         if scopeKey() = "" then return
-        nowSeconds = CreateObject("roDateTime").AsSeconds()
+        clock = CreateObject("roDateTime")
+        if not isValid(clock) then return
+        nowSeconds = clock.AsSeconds()
         lastCheck = 0
         if isValid(m.global.searchIndexLastCheck)
             lastCheck = m.global.searchIndexLastCheck
@@ -717,9 +750,13 @@ namespace searchIndex
     end sub
 
     sub rebuild()
-        ' Cancel first. The previous cache file stays in place until the new full sync writes successfully.
-        cancelSync()
-        m.global.searchQueryCache = {}
-        startSync(true)
+        try
+            ' Cancel first. The previous cache file stays in place until the new full sync writes successfully.
+            cancelSync()
+            if isValid(m.global) then m.global.searchQueryCache = {}
+            startSync(true)
+        catch e
+            print "Search cache rebuild skipped: "; e.message
+        end try
     end sub
 end namespace

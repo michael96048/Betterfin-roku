@@ -92,7 +92,11 @@ sub OnScreenShown()
         group.lastFocus = m.top
     end if
 
-    searchIndex.maybeSync("home")
+    try
+        searchIndex.maybeSync("home")
+    catch e
+        print "Search cache sync skipped: "; e.message
+    end try
 
     if not m.isFirstRun
         if m.homeRows.callFunc("isFocusOnFavoriteRow")

@@ -89,7 +89,11 @@ sub Main (args as dynamic) as void
     group.callFunc("loadLibraries")
     stopLoadingSpinner()
     sceneManager.callFunc("pushScene", group)
-    searchIndex.maybeSync("launch")
+    try
+        searchIndex.maybeSync("launch")
+    catch e
+        print "Search cache sync skipped: "; e.message
+    end try
 
     m.scene.observeField("exit", m.port)
 
