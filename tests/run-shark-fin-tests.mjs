@@ -1,7 +1,7 @@
 import { readFileSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { spawnSync } from "node:child_process";
+import { inflateSync } from "node:zlib";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -50,19 +50,80 @@ assert(!overlay.includes("sharkFinTitles"), "the screensaver does not read the t
 assert(!overlay.includes("scale = [-1, 1]"), "the overlay does not flip the icon with a negative scale");
 assert(overlay.includes('m.icon.uri = "pkg:/images/screensaver/app-icon-left.png"'), "a leftward glide swaps the poster to the mirrored icon uri");
 assert(overlay.includes('m.icon.uri = "pkg:/images/screensaver/app-icon.png"'), "a rightward glide swaps the poster back to the right-facing icon uri");
-const flipCheck = spawnSync("python3", ["-c", `
-from PIL import Image
-right = Image.open("images/screensaver/app-icon.png")
-left = Image.open("images/screensaver/app-icon-left.png")
-assert right.size == left.size
-w, h = right.size
-rp, lp = right.load(), left.load()
-for y in range(h):
-    for x in range(w):
-        if rp[x, y] != lp[w - 1 - x, y]:
-            raise SystemExit("left icon is not a pixel flip of the right icon")
-`], { cwd: root, encoding: "utf8" });
-assert(flipCheck.status === 0, "the left icon is the right icon flipped pixel-for-pixel");
+function readRgbPng(rel) {
+  const data = readFileSync(join(root, rel));
+  if (data.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a") throw new Error(`${rel} is not a PNG`);
+  let offset = 8;
+  let width = 0;
+  let height = 0;
+  const idat = [];
+  while (offset < data.length) {
+    const length = data.readUInt32BE(offset);
+    const type = data.subarray(offset + 4, offset + 8).toString("ascii");
+    const chunk = data.subarray(offset + 8, offset + 8 + length);
+    if (type === "IHDR") {
+      width = chunk.readUInt32BE(0);
+      height = chunk.readUInt32BE(4);
+      if (chunk[8] !== 8 || chunk[9] !== 2) throw new Error(`${rel} is not 8-bit RGB`);
+    } else if (type === "IDAT") {
+      idat.push(chunk);
+    } else if (type === "IEND") {
+      break;
+    }
+    offset += 12 + length;
+  }
+  const raw = inflateSync(Buffer.concat(idat));
+  const stride = width * 3;
+  const pixels = Buffer.alloc(height * stride);
+  let src = 0;
+  for (let y = 0; y < height; y++) {
+    const filter = raw[src++];
+    const row = y * stride;
+    const prev = (y - 1) * stride;
+    for (let x = 0; x < stride; x++) {
+      const left = x >= 3 ? pixels[row + x - 3] : 0;
+      const up = y > 0 ? pixels[prev + x] : 0;
+      const upLeft = y > 0 && x >= 3 ? pixels[prev + x - 3] : 0;
+      let value = raw[src++];
+      if (filter === 1) value = (value + left) & 255;
+      else if (filter === 2) value = (value + up) & 255;
+      else if (filter === 3) value = (value + Math.floor((left + up) / 2)) & 255;
+      else if (filter === 4) {
+        const p = left + up - upLeft;
+        const pa = Math.abs(p - left);
+        const pb = Math.abs(p - up);
+        const pc = Math.abs(p - upLeft);
+        const predictor = pa <= pb && pa <= pc ? left : pb <= pc ? up : upLeft;
+        value = (value + predictor) & 255;
+      } else if (filter !== 0) {
+        throw new Error(`${rel} uses an unsupported PNG filter`);
+      }
+      pixels[row + x] = value;
+    }
+  }
+  return { width, height, pixels };
+}
+
+const rightIcon = readRgbPng("images/screensaver/app-icon.png");
+const leftIcon = readRgbPng("images/screensaver/app-icon-left.png");
+let flipped = rightIcon.width === leftIcon.width && rightIcon.height === leftIcon.height;
+if (flipped) {
+  for (let y = 0; y < rightIcon.height && flipped; y++) {
+    for (let x = 0; x < rightIcon.width; x++) {
+      const rightAt = (y * rightIcon.width + x) * 3;
+      const leftAt = (y * leftIcon.width + (leftIcon.width - 1 - x)) * 3;
+      if (
+        rightIcon.pixels[rightAt] !== leftIcon.pixels[leftAt] ||
+        rightIcon.pixels[rightAt + 1] !== leftIcon.pixels[leftAt + 1] ||
+        rightIcon.pixels[rightAt + 2] !== leftIcon.pixels[leftAt + 2]
+      ) {
+        flipped = false;
+        break;
+      }
+    }
+  }
+}
+assert(flipped, "the left icon is the right icon flipped pixel-for-pixel");
 assert(overlay.includes('m.timer.control = "stop"'), "hiding the overlay stops its timer");
 assert(overlay.includes("return true"), "the dismiss key is consumed");
 assert(!read("manifest").toLowerCase().includes("screensaver"), "manifest does not declare a system screensaver");
