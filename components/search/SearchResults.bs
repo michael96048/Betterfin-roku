@@ -176,7 +176,7 @@ sub focusSearchVoiceInput()
         searchBox.callFunc("focusVoiceSearch")
         group = m.global.sceneManager.callFunc("getActiveScene")
         if isValid(group)
-            group.lastFocus = searchBox.findNode("voiceSearchBox")
+            group.lastFocus = searchBox.findNode("search_Key")
         end if
     end if
 end sub

@@ -497,8 +497,8 @@ assert(!seriesDetailsSource.includes("watchState."), "Series details route watch
 
 assert(read("manifest").includes("major_version=0"), "manifest major version is 0");
 assert(read("manifest").includes("minor_version=9"), "manifest minor version is 9");
-assert(read("manifest").includes("build_version=44"), "manifest build version is 44");
-assert(read("source/utils/globals.bs").includes('0.9.0 (44)'), "About screen displays 0.9.0 build 44");
+assert(read("manifest").includes("build_version=45"), "manifest build version is 45");
+assert(read("source/utils/globals.bs").includes('0.9.0 (45)'), "About screen displays 0.9.0 build 45");
 assert(!read("source/utils/globals.bs").includes("beta"), "About screen no longer shows a beta version");
 assert(read("settings/settings.json").includes(`"settingName": "playback.autoQuality",
             "type": "bool",
@@ -937,9 +937,10 @@ assert(imdbParentalGuideUrl("tt1234567") === "https://www.imdb.com/title/tt12345
 assert(read("source/utils/parentsGuide.bs").includes("https://www.imdb.com/title/"), "Parents Guide QR uses the full IMDb parentalguide address");
 assert(read("source/utils/parentsGuide.bs").includes("imdbParentalGuideShortUrl"), "Parents Guide shows the short IMDb address under the QR code");
 assert(read("source/utils/betterfinTrial.bs").includes('appVersion: "0.9.0"'), "trial status reports 0.9.0");
-assert(read("components/SearchBox.xml").includes("VoiceTextEditBox"), "Search uses a native VoiceTextEditBox");
-assert(read("components/SearchBox.xml").includes('voiceEnabled="true"'), "Search VoiceTextEditBox is voice enabled");
-assert(read("components/search/SearchResults.bs").includes("focusVoiceSearch"), "Search focuses the voice text box on launch");
+assert(!read("components/SearchBox.xml").includes("VoiceTextEditBox"), "Search shows the typed query in one field");
+assert(read("components/SearchBox.xml").includes("DynamicMiniKeyboard"), "Search keeps the existing mini keyboard");
+assert(read("components/SearchBox.bs").includes("textEditBox.voiceEnabled = true"), "Search keyboard text field stays voice enabled");
+assert(read("components/search/SearchResults.bs").includes('findNode("search_Key")'), "Search focuses the keyboard text field on launch");
 assert(!read("components/settings/FeedbackScreen.xml").includes("VoiceTextEditBox"), "Feedback screen has one message field and no inline voice text box");
 assert(!read("components/settings/FeedbackScreen.xml").includes("DynamicMiniKeyboard"), "Feedback screen does not draw an inline keyboard");
 assert(read("components/settings/FeedbackScreen.bs").includes('CreateObject("roSGNode", "StandardKeyboardDialog")'), "Feedback opens a StandardKeyboardDialog for the message");
@@ -1514,6 +1515,7 @@ assert(read("components/search/SearchTask.bs").includes("publishSearchResults(lo
 assert(read("source/static/whatsNew/0.9.42.json").includes("build 42"), "What's New includes the build 42 search and screensaver fixes");
 assert(read("source/static/whatsNew/0.9.43.json").includes("build 43"), "What's New includes the build 43 Parents Guide simplification");
 assert(read("source/static/whatsNew/0.9.44.json").includes("build 44"), "What's New includes the build 44 screensaver direction fix");
+assert(read("source/static/whatsNew/0.9.45.json").includes("build 45"), "What's New includes the build 45 search query fix");
 assert(!read("components/screensaver/SharkFinOverlay.bs").includes("sharkFinTitles"), "the idle overlay does not read the title cache");
 assert(read("components/search/SearchResults.bs").includes('tr("No Results Found")'), "an empty finished search shows No Results Found");
 
