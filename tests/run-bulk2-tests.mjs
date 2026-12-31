@@ -1515,7 +1515,7 @@ assert(read("components/search/SearchTask.bs").includes("publishSearchResults(lo
 assert(read("source/static/whatsNew/0.9.42.json").includes("build 42"), "What's New includes the build 42 search and screensaver fixes");
 assert(read("source/static/whatsNew/0.9.43.json").includes("build 43"), "What's New includes the build 43 Parents Guide simplification");
 assert(read("source/static/whatsNew/0.9.44.json").includes("build 44"), "What's New includes the build 44 screensaver direction fix");
-assert(read("source/static/whatsNew/0.9.45.json").includes("build 45"), "What's New includes the build 45 search query fix");
+assert(read("source/static/whatsNew/0.9.45.json").includes("build 45"), "What's New includes the build 45 search query and Screensaver setting");
 assert(!read("components/screensaver/SharkFinOverlay.bs").includes("sharkFinTitles"), "the idle overlay does not read the title cache");
 assert(read("components/search/SearchResults.bs").includes('tr("No Results Found")'), "an empty finished search shows No Results Found");
 

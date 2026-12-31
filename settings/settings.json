@@ -1559,23 +1559,19 @@
     "type": "action"
   },
   {
-    "title": "Fin Screensaver",
-    "description": "Show the Betterfin fin while Betterfin is open and idle. This does not replace the Roku system screensaver. The system screensaver may start first when the delay is longer than the device screensaver timeout.",
-    "settingName": "ui.sharkFinScreensaver",
-    "type": "bool",
-    "default": "true"
-  },
-  {
-    "title": "Fin Screensaver Delay",
-    "description": "How long Betterfin waits before showing the fin. The default is 5 minutes. Longer delays may let the Roku system screensaver start first.",
+    "title": "Screensaver",
+    "description": "How long Betterfin waits before showing the idle screensaver. Off turns the Betterfin screensaver off. The default is 5 minutes. This does not replace the Roku system screensaver.",
     "settingName": "ui.sharkFinScreensaverDelay",
     "type": "radio",
     "default": "5",
     "options": [
+      { "title": "Off", "id": "0" },
       { "title": "1 minute", "id": "1" },
       { "title": "2 minutes", "id": "2" },
-      { "title": "3 minutes", "id": "3" },
-      { "title": "5 minutes", "id": "5" }
+      { "title": "5 minutes", "id": "5" },
+      { "title": "10 minutes", "id": "10" },
+      { "title": "15 minutes", "id": "15" },
+      { "title": "30 minutes", "id": "30" }
     ]
   },
   {

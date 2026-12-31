@@ -447,6 +447,11 @@ sub radioSettingChanged()
             m.global.queueManager.callFunc("setForceTranscode", PlaybackMethod.PLAYNORMALLY)
         end if
     end if
+
+    if isStringEqual(selectedSetting.settingName, "ui.sharkFinScreensaverDelay")
+        scene = m.top.getScene()
+        if isValid(scene) then scene.callFunc("noteSharkFinActivity")
+    end if
 end sub
 
 ' JFScreen hook that gets ran as needed.

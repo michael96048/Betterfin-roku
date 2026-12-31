@@ -127,7 +127,16 @@ assert(flipped, "the left icon is the right icon flipped pixel-for-pixel");
 assert(overlay.includes('m.timer.control = "stop"'), "hiding the overlay stops its timer");
 assert(overlay.includes("return true"), "the dismiss key is consumed");
 assert(!read("manifest").toLowerCase().includes("screensaver"), "manifest does not declare a system screensaver");
-assert(read("components/BaseScene.bs").includes('raw = chainLookupReturn(m.global.session, "user.settings.`ui.sharkFinScreensaverDelay`", "5")'), "the idle delay defaults to 5 minutes");
+assert(read("components/BaseScene.bs").includes('chainLookupReturn(m.global.session, "user.settings.`ui.sharkFinScreensaverDelay`", "5")'), "the idle delay defaults to 5 minutes");
+assert(read("settings/settings.json").includes('"title": "Screensaver"'), "Settings includes a Screensaver option");
+assert(read("settings/settings.json").includes('"title": "Off", "id": "0"'), "Screensaver can be turned off");
+assert(read("settings/settings.json").includes('"title": "10 minutes", "id": "10"'), "Screensaver offers 10 minutes");
+assert(read("settings/settings.json").includes('"title": "15 minutes", "id": "15"'), "Screensaver offers 15 minutes");
+assert(read("settings/settings.json").includes('"title": "30 minutes", "id": "30"'), "Screensaver offers 30 minutes");
+assert(!read("settings/settings.json").includes("Fin Screensaver Delay"), "the old fin delay menu is replaced by Screensaver");
+assert(read("components/BaseScene.bs").includes('if choice = "0" or LCase(choice) = "off" then return false'), "Off disables the Betterfin screensaver");
+assert(read("components/settings/settings.bs").includes('scene.callFunc("noteSharkFinActivity")'), "changing Screensaver applies the idle timer immediately");
+assert(read("source/utils/session.bs").includes('set_user_setting("ui.sharkFinScreensaverDelay", nextDelay)'), "the Screensaver choice is saved in the user registry");
 assert(read("components/BaseScene.bs").includes("if isValid(m.top.dialog) or m.top.isLoading = true"), "the overlay stays hidden while a dialog or loading screen is up");
 assert(read("components/BaseScene.bs").includes("sharkFinPlaybackActive()"), "the overlay stays hidden during playback");
 

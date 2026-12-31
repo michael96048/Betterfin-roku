@@ -16,13 +16,20 @@ sub init()
     noteSharkFinActivity()
 end sub
 
+function sharkFinDelayChoice() as string
+    raw = chainLookupReturn(m.global.session, "user.settings.`ui.sharkFinScreensaverDelay`", "5")
+    if type(raw) <> "String" and type(raw) <> "roString" then raw = StrI(raw).Trim()
+    return raw
+end function
+
 function sharkFinEnabled() as boolean
+    choice = sharkFinDelayChoice()
+    if choice = "0" or LCase(choice) = "off" then return false
     return toBool(chainLookupReturn(m.global.session, "user.settings.`ui.sharkFinScreensaver`", "true"), true)
 end function
 
 function sharkFinDelaySeconds() as integer
-    raw = chainLookupReturn(m.global.session, "user.settings.`ui.sharkFinScreensaverDelay`", "5")
-    minutes = Int(Val(raw))
+    minutes = Int(Val(sharkFinDelayChoice()))
     if minutes < 1 then minutes = 5
     return minutes * 60
 end function
@@ -43,7 +50,12 @@ end function
 sub noteSharkFinActivity()
     if not isValid(m.sharkFinIdleTimer) then return
     m.sharkFinIdleTimer.control = "stop"
-    if not sharkFinEnabled() then return
+    if not sharkFinEnabled()
+        if isValid(m.sharkFinOverlay) and m.sharkFinOverlay.visible
+            m.sharkFinOverlay.callFunc("stopOverlay")
+        end if
+        return
+    end if
     m.sharkFinIdleTimer.duration = sharkFinDelaySeconds()
     m.sharkFinIdleTimer.control = "start"
 end sub
