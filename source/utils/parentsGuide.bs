@@ -187,7 +187,7 @@ function imdbParentalGuideShortUrl(imdbId as string) as string
 end function
 
 function parentsGuideUnavailableText() as string
-    return "Detailed guide not available"
+    return "No parents guide available for this title."
 end function
 
 function parentsGuideCategoryDefs() as object
@@ -274,19 +274,14 @@ function parentsGuideCategories(itemJson as object) as object
             details.push("Tag: " + tag)
         end for
 
-        severity = parentsGuideUnavailableText()
-        detailText = parentsGuideUnavailableText()
-        if details.count() > 0
-            severity = "Noted in server metadata"
-            detailText = details.Join(", ")
-        end if
+        if details.count() = 0 then continue for
 
         categories.push({
             id: def.id,
             title: def.title,
-            severity: severity,
-            details: detailText,
-            available: details.count() > 0
+            severity: "Noted in server metadata",
+            details: details.Join(", "),
+            available: true
         })
     end for
     return categories

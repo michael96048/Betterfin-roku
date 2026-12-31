@@ -497,8 +497,8 @@ assert(!seriesDetailsSource.includes("watchState."), "Series details route watch
 
 assert(read("manifest").includes("major_version=0"), "manifest major version is 0");
 assert(read("manifest").includes("minor_version=9"), "manifest minor version is 9");
-assert(read("manifest").includes("build_version=42"), "manifest build version is 42");
-assert(read("source/utils/globals.bs").includes('0.9.0 (42)'), "About screen displays 0.9.0 build 42");
+assert(read("manifest").includes("build_version=43"), "manifest build version is 43");
+assert(read("source/utils/globals.bs").includes('0.9.0 (43)'), "About screen displays 0.9.0 build 43");
 assert(!read("source/utils/globals.bs").includes("beta"), "About screen no longer shows a beta version");
 assert(read("settings/settings.json").includes(`"settingName": "playback.autoQuality",
             "type": "bool",
@@ -867,7 +867,11 @@ assert(read("source/utils/parentsGuide.bs").includes("Sex & Nudity"), "Parents G
 assert(read("source/utils/parentsGuide.bs").includes("Violence & Gore"), "Parents Guide includes Violence and Gore");
 assert(read("source/utils/parentsGuide.bs").includes("Alcohol/Drugs/Smoking"), "Parents Guide includes Alcohol, Drugs, and Smoking");
 assert(read("source/utils/parentsGuide.bs").includes("Frightening & Intense Scenes"), "Parents Guide includes Frightening and Intense Scenes");
-assert(read("source/utils/parentsGuide.bs").includes("Detailed guide not available"), "Parents Guide shows a missing-details state");
+assert(!read("source/utils/parentsGuide.bs").includes("Detailed guide not available"), "Parents Guide does not show empty detail rows");
+assert(read("source/utils/parentsGuide.bs").includes("if details.count() = 0 then continue for"), "Parents Guide omits a category that has no server details");
+assert(read("source/utils/parentsGuide.bs").includes("No parents guide available for this title."), "Parents Guide has one short line when no guide is available");
+assert(read("components/movies/ParentsGuideScreen.bs").includes("emptyText.visible = imdbId = \"\""), "Parents Guide shows the short line when there is no IMDb id");
+assert(read("components/movies/ParentsGuideScreen.bs").includes("ratingHeading.visible = false"), "Parents Guide hides the rating section when no rating is set");
 assert(read("components/movies/ParentsGuideScreen.xml").includes("Scan for the full Parents Guide on your phone"), "Parents Guide labels the phone QR code");
 assert(read("components/movies/ParentsGuideScreen.bs").includes("qrEncodeUrl"), "Parents Guide draws the QR code in the app");
 assert(read("source/utils/qrCode.bs").includes("qrEncodeUrl"), "the QR encoder stays on the device");
@@ -1451,7 +1455,7 @@ assert(read("components/search/SearchResults.bs").includes("searchIndex.mergeRes
 assert(read("components/search/SearchResults.bs").includes("SearchServerTask"), "server search starts in its own task");
 assert(read("source/utils/searchIndex.bs").includes("shortQuery = Len(queryLower) <= 3"), "short searches use only the cheap title match");
 assert(read("source/utils/searchIndex.bs").includes("CACHE_STALE_SECONDS = 14400"), "a fresh title cache is not rebuilt");
-assert(read("components/movies/ParentsGuideScreen.bs").includes("if category.available"), "Parents Guide shows the missing-details line once");
+assert(!read("components/movies/ParentsGuideScreen.bs").includes("Detailed guide not available"), "Parents Guide screen does not render empty detail rows");
 assert(read("components/search/SearchIndexTask.bs").includes("syncCancelled"), "search cache sync treats cancellation as normal");
 assert(read("settings/settings.json").includes('"settingName": "rebuildSearchCache"'), "Settings can rebuild the search cache");
 assert(read("source/utils/searchIndex.bs").includes("cancelSync()"), "rebuilding the search cache cancels a running sync first");
@@ -1508,6 +1512,7 @@ assert(read("source/utils/searchMatch.bs").includes("Abs(Len(compactQuery) - Len
 assert(read("components/search/SearchTask.bs").includes("search "), "search prints a timing line");
 assert(read("components/search/SearchTask.bs").includes("publishSearchResults(localItems, requestId, true)"), "local search publishes without waiting for the server");
 assert(read("source/static/whatsNew/0.9.42.json").includes("build 42"), "What's New includes the build 42 search and screensaver fixes");
+assert(read("source/static/whatsNew/0.9.43.json").includes("build 43"), "What's New includes the build 43 Parents Guide simplification");
 assert(read("source/utils/sharkFinTitles.bs").includes("function choose(titleNames as object)"), "fin title choices use the passed name list");
 assert(read("components/search/SearchResults.bs").includes('tr("No Results Found")'), "an empty finished search shows No Results Found");
 assert(read("source/utils/sharkFinTitles.bs").includes('type(titleNames) = "roArray"'), "fin titles ignore a cache value that is not an array");
