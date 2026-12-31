@@ -13,7 +13,8 @@ if (!major || !minor || !build) {
   throw new Error("manifest is missing major_version, minor_version, or build_version");
 }
 
-const zipName = `betterfin-${major}.${minor}.0-roku-${build}.zip`;
+const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+const zipName = `betterfin-${pkg.version}-roku-${build}.zip`;
 rmSync(join(root, zipName), { force: true });
 rmSync(join(root, "betterfin-roku.zip"), { force: true });
 

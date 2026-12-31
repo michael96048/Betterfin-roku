@@ -1,8 +1,12 @@
 # Changelog
 
+## 0.9.1
+
+- Build 45 is version 0.9.1. About and What's New show 0.9.1, the build number, and the build date and time.
+- Build 45 shows the typed search query once, in the keyboard text field. Settings has a Screensaver choice for Off, 1, 2, 5, 10, 15, or 30 minutes.
+
 ## 0.9.0 (release candidate 1)
 
-- Build 45 shows the typed search query once, in the keyboard text field. Settings has a Screensaver choice for Off, 1, 2, 5, 10, 15, or 30 minutes.
 - Build 44 faces the idle app icon the way it moves by showing a mirrored copy of the same icon when it glides left.
 - Build 43 simplifies Parents Guide and replaces the idle screen with the app icon bouncing on a dark background. Parents Guide shows only the rating and guide details that are present, keeps the phone QR code when the title has an IMDb id, and says No parents guide available for this title when there is no IMDb id.
 - Build 42 makes a short search return quickly, starts the server search at the same time, and keeps a fresh title cache. The idle fin waits 5 minutes, resets on every key press, and faces the direction it swims.

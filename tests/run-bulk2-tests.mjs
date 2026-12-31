@@ -498,7 +498,7 @@ assert(!seriesDetailsSource.includes("watchState."), "Series details route watch
 assert(read("manifest").includes("major_version=0"), "manifest major version is 0");
 assert(read("manifest").includes("minor_version=9"), "manifest minor version is 9");
 assert(read("manifest").includes("build_version=45"), "manifest build version is 45");
-assert(read("source/utils/globals.bs").includes('0.9.0 (45)'), "About screen displays 0.9.0 build 45");
+assert(read("source/utils/globals.bs").includes('0.9.1 (45)'), "About screen displays 0.9.1 build 45");
 assert(!read("source/utils/globals.bs").includes("beta"), "About screen no longer shows a beta version");
 assert(read("settings/settings.json").includes(`"settingName": "playback.autoQuality",
             "type": "bool",
@@ -833,7 +833,7 @@ for (let i = 0; i < 5000; i += 1) {
 assert(Object.values(firstPickCounts).every((count) => count > 700), "each of 5 shows, including recently played ones, keeps roughly equal first-slot odds");
 assert(read("source/utils/showPlaylists.bs").includes("[ShowShuffle] eligible pools:"), "Shuffle Shows logs eligible pool sizes and the first pick");
 assert(read("source/utils/showPlaylists.bs").includes("UserData.Played"), "played episodes with a missing LastPlayedDate still enter the cooldown fallback");
-assert(read("scripts/package-channel.mjs").includes("betterfin-${major}.${minor}.0-roku-${build}.zip"), "sideload zip name starts with the version");
+assert(read("scripts/package-channel.mjs").includes("betterfin-${pkg.version}-roku-${build}.zip"), "sideload zip name starts with the version");
 assert(read("scripts/package-channel.mjs").includes('"-9"'), "sideload packaging uses max compression");
 assert(read("scripts/package-channel.mjs").includes("*.map"), "sideload packaging omits source maps");
 assert(read("source/static/whatsNew/0.1.10.json").includes("0.1.0-beta.1"), "What's New includes the beta.1 notes");
@@ -936,7 +936,7 @@ function imdbParentalGuideUrl(imdbId) {
 assert(imdbParentalGuideUrl("tt1234567") === "https://www.imdb.com/title/tt1234567/parentalguide", "Parents Guide builds the IMDb parentalguide URL");
 assert(read("source/utils/parentsGuide.bs").includes("https://www.imdb.com/title/"), "Parents Guide QR uses the full IMDb parentalguide address");
 assert(read("source/utils/parentsGuide.bs").includes("imdbParentalGuideShortUrl"), "Parents Guide shows the short IMDb address under the QR code");
-assert(read("source/utils/betterfinTrial.bs").includes('appVersion: "0.9.0"'), "trial status reports 0.9.0");
+assert(read("source/utils/betterfinTrial.bs").includes('appVersion: "0.9.1"'), "trial status reports 0.9.1");
 assert(!read("components/SearchBox.xml").includes("VoiceTextEditBox"), "Search shows the typed query in one field");
 assert(read("components/SearchBox.xml").includes("DynamicMiniKeyboard"), "Search keeps the existing mini keyboard");
 assert(read("components/SearchBox.bs").includes("textEditBox.voiceEnabled = true"), "Search keyboard text field stays voice enabled");
@@ -1159,9 +1159,10 @@ const playedUpgrade = applyFetchedMovies(
   [{ Id: "cam-1", Type: "Movie", Path: "/movies/Upgraded/Upgraded.1080p.mkv", UserData: { Played: true, LastPlayedDate: "2026-02-01" } }]
 );
 assert(playedUpgrade.pinned.length === 0 && playedUpgrade.remaining.length === 0, "a newly played upgraded movie is removed from the watch list");
-assert(read("README.md").includes("0.9.0"), "README displays 0.9.0");
-assert(read("package.json").includes('"version": "0.9.0"'), "package version is 0.9.0");
-assert(read("CHANGELOG.md").includes("0.9.0 (release candidate 1)"), "CHANGELOG includes 0.9.0 release candidate 1");
+assert(read("README.md").includes("0.9.1"), "README displays 0.9.1");
+assert(read("package.json").includes('"version": "0.9.1"'), "package version is 0.9.1");
+assert(read("CHANGELOG.md").includes("## 0.9.1"), "CHANGELOG includes 0.9.1");
+assert(read("scripts/package-channel.mjs").includes("betterfin-${pkg.version}-roku-${build}.zip"), "the sideload zip name uses the package version");
 assert(read("source/static/whatsNew/0.1.24.json").includes("0.1.0-beta.15"), "What's New includes the beta.15 notes");
 assert(read("source/static/whatsNew/0.1.25.json").includes("0.1.0-beta.15"), "What's New includes the 0.1.25 Home crash fix notes");
 assert(read("source/static/whatsNew/0.1.26.json").includes("0.1.0-beta.15"), "What's New includes the 0.1.26 error-report default notes");
@@ -1515,7 +1516,7 @@ assert(read("components/search/SearchTask.bs").includes("publishSearchResults(lo
 assert(read("source/static/whatsNew/0.9.42.json").includes("build 42"), "What's New includes the build 42 search and screensaver fixes");
 assert(read("source/static/whatsNew/0.9.43.json").includes("build 43"), "What's New includes the build 43 Parents Guide simplification");
 assert(read("source/static/whatsNew/0.9.44.json").includes("build 44"), "What's New includes the build 44 screensaver direction fix");
-assert(read("source/static/whatsNew/0.9.45.json").includes("build 45"), "What's New includes the build 45 search query and Screensaver setting");
+assert(read("source/static/whatsNew/0.9.45.json").includes("0.9.1 build 45"), "What's New includes the 0.9.1 build 45 notes");
 assert(!read("components/screensaver/SharkFinOverlay.bs").includes("sharkFinTitles"), "the idle overlay does not read the title cache");
 assert(read("components/search/SearchResults.bs").includes('tr("No Results Found")'), "an empty finished search shows No Results Found");
 
