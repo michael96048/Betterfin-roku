@@ -344,6 +344,22 @@ sub LoadItems_AddVideoContent(video as object, mediaSourceId as dynamic, audio_s
         m.playbackInfo = meta.json
     end if
 
+    ' This Roku restarts DirectPlay MKV at 0 after PlayStart or any seek.
+    ' Remux keeps the original codecs and lets the server start at StartTimeTicks.
+    userForce = chainLookupReturn(m.global.session, "user.settings.`playback.media.forceTranscode`", PlaybackMethod.PLAYNORMALLY)
+    if LCase(video.container) = "mkv" and not meta.live and isStringEqual(userForce, PlaybackMethod.PLAYNORMALLY) and isStringEqual(m.global.queueManager.callFunc("getForceTranscode"), PlaybackMethod.PLAYNORMALLY)
+        m.global.queueManager.callFunc("setForceTranscode", PlaybackMethod.FORCETRANSCODEALLOWREMUX)
+        remuxInfo = ItemPostPlaybackInfo(video.id, mediaSourceId, audio_stream_idx, m.top.selectedSubtitleIndex, playbackPosition)
+        if isValid(remuxInfo) and isValid(remuxInfo.MediaSources) and isValid(remuxInfo.MediaSources[0]) and isValid(remuxInfo.MediaSources[0].TranscodingUrl)
+            m.playbackInfo = remuxInfo
+            video.directPlaySupported = false
+            video.mkvRemuxed = true
+            print "[bf-start] item="; video.id; " mkv remux startTicks="; playbackPosition
+        else
+            m.global.queueManager.callFunc("setForceTranscode", PlaybackMethod.PLAYNORMALLY)
+        end if
+    end if
+
     addAudioStreamsToVideo(video)
     if meta.live
         video.transcodeParams = {
@@ -356,6 +372,7 @@ sub LoadItems_AddVideoContent(video as object, mediaSourceId as dynamic, audio_s
 
     ' 'TODO: allow user selection of subtitle track before playback initiated, for now set to no subtitles
     video.directPlaySupported = m.playbackInfo.MediaSources[0].SupportsDirectPlay
+    if video.mkvRemuxed = true then video.directPlaySupported = false
 
     ' For h264/hevc video, Roku spec states that it supports specfic encoding levels
     ' The device can decode content with a Higher Encoding level but may play it back with certain
@@ -380,10 +397,6 @@ sub LoadItems_AddVideoContent(video as object, mediaSourceId as dynamic, audio_s
     if video.directPlaySupported or (attemptDirectPlaySetting and not m.top.mustTranscode and not meta.live)
         video.isTranscoded = false
         addVideoContentURL(video, mediaSourceId, audio_stream_idx)
-        ' The direct stream URL has no file extension, so name the container for the player.
-        if video.container = "mkv" or video.container = "mp4"
-            video.content.streamFormat = video.container
-        end if
         print "[bf-start] item="; video.id; " streamFormat="; video.content.streamFormat; " container="; video.container; " mode=directplay playStart="; video.content.PlayStart
         setCertificateAuthority(video.content)
         video.content = authRequest(video.content)
@@ -621,8 +634,11 @@ sub addNextEpisodesToQueue(showID, additionalPartsCount as integer, queueLimit a
 
     if isValid(data) and data.Items.Count() > 1
         for i = 1 to data.Items.Count() - 1
-            data.Items[i].startingPoint = 0
-            setPlaybackStartIntent(data.Items[i], "beginning")
+            ' Keep each queued episode's own saved position. Show-Shuffle still starts at 0.
+            if chainLookupReturn(m.global, "showShufflePlayback", false) = true
+                data.Items[i].startingPoint = 0
+                setPlaybackStartIntent(data.Items[i], "beginning")
+            end if
             m.global.queueManager.callFunc("push", data.Items[i])
         end for
     end if

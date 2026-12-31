@@ -42,7 +42,8 @@ function needsCorrectiveResumeSeek(intent, savedStartSeconds, positionSeconds, s
   if (savedStartSeconds <= 5) return false;
   return positionSeconds < savedStartSeconds - 5;
 }
-assert(needsCorrectiveResumeSeek("resume", 300, 0, false, false) === true, "resume seeks when DirectPlay starts near zero");
+assert(needsCorrectiveResumeSeek("resume", 300, 0, false, false) === true, "resume seeks when DirectPlay is still near zero after the position settles");
+assert(needsCorrectiveResumeSeek("resume", 600, 600, false, false) === false, "a transcoded movie that already reached the saved position is not corrective-seeked");
 assert(needsCorrectiveResumeSeek("resume", 300, 300, false, false) === false, "resume does not seek again when playback already started at the saved position");
 assert(needsCorrectiveResumeSeek("beginning", 300, 0, false, false) === false, "Play from beginning does not corrective-seek");
 assert(needsCorrectiveResumeSeek("resume", 300, 0, true, false) === false, "Show-Shuffle does not corrective-seek to the server position");

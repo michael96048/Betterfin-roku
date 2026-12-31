@@ -34,7 +34,7 @@ sub init()
     for each item in whatsNewList
         textLine = m.content.CreateChild("StdDlgMultiStyleTextItem")
         textLine.drawingStyles = dialogStyles
-        textLine.text = "• " + item.description + " <author>" + item.author + "</author>"
+        textLine.text = "• " + item.description
     end for
 end sub
 

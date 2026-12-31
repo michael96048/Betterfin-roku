@@ -32,7 +32,7 @@ function playbackSavedTicks(item as object, meta as object) as longinteger
     return ticks
 end function
 
-' Roku can ignore PlayStart on a DirectPlay stream. Seek once if resume playback is still near the start.
+' Seek once only after playback has had time to report its real position.
 function needsCorrectiveResumeSeek(intent as string, savedStartSeconds as integer, positionSeconds as dynamic, shuffleActive as boolean, alreadyCorrected as boolean) as boolean
     if alreadyCorrected or shuffleActive then return false
     if intent <> "resume" then return false

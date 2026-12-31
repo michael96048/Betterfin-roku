@@ -144,6 +144,13 @@ sub init()
     m.resumeStartSeconds = 0
     m.correctiveSeekDone = false
     m.correctiveSeekPending = false
+    m.seekInProgress = false
+    m.seekLogRequested = 0
+    m.seekLogReload = false
+    m.seekLogTimer = m.top.findNode("seekLogTimer")
+    m.seekLogTimer.observeField("fire", "onSeekLogTimer")
+    m.resumeCheckTimer = m.top.findNode("resumeCheckTimer")
+    m.resumeCheckTimer.observeField("fire", "onResumeCheckTimer")
     m.bufferCheckTimer.duration = 30
     m.playbackRetries = 0 ' Track retry attempts for buffering failures
     m.autoQualityStalls = 0
@@ -918,6 +925,39 @@ end sub
 
 sub onPlaybackSeek()
     print "[bf-start] seek item="; m.top.id; " seek="; m.top.seek; " shuffle="; showShuffleWatch.isActive()
+    m.seekInProgress = true
+    m.seekLogRequested = m.top.seek
+    m.seekLogReload = false
+    if isValid(m.seekLogTimer)
+        m.seekLogTimer.control = "stop"
+        m.seekLogTimer.control = "start"
+    end if
+end sub
+
+sub onSeekLogTimer()
+    positionAfter = 0
+    if isValid(m.top.position) then positionAfter = m.top.position
+    print "[bf-seek] requested="; m.seekLogRequested; " position_after_2s="; positionAfter; " reload="; m.seekLogReload
+    m.seekInProgress = false
+end sub
+
+sub onResumeCheckTimer()
+    if m.playReported = true then return
+    if m.isTranscoded = true then return
+    if not isStringEqual(m.top.state, MediaPlaybackState.PLAYING) then return
+    if needsCorrectiveResumeSeek(m.resumeIntent, m.resumeStartSeconds, m.top.position, showShuffleWatch.isActive(), m.correctiveSeekDone)
+        print "[bf-start] corrective seek item="; m.top.id; " from="; m.top.position; " to="; m.resumeStartSeconds
+        m.correctiveSeekDone = true
+        m.correctiveSeekPending = true
+        m.top.seek = m.resumeStartSeconds
+        return
+    end if
+    if m.playReported <> true
+        ReportPlayback("start")
+        m.playReported = true
+        recordShowShufflePlayback()
+        createOSDMediaSegmentMarkers()
+    end if
 end sub
 
 sub onVideoContentLoaded()
@@ -953,6 +993,7 @@ sub onVideoContentLoaded()
 
     m.top.content = videoContent[0].content
     m.contentSetCount = m.contentSetCount + 1
+    if m.contentSetCount > 1 then m.seekLogReload = true
     playStartSeconds = 0
     if isValid(m.top.content) and isValid(m.top.content.PlayStart) then playStartSeconds = m.top.content.PlayStart
     m.resumeStartSeconds = playStartSeconds
@@ -1731,11 +1772,12 @@ sub onState(msg)
         end if
 
         if m.playReported = false
-            if needsCorrectiveResumeSeek(m.resumeIntent, m.resumeStartSeconds, m.top.position, showShuffleWatch.isActive(), m.correctiveSeekDone)
-                print "[bf-start] corrective seek item="; m.top.id; " from="; m.top.position; " to="; m.resumeStartSeconds
-                m.correctiveSeekDone = true
-                m.correctiveSeekPending = true
-                m.top.seek = m.resumeStartSeconds
+            ' The first playing event can still report 0 before HLS applies StartTimeTicks.
+            if m.isTranscoded <> true and m.correctiveSeekDone <> true and m.resumeIntent = "resume" and m.resumeStartSeconds > 5 and showShuffleWatch.isActive() <> true
+                if isValid(m.resumeCheckTimer)
+                    m.resumeCheckTimer.control = "stop"
+                    m.resumeCheckTimer.control = "start"
+                end if
             else
                 if m.correctiveSeekPending = true and isValid(m.top.position) and m.top.position >= (m.resumeStartSeconds - 5)
                     m.correctiveSeekPending = false
@@ -1899,6 +1941,7 @@ sub hideAutoQualityToast()
 end sub
 
 sub maybeStepDownAutoQuality()
+    if m.seekInProgress = true then return
     if not autoQualityAllowedForCurrentServer() then return
     if m.top.content <> invalid and m.top.content.live then return
 
@@ -2101,6 +2144,11 @@ sub reportShowShuffleStop()
 end sub
 
 sub ReportPlayback(state = "update" as string)
+    if m.playReported <> true and m.resumeIntent = "resume" and m.resumeStartSeconds > 5 and m.isTranscoded <> true and showShuffleWatch.isActive() <> true
+        if not isValid(m.top.position) or m.top.position < (m.resumeStartSeconds - 5)
+            if not inArray(["stop", "finished"], state) then return
+        end if
+    end if
     if m.correctiveSeekPending = true
         stillBeforeResume = not isValid(m.top.position) or m.top.position < (m.resumeStartSeconds - 5)
         if stillBeforeResume
@@ -2680,10 +2728,15 @@ function onKeyEvent(key as string, press as boolean) as boolean
         ' The stream may still be loading. Stop it, so it doesn't start playing after the player closes.
         m.LoadMetaDataTask.unobserveField("content")
         m.LoadMetaDataTask.control = TaskControl.STOP
+        m.top.unobserveField("position")
+        m.top.unobserveField("seek")
+        if isValid(m.seekLogTimer) then m.seekLogTimer.control = "stop"
+        if isValid(m.resumeCheckTimer) then m.resumeCheckTimer.control = "stop"
 
         m.PreloadTrickplayImagesTask.method = "REMOVE"
         m.PreloadTrickplayImagesTask.control = TaskControl.RUN
 
+        m.global.queueManager.callFunc("setForceTranscode", PlaybackMethod.PLAYNORMALLY)
         m.global.queueManager.callFunc("bypassNextPreferredAudioTrackIndexReset")
         m.global.queueManager.callFunc("clear")
         m.top.control = VideoControl.STOP

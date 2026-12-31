@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.10
+
+- Build 54 is version 0.9.10. DirectPlay MKV is remuxed so resume and seeking work, and the next queued episode keeps its own saved position.
+
 ## 0.9.9
 
 - Build 53 is version 0.9.9. Episode Resume seeks to the saved position when a DirectPlay stream ignores PlayStart.
