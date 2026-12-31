@@ -16,8 +16,8 @@ function read(rel) {
 
 function bounce(state, dt) {
   let { x, y, vx, vy } = state;
-  const maxX = 1920 - 280;
-  const maxY = 1080 - 114;
+  const maxX = 1920 - 364;
+  const maxY = 1080 - 148;
   x += vx * dt;
   y += vy * dt;
   if (x <= 0) {
@@ -44,6 +44,8 @@ assert(existsSync(join(root, "images/screensaver/app-icon.png")), "the screensav
 assert(existsSync(join(root, "images/screensaver/app-icon-mirrored.png")), "the screensaver ships a mirrored copy of the same icon");
 assert(!existsSync(join(root, "images/screensaver/app-icon-left.png")), "the old left-named icon file is renamed");
 assert(overlayXml.includes('uri="pkg:/images/screensaver/app-icon-mirrored.png"'), "the overlay starts on the mirrored icon because the first glide is to the right");
+assert(overlayXml.includes('width="364" height="148"'), "the screensaver icon is 364 by 148");
+assert(overlay.includes("m.iconW = 364.0") && overlay.includes("m.iconH = 148.0"), "bounce bounds use the 364 by 148 icon size");
 assert((overlayXml.match(/<Poster /g) || []).length === 1, "the screensaver draws one poster");
 assert(overlayXml.includes('<Timer id="motionTimer"'), "motion is driven by one timer");
 assert(!overlay.includes("assignTitles"), "the screensaver does not assign titles");

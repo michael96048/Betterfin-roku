@@ -1518,6 +1518,7 @@ assert(read("source/static/whatsNew/0.9.43.json").includes("build 43"), "What's 
 assert(read("source/static/whatsNew/0.9.44.json").includes("build 44"), "What's New includes the build 44 screensaver direction fix");
 assert(read("source/static/whatsNew/0.9.45.json").includes("0.9.1 build 45"), "What's New includes the 0.9.1 build 45 notes");
 assert(read("source/static/whatsNew/0.9.46.json").includes("tip-trailing"), "What's New says the idle fin swims tip-trailing");
+assert(read("source/static/whatsNew/0.9.46.json").includes("30 percent bigger"), "What's New mentions the bigger screensaver icon");
 assert(!read("components/screensaver/SharkFinOverlay.bs").includes("sharkFinTitles"), "the idle overlay does not read the title cache");
 assert(read("components/search/SearchResults.bs").includes('tr("No Results Found")'), "an empty finished search shows No Results Found");
 

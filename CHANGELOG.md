@@ -2,7 +2,7 @@
 
 ## 0.9.2
 
-- Build 46 is version 0.9.2. The idle fin swims tip-trailing in the direction it moves.
+- Build 46 is version 0.9.2. The idle fin swims tip-trailing in the direction it moves, and the icon is 30 percent bigger.
 
 ## 0.9.1
 

@@ -6,8 +6,8 @@ sub init()
     m.timer.observeField("fire", "onMotionTick")
     m.screenW = 1920.0
     m.screenH = 1080.0
-    m.iconW = 280.0
-    m.iconH = 114.0
+    m.iconW = 364.0
+    m.iconH = 148.0
     m.x = 820.0
     m.y = 420.0
     m.vx = 220.0

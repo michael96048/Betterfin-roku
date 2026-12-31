@@ -6,7 +6,7 @@
   </interface>
   <children>
     <Rectangle id="backdrop" width="1920" height="1080" color="0x000000FF" />
-    <Poster id="icon" uri="pkg:/images/screensaver/app-icon-mirrored.png" width="280" height="114" />
+    <Poster id="icon" uri="pkg:/images/screensaver/app-icon-mirrored.png" width="364" height="148" />
     <Timer id="motionTimer" duration="0.033" repeat="true" />
   </children>
 </component>
