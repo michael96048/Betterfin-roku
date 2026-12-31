@@ -497,8 +497,8 @@ assert(!seriesDetailsSource.includes("watchState."), "Series details route watch
 
 assert(read("manifest").includes("major_version=0"), "manifest major version is 0");
 assert(read("manifest").includes("minor_version=9"), "manifest minor version is 9");
-assert(read("manifest").includes("build_version=62"), "manifest build version is 62");
-assert(read("source/utils/globals.bs").includes('0.9.18 (62)'), "About screen displays 0.9.18 build 62");
+assert(read("manifest").includes("build_version=63"), "manifest build version is 63");
+assert(read("source/utils/globals.bs").includes('0.9.19 (63)'), "About screen displays 0.9.19 build 63");
 assert(!read("source/utils/globals.bs").includes("beta"), "About screen no longer shows a beta version");
 assert(read("settings/settings.json").includes(`"settingName": "playback.autoQuality",
             "type": "bool",
@@ -936,7 +936,7 @@ function imdbParentalGuideUrl(imdbId) {
 assert(imdbParentalGuideUrl("tt1234567") === "https://www.imdb.com/title/tt1234567/parentalguide", "Parents Guide builds the IMDb parentalguide URL");
 assert(read("source/utils/parentsGuide.bs").includes("https://www.imdb.com/title/"), "Parents Guide QR uses the full IMDb parentalguide address");
 assert(read("source/utils/parentsGuide.bs").includes("imdbParentalGuideShortUrl"), "Parents Guide shows the short IMDb address under the QR code");
-assert(read("source/utils/betterfinTrial.bs").includes('appVersion: "0.9.18"'), "trial status reports 0.9.18");
+assert(read("source/utils/betterfinTrial.bs").includes('appVersion: "0.9.19"'), "trial status reports 0.9.19");
 assert(!read("components/SearchBox.xml").includes("VoiceTextEditBox"), "Search shows the typed query in one field");
 assert(read("components/SearchBox.xml").includes("DynamicMiniKeyboard"), "Search keeps the existing mini keyboard");
 assert(read("components/SearchBox.bs").includes("textEditBox.voiceEnabled = true"), "Search keyboard text field stays voice enabled");
@@ -993,6 +993,24 @@ assert(!read("components/search/SearchResults.bs").includes("Press Back to retur
 assert(!read("source/ShowScenes.bs").includes("user.ImageURL = UserImageURL(user.id)\n"), "saved users without a server picture do not get a blank image URL");
 assert(read("source/utils/profilePictures.bs").includes("function badgeImageUri("), "user badges share one profile picture helper");
 assert(read("components/JFOverhang.bs").includes("refreshUserBadge"), "the overhang badge uses the shared profile picture helper");
+
+function profileTextOrEmpty(value) {
+  return typeof value === "string" && value.trim() !== "" ? value : "";
+}
+function profileBadgeImageUri(userId, imageTag) {
+  const id = profileTextOrEmpty(userId);
+  const tag = profileTextOrEmpty(imageTag);
+  if (id !== "" && tag !== "") return `server:${id}:${tag}`;
+  return "";
+}
+assert(profileBadgeImageUri(undefined, undefined) === "", "a signed-out badge image is empty when the user id is missing");
+assert(profileBadgeImageUri(null, "tag") === "", "a signed-out badge image is empty when the user id is null");
+assert(profileBadgeImageUri("", "") === "", "a signed-out badge image is empty when the user id is blank");
+assert(read("source/utils/profilePictures.bs").includes("function badgeImageUri(userId as dynamic, imageTag as dynamic)"), "badgeImageUri accepts a missing signed-out user id");
+assert(read("source/utils/profilePictures.bs").includes("function chosenId(userId as dynamic)"), "chosenId accepts a missing user id");
+assert(read("source/utils/profilePictures.bs").includes("function packagedUri(pictureId as dynamic)"), "packagedUri accepts a missing picture id");
+assert(read("source/utils/profilePictures.bs").includes("sub saveChoice(userId as dynamic, pictureId as dynamic)"), "saveChoice accepts missing picture input");
+assert(read("source/ShowScenes.bs").includes("profilePictures.badgeImageUri(signInUserId, signInImageTag)"), "sign-in asks for a badge image only after guarding the signed-out user id");
 assert(read("NOTICE.md").includes("Copyright (c) Microsoft Corporation."), "third-party notices include the Fluent Emoji copyright");
 assert(read("source/utils/homeRowsConfig.bs").includes("betterfin.homeRows"), "Home row customization is persisted per user");
 assert(read("components/settings/FeedbackScreen.xml").includes("No personal information, server details, or watch history will ever be transmitted."), "feedback screen shows the required privacy notice");
@@ -1204,9 +1222,9 @@ const playedUpgrade = applyFetchedMovies(
   [{ Id: "cam-1", Type: "Movie", Path: "/movies/Upgraded/Upgraded.1080p.mkv", UserData: { Played: true, LastPlayedDate: "2026-02-01" } }]
 );
 assert(playedUpgrade.pinned.length === 0 && playedUpgrade.remaining.length === 0, "a newly played upgraded movie is removed from the watch list");
-assert(read("README.md").includes("0.9.18"), "README displays 0.9.18");
-assert(read("package.json").includes('"version": "0.9.18"'), "package version is 0.9.18");
-assert(read("CHANGELOG.md").includes("## 0.9.18"), "CHANGELOG includes 0.9.18");
+assert(read("README.md").includes("0.9.19"), "README displays 0.9.19");
+assert(read("package.json").includes('"version": "0.9.19"'), "package version is 0.9.19");
+assert(read("CHANGELOG.md").includes("## 0.9.19"), "CHANGELOG includes 0.9.19");
 assert(read("settings/settings.json").includes("See your free trial status or unlock Betterfin."), "trial settings describe the trial and unlock");
 assert(!read("settings/settings.json").includes("redeem a single-use unlock code"), "trial settings no longer mention unlock codes");
 assert(read("components/ItemGrid/LoadVideoContentTask.bs").includes('intent = "beginning"') || read("source/utils/playbackStart.bs").includes('intent = "beginning"'), "playback start honors an explicit start-from-beginning request");

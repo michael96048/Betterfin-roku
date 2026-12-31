@@ -78,6 +78,8 @@ sub refreshUserBadge()
     userId = chainLookupReturn(m.global, "session.user.id", "")
     userName = chainLookupReturn(m.global, "session.user.name", "")
     imageTag = chainLookup(m.global.session, "user.PrimaryImageTag")
+    if not isValidAndNotEmpty(userId) then userId = ""
+    if not isValidAndNotEmpty(userName) then userName = ""
     m.top.currentUser = userName
     m.top.currentUserProfileImage = profilePictures.badgeImageUri(userId, imageTag)
 end sub

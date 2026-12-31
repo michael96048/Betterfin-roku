@@ -5,33 +5,45 @@ import "pkg:/source/utils/avatarCatalog.bs"
 import "pkg:/source/api/Image.bs"
 
 namespace profilePictures
-    function registryKey(userId as string) as string
-        return "betterfin.avatar." + userId
+    function textOrEmpty(value as dynamic) as string
+        if not isValidAndNotEmpty(value) then return ""
+        if type(value) = "String" or type(value) = "roString" then return value
+        return ""
     end function
 
-    function chosenId(userId as string) as string
-        if not isValidAndNotEmpty(userId) then return ""
-        saved = registry_read(registryKey(userId), userId)
-        if not isValidAndNotEmpty(saved) then return ""
-        return saved
+    function registryKey(userId as dynamic) as string
+        id = textOrEmpty(userId)
+        if id = "" then return ""
+        return "betterfin.avatar." + id
     end function
 
-    sub saveChoice(userId as string, pictureId as string)
-        if not isValidAndNotEmpty(userId) then return
-        registry_write(registryKey(userId), pictureId ?? "", userId)
+    function chosenId(userId as dynamic) as string
+        id = textOrEmpty(userId)
+        if id = "" then return ""
+        saved = registry_read(registryKey(id), id)
+        return textOrEmpty(saved)
+    end function
+
+    sub saveChoice(userId as dynamic, pictureId as dynamic)
+        id = textOrEmpty(userId)
+        if id = "" then return
+        registry_write(registryKey(id), textOrEmpty(pictureId), id)
     end sub
 
-    function packagedUri(pictureId as string) as string
-        if not isValidAndNotEmpty(pictureId) then return ""
-        return "pkg:/images/avatars/" + pictureId + ".png"
+    function packagedUri(pictureId as dynamic) as string
+        id = textOrEmpty(pictureId)
+        if id = "" then return ""
+        return "pkg:/images/avatars/" + id + ".png"
     end function
 
-    function badgeImageUri(userId as string, imageTag as dynamic) as string
-        if isValidAndNotEmpty(userId) and isValidAndNotEmpty(imageTag)
-            return UserImageURL(userId, { "tag": imageTag })
+    function badgeImageUri(userId as dynamic, imageTag as dynamic) as string
+        id = textOrEmpty(userId)
+        tag = textOrEmpty(imageTag)
+        if id <> "" and tag <> ""
+            return UserImageURL(id, { "tag": tag })
         end if
-        chosen = chosenId(userId)
-        if isValidAndNotEmpty(chosen) then return packagedUri(chosen)
+        chosen = chosenId(id)
+        if chosen <> "" then return packagedUri(chosen)
         return ""
     end function
 

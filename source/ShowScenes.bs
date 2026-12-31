@@ -183,6 +183,7 @@ function LoginFlow()
                     print "No auth token found in registry for selected user"
                 end if
                 'Try to login without password. If the token is valid, we're done
+                if not isValidAndNotEmpty(userSelected) then userSelected = ""
                 userData = get_token(userSelected, "")
                 if isValid(userData)
                     session.user.Login(userData, true)
@@ -198,7 +199,12 @@ function LoginFlow()
 
         stopLoadingSpinner()
         SendPerformanceBeacon("AppDialogInitiate")
-        passwordEntry = CreateSigninGroup(userSelected, profilePictures.badgeImageUri(m.global.session.user.id, chainLookup(m.global.session, "user.PrimaryImageTag")))
+        signInUserId = ""
+        if isValid(m.global.session) and isValid(m.global.session.user) and isValidAndNotEmpty(m.global.session.user.id)
+            signInUserId = m.global.session.user.id
+        end if
+        signInImageTag = chainLookup(m.global.session, "user.PrimaryImageTag")
+        passwordEntry = CreateSigninGroup(userSelected, profilePictures.badgeImageUri(signInUserId, signInImageTag))
         SendPerformanceBeacon("AppDialogComplete") ' Roku Performance monitoring - Dialog Closed
         if passwordEntry = "backPressed"
             if numPubUsers > 0
@@ -464,7 +470,9 @@ function CreateServerGroup() as string
             if node = "submit"
                 m.scene.isLoading = true
 
-                serverUrl = inferServerUrl(screen.serverUrl)
+                serverUrl = screen.serverUrl
+                if not isValidAndNotEmpty(serverUrl) then serverUrl = ""
+                serverUrl = inferServerUrl(serverUrl)
 
                 isConnected = session.server.UpdateURL(serverUrl)
                 serverInfoResult = invalid
@@ -685,8 +693,16 @@ end function
 function CreateSigninGroup(user = "", profileImageUri = "")
     ' Get and Save Jellyfin user login credentials
     group = CreateObject("roSGNode", "SigninScene")
-    group.user = user
-    group.profileImageUri = profileImageUri
+    if isValidAndNotEmpty(user)
+        group.user = user
+    else
+        group.user = ""
+    end if
+    if isValidAndNotEmpty(profileImageUri)
+        group.profileImageUri = profileImageUri
+    else
+        group.profileImageUri = ""
+    end if
 
     m.global.sceneManager.callFunc("pushScene", group)
     port = CreateObject("roMessagePort")
@@ -717,7 +733,11 @@ function CreateSigninGroup(user = "", profileImageUri = "")
             if isStringEqual(node, "submit")
                 startLoadingSpinner()
                 ' Validate credentials
-                activeUser = get_token(username.value, password.value)
+                signInName = username.value
+                signInPassword = password.value
+                if not isValidAndNotEmpty(signInName) then signInName = ""
+                if not isValid(signInPassword) then signInPassword = ""
+                activeUser = get_token(signInName, signInPassword)
                 if isValid(activeUser)
                     set_setting("saveCredentials", saveCredentials.checkedState[0].toStr())
 
