@@ -2036,7 +2036,10 @@ end sub
 sub processPlaybackPopup(selectedPopupAction as integer, selectedItem as object)
     'Resume video from resume point
     if selectedPopupAction = ResumePopupAction.RESUME
-        selectedItem[0].startingPoint = chainLookup(selectedItem[0], "json.UserData.PlaybackPositionTicks") ?? 0
+        resumeTicks = chainLookupReturn(selectedItem[0], "json.UserData.PlaybackPositionTicks", 0)
+        if not isNumber(resumeTicks) or resumeTicks < 0 then resumeTicks = 0
+        selectedItem[0].startingPoint = resumeTicks
+        MainAction.setResumeFromSaved(selectedItem[0], true)
         MainAction.playItem(selectedItem[0], { method: "push", bypassNextPreferredAudioTrackIndexReset: true })
         return
     end if
@@ -2044,6 +2047,7 @@ sub processPlaybackPopup(selectedPopupAction as integer, selectedItem as object)
     'Start Over from beginning selected, set position to 0
     if selectedPopupAction = ResumePopupAction.STARTOVER
         selectedItem[0].startingPoint = 0
+        MainAction.setResumeFromSaved(selectedItem[0], false)
         MainAction.playItem(selectedItem[0], { method: "push", bypassNextPreferredAudioTrackIndexReset: true })
         return
     end if

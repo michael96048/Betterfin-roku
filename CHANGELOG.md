@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.7
+
+- Build 51 is version 0.9.7. Resume continues from the saved position, and the trial setting no longer mentions unlock codes.
+
 ## 0.9.6
 
 - Build 50 is version 0.9.6. The Betterfin service address is betterfin.pages.dev, and About shows the privacy and terms pages with QR codes.

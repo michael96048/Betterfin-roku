@@ -1579,7 +1579,7 @@
   },
   {
     "title": "Free Trial / Unlock",
-    "description": "See free trial status or redeem a single-use unlock code.",
+    "description": "See your free trial status or unlock Betterfin.",
     "settingName": "trialStatus",
     "type": "action"
   },

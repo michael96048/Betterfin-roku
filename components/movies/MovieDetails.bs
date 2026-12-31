@@ -375,6 +375,8 @@ sub itemContentChanged()
 
     itemData = item.json
     m.top.id = itemData.id
+    ' -1 means playback has not chosen a start position yet. 0 is an explicit start from the beginning.
+    item.startingPoint = -1
     updateCamWarningBanner(itemData)
     maybePromptCamQuality(itemData)
 

@@ -20,6 +20,7 @@ namespace MainAction
         ' Use selected audio stream if set by user before playback
         activeScene.itemContent.selectedAudioStreamIndex = chainLookup(activeScene, "selectedAudioStreamIndex") ?? 0
         activeScene.itemContent.startingPoint = 0
+        setResumeFromSaved(activeScene.itemContent, false)
         playItem(activeScene.itemContent, { method: "push", bypassNextPreferredAudioTrackIndexReset: true })
     end sub
 
@@ -27,7 +28,10 @@ namespace MainAction
         startLoadingSpinner()
         activeScene.itemContent.id = chainLookup(activeScene, "selectedVideoStreamId")
         activeScene.itemContent.selectedAudioStreamIndex = chainLookup(activeScene, "selectedAudioStreamIndex") ?? 0
-        activeScene.itemContent.startingPoint = chainLookup(activeScene, "itemContent.json.UserData.PlaybackPositionTicks") ?? 0
+        resumeTicks = chainLookupReturn(activeScene, "itemContent.json.UserData.PlaybackPositionTicks", 0)
+        if not isNumber(resumeTicks) or resumeTicks < 0 then resumeTicks = 0
+        activeScene.itemContent.startingPoint = resumeTicks
+        setResumeFromSaved(activeScene.itemContent, true)
         playItem(activeScene.itemContent, { method: "push", bypassNextPreferredAudioTrackIndexReset: true })
     end sub
 
@@ -346,6 +350,15 @@ namespace MainAction
         m.global.sceneManager.callFunc("optionDialog", "episodeJump", tr("Continue Watching"), [prompt], [tr("Yes, move my spot"), keepLabel], { id: episodeId })
         return true
     end function
+
+    sub setResumeFromSaved(item as object, resumeFromSaved as boolean)
+        if not isValid(item) then return
+        if item.resumeFromSaved = invalid
+            item.addFields({ resumeFromSaved: resumeFromSaved })
+        else
+            item.resumeFromSaved = resumeFromSaved
+        end if
+    end sub
 
     sub playItem(item as dynamic, params = {} as object)
         if not isValid(item) then return

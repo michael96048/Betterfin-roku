@@ -1692,6 +1692,9 @@ sub onState(msg)
         if m.playReported = false
             if showShuffleWatch.isActive()
                 resumeSeconds = showShuffleWatch.localResumeSeconds(m.top.id)
+#if printReg
+                print "shuffle resume seconds="; resumeSeconds; " isActive=true"
+#end if
                 if resumeSeconds > 0
                     m.top.seek = resumeSeconds
                 else

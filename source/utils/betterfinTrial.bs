@@ -75,7 +75,7 @@ namespace betterfinTrial
             deviceHash: betterfinDeviceHash(),
             channelClientId: betterfinChannelClientId(),
             platform: "roku",
-            appVersion: "0.9.6"
+            appVersion: "0.9.7"
         }, 3000)
     end function
 

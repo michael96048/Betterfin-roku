@@ -497,8 +497,8 @@ assert(!seriesDetailsSource.includes("watchState."), "Series details route watch
 
 assert(read("manifest").includes("major_version=0"), "manifest major version is 0");
 assert(read("manifest").includes("minor_version=9"), "manifest minor version is 9");
-assert(read("manifest").includes("build_version=50"), "manifest build version is 50");
-assert(read("source/utils/globals.bs").includes('0.9.6 (50)'), "About screen displays 0.9.6 build 50");
+assert(read("manifest").includes("build_version=51"), "manifest build version is 51");
+assert(read("source/utils/globals.bs").includes('0.9.7 (51)'), "About screen displays 0.9.7 build 51");
 assert(!read("source/utils/globals.bs").includes("beta"), "About screen no longer shows a beta version");
 assert(read("settings/settings.json").includes(`"settingName": "playback.autoQuality",
             "type": "bool",
@@ -936,7 +936,7 @@ function imdbParentalGuideUrl(imdbId) {
 assert(imdbParentalGuideUrl("tt1234567") === "https://www.imdb.com/title/tt1234567/parentalguide", "Parents Guide builds the IMDb parentalguide URL");
 assert(read("source/utils/parentsGuide.bs").includes("https://www.imdb.com/title/"), "Parents Guide QR uses the full IMDb parentalguide address");
 assert(read("source/utils/parentsGuide.bs").includes("imdbParentalGuideShortUrl"), "Parents Guide shows the short IMDb address under the QR code");
-assert(read("source/utils/betterfinTrial.bs").includes('appVersion: "0.9.6"'), "trial status reports 0.9.6");
+assert(read("source/utils/betterfinTrial.bs").includes('appVersion: "0.9.7"'), "trial status reports 0.9.7");
 assert(!read("components/SearchBox.xml").includes("VoiceTextEditBox"), "Search shows the typed query in one field");
 assert(read("components/SearchBox.xml").includes("DynamicMiniKeyboard"), "Search keeps the existing mini keyboard");
 assert(read("components/SearchBox.bs").includes("textEditBox.voiceEnabled = true"), "Search keyboard text field stays voice enabled");
@@ -1170,9 +1170,12 @@ const playedUpgrade = applyFetchedMovies(
   [{ Id: "cam-1", Type: "Movie", Path: "/movies/Upgraded/Upgraded.1080p.mkv", UserData: { Played: true, LastPlayedDate: "2026-02-01" } }]
 );
 assert(playedUpgrade.pinned.length === 0 && playedUpgrade.remaining.length === 0, "a newly played upgraded movie is removed from the watch list");
-assert(read("README.md").includes("0.9.6"), "README displays 0.9.6");
-assert(read("package.json").includes('"version": "0.9.6"'), "package version is 0.9.6");
-assert(read("CHANGELOG.md").includes("## 0.9.6"), "CHANGELOG includes 0.9.6");
+assert(read("README.md").includes("0.9.7"), "README displays 0.9.7");
+assert(read("package.json").includes('"version": "0.9.7"'), "package version is 0.9.7");
+assert(read("CHANGELOG.md").includes("## 0.9.7"), "CHANGELOG includes 0.9.7");
+assert(read("settings/settings.json").includes("See your free trial status or unlock Betterfin."), "trial settings describe the trial and unlock");
+assert(!read("settings/settings.json").includes("redeem a single-use unlock code"), "trial settings no longer mention unlock codes");
+assert(read("components/ItemGrid/LoadVideoContentTask.bs").includes("resumeFromSaved"), "playback start honors an explicit resume request");
 assert(!read("source/ShowScenes.bs").includes("GetResumeItems"), "series and season pages do not call the resume endpoint");
 assert(read("components/tvshows/TVSeriesDetails.bs").includes("SeriesResumeTask"), "series resume state loads in a task after the page opens");
 assert(read("source/api/Items.bs").includes("Overview,UserData"), "season episode lists include resume positions");

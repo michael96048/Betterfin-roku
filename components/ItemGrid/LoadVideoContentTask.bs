@@ -269,16 +269,38 @@ sub LoadItems_AddVideoContent(video as object, mediaSourceId as dynamic, audio_s
     end if
 
     playbackPosition = 0!
-
     currentItem = m.global.queueManager.callFunc("getCurrentItem")
-
-    if isValid(currentItem) and isValid(currentItem.startingPoint)
-        playbackPosition = currentItem.startingPoint
-    else if isChainValid(currentItem, "json.UserData.PlaybackPositionTicks")
-        playbackPosition = currentItem.json.UserData.PlaybackPositionTicks
-    else if isChainValid(meta, "json.UserData.PlaybackPositionTicks")
-        playbackPosition = meta.json.UserData.PlaybackPositionTicks
+    shuffleActive = chainLookupReturn(m.global, "showShufflePlayback", false) = true
+    savedTicks = chainLookupReturn(currentItem, "json.UserData.PlaybackPositionTicks", 0)
+    if not isNumber(savedTicks) or savedTicks < 0 then savedTicks = 0
+    if savedTicks = 0
+        savedTicks = chainLookupReturn(meta, "json.UserData.PlaybackPositionTicks", 0)
+        if not isNumber(savedTicks) or savedTicks < 0 then savedTicks = 0
     end if
+
+    startPoint = invalid
+    resumeFromSaved = false
+    if isValid(currentItem)
+        if isValid(currentItem.startingPoint) then startPoint = currentItem.startingPoint
+        if currentItem.resumeFromSaved = true then resumeFromSaved = true
+    end if
+
+    if shuffleActive
+        ' Show-Shuffle keeps its own local resume and must not use the server position.
+        playbackPosition = 0
+    else if isValid(startPoint) and startPoint > 0
+        playbackPosition = startPoint
+    else if resumeFromSaved and savedTicks > 0
+        playbackPosition = savedTicks
+    else if isValid(startPoint) and startPoint < 0 and savedTicks > 0
+        playbackPosition = savedTicks
+    else if (not isValid(startPoint) or startPoint = 0) and not resumeFromSaved
+        playbackPosition = 0
+    end if
+
+#if printReg
+    print "PlayStart startingPoint="; startPoint; " resumeFromSaved="; resumeFromSaved; " shuffle="; shuffleActive; " ticks="; playbackPosition
+#end if
 
     ' PlayStart requires the time to be in seconds
     video.content.PlayStart = int(playbackPosition / 10000000)
