@@ -25,9 +25,16 @@ sub init()
     m.grid.observeField("itemFocused", "onPictureFocused")
     m.grid.observeField("itemSelected", "onPictureSelected")
     m.grid.setFocus(true)
+    m.acceptSelection = false
+end sub
+
+sub OnScreenShown()
+    m.acceptSelection = true
+    m.grid.setFocus(true)
 end sub
 
 sub onPictureSelected()
+    if m.acceptSelection <> true then return
     if m.pictureClosing = true then return
     m.pictureClosing = true
     index = m.grid.itemSelected

@@ -497,8 +497,8 @@ assert(!seriesDetailsSource.includes("watchState."), "Series details route watch
 
 assert(read("manifest").includes("major_version=0"), "manifest major version is 0");
 assert(read("manifest").includes("minor_version=9"), "manifest minor version is 9");
-assert(read("manifest").includes("build_version=59"), "manifest build version is 59");
-assert(read("source/utils/globals.bs").includes('0.9.15 (59)'), "About screen displays 0.9.15 build 59");
+assert(read("manifest").includes("build_version=60"), "manifest build version is 60");
+assert(read("source/utils/globals.bs").includes('0.9.16 (60)'), "About screen displays 0.9.16 build 60");
 assert(!read("source/utils/globals.bs").includes("beta"), "About screen no longer shows a beta version");
 assert(read("settings/settings.json").includes(`"settingName": "playback.autoQuality",
             "type": "bool",
@@ -936,7 +936,7 @@ function imdbParentalGuideUrl(imdbId) {
 assert(imdbParentalGuideUrl("tt1234567") === "https://www.imdb.com/title/tt1234567/parentalguide", "Parents Guide builds the IMDb parentalguide URL");
 assert(read("source/utils/parentsGuide.bs").includes("https://www.imdb.com/title/"), "Parents Guide QR uses the full IMDb parentalguide address");
 assert(read("source/utils/parentsGuide.bs").includes("imdbParentalGuideShortUrl"), "Parents Guide shows the short IMDb address under the QR code");
-assert(read("source/utils/betterfinTrial.bs").includes('appVersion: "0.9.15"'), "trial status reports 0.9.15");
+assert(read("source/utils/betterfinTrial.bs").includes('appVersion: "0.9.16"'), "trial status reports 0.9.16");
 assert(!read("components/SearchBox.xml").includes("VoiceTextEditBox"), "Search shows the typed query in one field");
 assert(read("components/SearchBox.xml").includes("DynamicMiniKeyboard"), "Search keeps the existing mini keyboard");
 assert(read("components/SearchBox.bs").includes("textEditBox.voiceEnabled = true"), "Search keyboard text field stays voice enabled");
@@ -970,7 +970,15 @@ assert(read("components/video/VideoPlayerView.bs").includes('tr("Next Episode")'
 assert(read("source/utils/deviceProfiles.bs").includes("listSignedInProfiles"), "Who's watching lists only device-local signed-in profiles");
 assert(!read("source/ShowScenes.bs").includes("GetPublicUsers()") || read("source/ShowScenes.bs").includes("CreateWhosWatchingGroup"), "Who's watching is available from the login flow");
 assert(read("components/profiles/WhosWatching.bs").includes("Add User"), "Who's watching includes an Add User tile");
-assert(read("components/profiles/WhosWatching.bs").includes('observeField("rowItemSelected", "onProfileSelected")'), "Change User selects a tile when the RowList reports OK");
+assert(!read("components/profiles/WhosWatching.xml").includes("RowList"), "Change User does not use a RowList that can select on focus changes");
+assert(read("components/profiles/WhosWatching.bs").includes("if key = KeyCode.OK"), "Change User signs in only from the OK key");
+assert(read("components/profiles/WhosWatching.bs").includes("m.focusIndex = m.focusIndex + 1"), "Right on Change User only moves focus");
+assert(!read("components/profiles/WhosWatching.bs").includes("rowItemSelected"), "Change User does not sign in from a list selection field");
+assert(read("source/ShowScenes.bs").includes('set_setting("active_user", selectedProfile)'), "the launch picker signs in only after a profile is chosen");
+assert(!read("source/utils/profilePictures.bs").includes("roFileSystem"), "profile pictures do not list files on the render thread");
+assert(read("source/utils/avatarCatalog.bs").includes("jonna/avatar-001"), "the avatar catalog is generated into BrightScript");
+assert(read("components/UserAvatar.xml").includes("avatarFocusRing"), "the Home badge focus ring is drawn on the badge");
+assert(!read("components/JFOverhang.xml").includes("overlayCurrentUserGlow"), "the Home badge no longer uses a separate focus rectangle");
 assert(read("components/profiles/ProfilePicturePicker.bs").includes('observeField("itemSelected", "onPictureSelected")'), "the picture picker selects a picture when the grid reports OK");
 assert(read("components/profiles/ProfilePicturePicker.bs").includes('m.pictureIds.push("")'), "the picture picker can clear the device-local picture");
 assert(read("source/ShowScenes.bs").includes("m.forceManualLogin = true"), "Add User starts manual username and password sign-in");
@@ -1187,9 +1195,9 @@ const playedUpgrade = applyFetchedMovies(
   [{ Id: "cam-1", Type: "Movie", Path: "/movies/Upgraded/Upgraded.1080p.mkv", UserData: { Played: true, LastPlayedDate: "2026-02-01" } }]
 );
 assert(playedUpgrade.pinned.length === 0 && playedUpgrade.remaining.length === 0, "a newly played upgraded movie is removed from the watch list");
-assert(read("README.md").includes("0.9.15"), "README displays 0.9.15");
-assert(read("package.json").includes('"version": "0.9.15"'), "package version is 0.9.15");
-assert(read("CHANGELOG.md").includes("## 0.9.15"), "CHANGELOG includes 0.9.15");
+assert(read("README.md").includes("0.9.16"), "README displays 0.9.16");
+assert(read("package.json").includes('"version": "0.9.16"'), "package version is 0.9.16");
+assert(read("CHANGELOG.md").includes("## 0.9.16"), "CHANGELOG includes 0.9.16");
 assert(read("settings/settings.json").includes("See your free trial status or unlock Betterfin."), "trial settings describe the trial and unlock");
 assert(!read("settings/settings.json").includes("redeem a single-use unlock code"), "trial settings no longer mention unlock codes");
 assert(read("components/ItemGrid/LoadVideoContentTask.bs").includes('intent = "beginning"') || read("source/utils/playbackStart.bs").includes('intent = "beginning"'), "playback start honors an explicit start-from-beginning request");

@@ -7,16 +7,17 @@ import "pkg:/source/api/Image.bs"
 sub init()
     m.top.optionsAvailable = false
     m.top.overhangVisible = false
-    m.profileRow = m.top.findNode("profileRow")
+    m.profileTiles = m.top.findNode("profileTiles")
     m.status = m.top.findNode("status")
     m.pendingUserId = ""
     m.removeArmedId = ""
-    m.profileRow.observeField("rowItemSelected", "onProfileSelected")
-    m.profileRow.setFocus(true)
+    m.focusIndex = 0
+    m.tileNodes = []
+    m.top.setFocus(true)
 end sub
 
-sub onProfileSelected()
-    selectFocusedProfile()
+sub OnScreenShown()
+    m.top.setFocus(true)
 end sub
 
 function serverLabelFor(profile as object, profiles as object) as string
@@ -86,18 +87,47 @@ sub onProfilesChanged()
     addItem.addField("showRemove", "boolean", false)
     addItem.showRemove = false
 
-    m.profileRow.content = content
-    m.profileRow.jumpToRowItem = [0, focusIndex]
-    m.profileRow.setFocus(true)
+    while m.profileTiles.getChildCount() > 0
+        m.profileTiles.removeChildIndex(0)
+    end while
+
+    m.tileNodes = []
+    row = content.getChild(0)
+    for i = 0 to row.getChildCount() - 1
+        tile = CreateObject("roSGNode", "ChangeUserItem")
+        tile.itemContent = row.getChild(i)
+        tile.translation = [i * 244, 0]
+        m.profileTiles.appendChild(tile)
+        m.tileNodes.push(tile)
+    end for
+
+    m.focusIndex = focusIndex
+    updateTileFocus()
+    m.top.setFocus(true)
+end sub
+
+sub updateTileFocus()
+    if m.tileNodes.count() = 0 then return
+    if m.focusIndex < 0 then m.focusIndex = 0
+    if m.focusIndex > m.tileNodes.count() - 1 then m.focusIndex = m.tileNodes.count() - 1
+
+    for i = 0 to m.tileNodes.count() - 1
+        m.tileNodes[i].itemHasFocus = (i = m.focusIndex)
+    end for
+
+    visibleLeft = 120
+    tileLeft = visibleLeft + m.profileTiles.translation[0] + (m.focusIndex * 244)
+    if tileLeft < 80
+        m.profileTiles.translation = [m.profileTiles.translation[0] + (80 - tileLeft), 300]
+    else if tileLeft + 220 > 1840
+        m.profileTiles.translation = [m.profileTiles.translation[0] - ((tileLeft + 220) - 1840), 300]
+    end if
 end sub
 
 function focusedItem() as object
-    if not isValid(m.profileRow.content) then return invalid
-    row = m.profileRow.content.getChild(0)
-    if not isValid(row) then return invalid
-    focused = m.profileRow.rowItemFocused
-    if not isValid(focused) or focused.count() < 2 then return row.getChild(0)
-    return row.getChild(focused[1])
+    if m.tileNodes.count() = 0 then return invalid
+    if m.focusIndex < 0 or m.focusIndex >= m.tileNodes.count() then return invalid
+    return m.tileNodes[m.focusIndex].itemContent
 end function
 
 sub promptPin(userId as string)
@@ -130,7 +160,7 @@ end sub
 
 sub onPinDialogClosed()
     m.pinDialog = invalid
-    m.profileRow.setFocus(true)
+    m.top.setFocus(true)
 end sub
 
 sub finishSelection(userId as string)
@@ -197,11 +227,27 @@ sub onTileOptionSelected()
         onProfilesChanged()
         m.status.text = tr("Press OK to confirm removing this profile.")
     end if
-    m.profileRow.setFocus(true)
+    m.top.setFocus(true)
 end sub
 
 function onKeyEvent(key as string, press as boolean) as boolean
     if not press then return false
+
+    if key = KeyCode.LEFT
+        if m.focusIndex > 0
+            m.focusIndex = m.focusIndex - 1
+            updateTileFocus()
+        end if
+        return true
+    end if
+
+    if key = KeyCode.RIGHT
+        if m.focusIndex < m.tileNodes.count() - 1
+            m.focusIndex = m.focusIndex + 1
+            updateTileFocus()
+        end if
+        return true
+    end if
 
     if key = KeyCode.OK
         selectFocusedProfile()

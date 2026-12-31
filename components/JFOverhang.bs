@@ -41,17 +41,19 @@ sub init()
 end sub
 
 sub highlightUser()
-    glow = m.top.findNode("overlayCurrentUserGlow")
     avatar = m.top.findNode("overlayCurrentUserAvatar")
-    if isValid(glow) then glow.visible = true
-    if isValid(avatar) then avatar.scale = [1.08, 1.08]
+    if isValid(avatar)
+        avatar.showFocusRing = true
+        avatar.scale = [1.08, 1.08]
+    end if
 end sub
 
 sub dehighlightUser()
-    glow = m.top.findNode("overlayCurrentUserGlow")
     avatar = m.top.findNode("overlayCurrentUserAvatar")
-    if isValid(glow) then glow.visible = false
-    if isValid(avatar) then avatar.scale = [1.0, 1.0]
+    if isValid(avatar)
+        avatar.showFocusRing = false
+        avatar.scale = [1.0, 1.0]
+    end if
 end sub
 
 sub onVisibleChange()

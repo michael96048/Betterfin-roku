@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.16
+
+- Build 60 is version 0.9.16. The picture picker no longer lists files on the render thread, and the Home badge focus ring sits on the badge.
+
 ## 0.9.15
 
 - Build 59 is version 0.9.15. Change User and the picture picker accept OK, Add User opens manual sign-in, and a profile picture can be cleared.

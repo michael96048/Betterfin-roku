@@ -10,7 +10,6 @@
       <UserAvatar id="overlayCurrentUserAvatar" avatarSize="66" />
       <Poster uri="pkg:/images/icons/circle.png" id="overlayCurrentUserProfileImage" width="66" height="66" loadDisplayMode="scaleToZoom" visible="false" />
     </LayoutGroup>
-    <Rectangle id="overlayCurrentUserGlow" visible="false" color="0x7EC8E3FF" opacity="0.45" width="78" height="78" translation="[1688, 46]" />
     <Poster visible="false" uri="pkg:/images/icons/openCircle72.png" id="overlayCurrentUserSelection" translation="[1698, 49]" width="72" height="72" loadDisplayMode="scaleToZoom" />
 
     <Timer id="currentTimeTimer" repeat="true" duration="60" />

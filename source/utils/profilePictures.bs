@@ -1,6 +1,7 @@
 ' Device-local profile pictures. These are never uploaded to the server.
 import "pkg:/source/utils/config.bs"
 import "pkg:/source/utils/misc.bs"
+import "pkg:/source/utils/avatarCatalog.bs"
 
 namespace profilePictures
     function registryKey(userId as string) as string
@@ -25,32 +26,10 @@ namespace profilePictures
     end function
 
     function catalog() as object
-        people = []
-        for i = 1 to 120
-            suffix = Right("000" + StrI(i).Trim(), 3)
-            people.push("jonna/avatar-" + suffix)
-        end for
-
-        animals = listPackaged("fluent-animals")
-        planets = listPackaged("planets")
         return [
-            { title: "People", items: people },
-            { title: "Animals", items: animals },
-            { title: "Planets", items: planets }
+            { title: "People", items: avatarCatalogPeople() },
+            { title: "Animals", items: avatarCatalogAnimals() },
+            { title: "Planets", items: avatarCatalogPlanets() }
         ]
-    end function
-
-    function listPackaged(folder as string) as object
-        names = []
-        fs = CreateObject("roFileSystem")
-        listing = fs.GetDirectoryListing("pkg:/images/avatars/" + folder)
-        if not isValid(listing) then return names
-        for each name in listing
-            if Right(LCase(name), 4) = ".png"
-                names.push(folder + "/" + Left(name, Len(name) - 4))
-            end if
-        end for
-        names.Sort()
-        return names
     end function
 end namespace
