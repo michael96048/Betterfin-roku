@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.17
+
+- Build 61 is version 0.9.17. Choosing or clearing a profile picture updates the Home badge without crashing.
+
 ## 0.9.16
 
 - Build 60 is version 0.9.16. The picture picker no longer lists files on the render thread, and the Home badge focus ring sits on the badge.

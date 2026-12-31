@@ -497,8 +497,8 @@ assert(!seriesDetailsSource.includes("watchState."), "Series details route watch
 
 assert(read("manifest").includes("major_version=0"), "manifest major version is 0");
 assert(read("manifest").includes("minor_version=9"), "manifest minor version is 9");
-assert(read("manifest").includes("build_version=60"), "manifest build version is 60");
-assert(read("source/utils/globals.bs").includes('0.9.16 (60)'), "About screen displays 0.9.16 build 60");
+assert(read("manifest").includes("build_version=61"), "manifest build version is 61");
+assert(read("source/utils/globals.bs").includes('0.9.17 (61)'), "About screen displays 0.9.17 build 61");
 assert(!read("source/utils/globals.bs").includes("beta"), "About screen no longer shows a beta version");
 assert(read("settings/settings.json").includes(`"settingName": "playback.autoQuality",
             "type": "bool",
@@ -936,7 +936,7 @@ function imdbParentalGuideUrl(imdbId) {
 assert(imdbParentalGuideUrl("tt1234567") === "https://www.imdb.com/title/tt1234567/parentalguide", "Parents Guide builds the IMDb parentalguide URL");
 assert(read("source/utils/parentsGuide.bs").includes("https://www.imdb.com/title/"), "Parents Guide QR uses the full IMDb parentalguide address");
 assert(read("source/utils/parentsGuide.bs").includes("imdbParentalGuideShortUrl"), "Parents Guide shows the short IMDb address under the QR code");
-assert(read("source/utils/betterfinTrial.bs").includes('appVersion: "0.9.16"'), "trial status reports 0.9.16");
+assert(read("source/utils/betterfinTrial.bs").includes('appVersion: "0.9.17"'), "trial status reports 0.9.17");
 assert(!read("components/SearchBox.xml").includes("VoiceTextEditBox"), "Search shows the typed query in one field");
 assert(read("components/SearchBox.xml").includes("DynamicMiniKeyboard"), "Search keeps the existing mini keyboard");
 assert(read("components/SearchBox.bs").includes("textEditBox.voiceEnabled = true"), "Search keyboard text field stays voice enabled");
@@ -979,6 +979,9 @@ assert(!read("source/utils/profilePictures.bs").includes("roFileSystem"), "profi
 assert(read("source/utils/avatarCatalog.bs").includes("jonna/avatar-001"), "the avatar catalog is generated into BrightScript");
 assert(read("components/UserAvatar.xml").includes("avatarFocusRing"), "the Home badge focus ring is drawn on the badge");
 assert(!read("components/JFOverhang.xml").includes("overlayCurrentUserGlow"), "the Home badge no longer uses a separate focus rectangle");
+assert(!read("source/MainEventHandlers.bs").includes("m.top"), "main-thread event handlers do not call component-only m.top");
+assert(read("source/MainEventHandlers.bs").includes('m.scene.findNode("overhang")'), "profile picture changes update the Home badge through the main scene");
+assert(read("source/MainEventHandlers.bs").includes('overhang.currentUserProfileImage = ""'), "clearing a profile picture restores the initials badge");
 assert(read("components/profiles/ProfilePicturePicker.bs").includes('observeField("itemSelected", "onPictureSelected")'), "the picture picker selects a picture when the grid reports OK");
 assert(read("components/profiles/ProfilePicturePicker.bs").includes('m.pictureIds.push("")'), "the picture picker can clear the device-local picture");
 assert(read("source/ShowScenes.bs").includes("m.forceManualLogin = true"), "Add User starts manual username and password sign-in");
@@ -1195,9 +1198,9 @@ const playedUpgrade = applyFetchedMovies(
   [{ Id: "cam-1", Type: "Movie", Path: "/movies/Upgraded/Upgraded.1080p.mkv", UserData: { Played: true, LastPlayedDate: "2026-02-01" } }]
 );
 assert(playedUpgrade.pinned.length === 0 && playedUpgrade.remaining.length === 0, "a newly played upgraded movie is removed from the watch list");
-assert(read("README.md").includes("0.9.16"), "README displays 0.9.16");
-assert(read("package.json").includes('"version": "0.9.16"'), "package version is 0.9.16");
-assert(read("CHANGELOG.md").includes("## 0.9.16"), "CHANGELOG includes 0.9.16");
+assert(read("README.md").includes("0.9.17"), "README displays 0.9.17");
+assert(read("package.json").includes('"version": "0.9.17"'), "package version is 0.9.17");
+assert(read("CHANGELOG.md").includes("## 0.9.17"), "CHANGELOG includes 0.9.17");
 assert(read("settings/settings.json").includes("See your free trial status or unlock Betterfin."), "trial settings describe the trial and unlock");
 assert(!read("settings/settings.json").includes("redeem a single-use unlock code"), "trial settings no longer mention unlock codes");
 assert(read("components/ItemGrid/LoadVideoContentTask.bs").includes('intent = "beginning"') || read("source/utils/playbackStart.bs").includes('intent = "beginning"'), "playback start honors an explicit start-from-beginning request");
