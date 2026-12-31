@@ -57,6 +57,16 @@ function remuxStartTicks(savedTicks) {
 assert(remuxStartTicks(2400000000) === 2300000000, "MKV remux asks the server to start 10 seconds before the saved point");
 assert(remuxStartTicks(50000000) === 0, "MKV remux start time does not go below zero");
 
+function needsRemuxSeekFollowUp(isTranscoded, requested, position, alreadyFollowed) {
+  if (!isTranscoded || alreadyFollowed) return false;
+  if (!(requested > 0) || !(position > 1)) return false;
+  return Math.abs(position - requested) > 3;
+}
+assert(needsRemuxSeekFollowUp(true, 319, 306.62, false) === true, "a remux seek that settles more than 3 seconds early gets one follow-up");
+assert(needsRemuxSeekFollowUp(true, 321, 321.01, false) === false, "a remux seek that lands on target is left alone");
+assert(needsRemuxSeekFollowUp(true, 319, 306.62, true) === false, "the remux seek follow-up runs only once");
+assert(needsRemuxSeekFollowUp(false, 319, 306.62, false) === false, "DirectPlay seeks are not followed up");
+
 function isActive(showShufflePlayback) {
   return showShufflePlayback === true;
 }

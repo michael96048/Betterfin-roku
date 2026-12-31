@@ -149,6 +149,10 @@ sub init()
     m.seekLogReload = false
     m.seekLogTimer = m.top.findNode("seekLogTimer")
     m.seekLogTimer.observeField("fire", "onSeekLogTimer")
+    m.seekSettleTimer = m.top.findNode("seekSettleTimer")
+    m.seekSettleTimer.observeField("fire", "onSeekSettleTimer")
+    m.seekFollowUpUsed = false
+    m.seekFollowUpInProgress = false
     m.resumeCheckTimer = m.top.findNode("resumeCheckTimer")
     m.resumeCheckTimer.observeField("fire", "onResumeCheckTimer")
     m.bufferCheckTimer.duration = 30
@@ -926,11 +930,20 @@ end sub
 sub onPlaybackSeek()
     print "[bf-start] seek item="; m.top.id; " seek="; m.top.seek; " shuffle="; showShuffleWatch.isActive()
     m.seekInProgress = true
-    m.seekLogRequested = m.top.seek
+    if m.seekFollowUpInProgress = true
+        m.seekFollowUpInProgress = false
+    else
+        m.seekFollowUpUsed = false
+        m.seekLogRequested = m.top.seek
+    end if
     m.seekLogReload = false
     if isValid(m.seekLogTimer)
         m.seekLogTimer.control = "stop"
         m.seekLogTimer.control = "start"
+    end if
+    if isValid(m.seekSettleTimer)
+        m.seekSettleTimer.control = "stop"
+        m.seekSettleTimer.control = "start"
     end if
 end sub
 
@@ -938,7 +951,20 @@ sub onSeekLogTimer()
     positionAfter = 0
     if isValid(m.top.position) then positionAfter = m.top.position
     print "[bf-seek] requested="; m.seekLogRequested; " position_after_2s="; positionAfter; " reload="; m.seekLogReload
+end sub
+
+sub onSeekSettleTimer()
+    positionAfter = 0
+    if isValid(m.top.position) then positionAfter = m.top.position
+    print "[bf-seek] requested="; m.seekLogRequested; " position_after_5s="; positionAfter; " reload="; m.seekLogReload
     m.seekInProgress = false
+    if not isStringEqual(m.top.state, MediaPlaybackState.PLAYING) then return
+    if needsRemuxSeekFollowUp(m.isTranscoded = true, m.seekLogRequested, positionAfter, m.seekFollowUpUsed = true)
+        print "[bf-seek] follow-up requested="; m.seekLogRequested; " from="; positionAfter
+        m.seekFollowUpUsed = true
+        m.seekFollowUpInProgress = true
+        m.top.seek = m.seekLogRequested
+    end if
 end sub
 
 sub onResumeCheckTimer()
@@ -2729,6 +2755,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
         m.top.unobserveField("position")
         m.top.unobserveField("seek")
         if isValid(m.seekLogTimer) then m.seekLogTimer.control = "stop"
+        if isValid(m.seekSettleTimer) then m.seekSettleTimer.control = "stop"
         if isValid(m.resumeCheckTimer) then m.resumeCheckTimer.control = "stop"
 
         m.PreloadTrickplayImagesTask.method = "REMOVE"

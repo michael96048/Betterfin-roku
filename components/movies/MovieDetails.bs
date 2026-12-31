@@ -76,6 +76,7 @@ sub init()
 
     m.global.queueManager.callFunc("setLastKnownItemID", string.empty)
 
+    m.detailsArtworkId = ""
     m.top.observeField("itemContent", "itemContentChanged")
 
     m.loadItemsTask = createObject("roSGNode", "LoadItemsTask")
@@ -382,8 +383,11 @@ sub itemContentChanged()
     end if
 
     itemData = item.json
+    if m.detailsArtworkId <> itemData.id
+        clearDetailsArtwork()
+        m.detailsArtworkId = itemData.id
+    end if
     m.top.id = itemData.id
-    clearDetailsArtwork()
     ' -1 means playback has not chosen a start position yet. 0 is an explicit start from the beginning.
     item.startingPoint = -1
     updateCamWarningBanner(itemData)
@@ -401,18 +405,19 @@ sub itemContentChanged()
         removeTelevisionGoToButtons()
     end if
 
+    ' Artwork must be restored even when a movie reload returns before the rest of the page rebuild.
+    setBackdropImage(itemData)
+    setLogoImage(itemData)
+    if LCase(itemData.type) = VideoType.EPISODE or LCase(itemData.type) = VideoType.SERIES
+        m.top.logoImageURI = ItemImageURL(itemData, ImageType.LOGO, imageSizes.LOGO)
+    end if
+
     ' We don't need to update everything if this is a reload
     ' Unless this is an episode
     if m.loadStatus = ViewLoadStatus.RELOAD
         if LCase(itemData.Type) <> VideoType.EPISODE
             return
         end if
-    end if
-
-    setBackdropImage(itemData)
-    setLogoImage(itemData)
-    if LCase(itemData.type) = VideoType.EPISODE or LCase(itemData.type) = VideoType.SERIES
-        m.top.logoImageURI = ItemImageURL(itemData, ImageType.LOGO, imageSizes.LOGO)
     end if
 
     ' Set default video source if user hasn't selected one yet

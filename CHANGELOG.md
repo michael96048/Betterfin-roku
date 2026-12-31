@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.12
+
+- Build 56 is version 0.9.12. Movie details restore artwork after playback, and a remux seek that settles early is corrected once.
+
 ## 0.9.11
 
 - Build 55 is version 0.9.11. MKV remux starts at or before the saved position, stereo AAC is copied, and details artwork refreshes when the item changes.
