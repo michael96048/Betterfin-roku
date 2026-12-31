@@ -1513,9 +1513,8 @@ assert(read("components/search/SearchTask.bs").includes("search "), "search prin
 assert(read("components/search/SearchTask.bs").includes("publishSearchResults(localItems, requestId, true)"), "local search publishes without waiting for the server");
 assert(read("source/static/whatsNew/0.9.42.json").includes("build 42"), "What's New includes the build 42 search and screensaver fixes");
 assert(read("source/static/whatsNew/0.9.43.json").includes("build 43"), "What's New includes the build 43 Parents Guide simplification");
-assert(read("source/utils/sharkFinTitles.bs").includes("function choose(titleNames as object)"), "fin title choices use the passed name list");
+assert(!read("components/screensaver/SharkFinOverlay.bs").includes("sharkFinTitles"), "the idle overlay does not read the title cache");
 assert(read("components/search/SearchResults.bs").includes('tr("No Results Found")'), "an empty finished search shows No Results Found");
-assert(read("source/utils/sharkFinTitles.bs").includes('type(titleNames) = "roArray"'), "fin titles ignore a cache value that is not an array");
 
 function searchOneEditMatch(query, title) {
   const compact = (value) => String(value ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "");
