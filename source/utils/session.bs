@@ -23,6 +23,13 @@ namespace session
         })
         session.user.settings.SaveDefaults()
         migrateAutoQualityDefault()
+        migrateSharkFinDelayDefault()
+    end sub
+
+    sub migrateSharkFinDelayDefault()
+        if toBool(get_setting("betterfin.sharkFinDelayMigrated"), false) then return
+        session.user.settings.Save("ui.sharkFinScreensaverDelay", "5")
+        set_setting("betterfin.sharkFinDelayMigrated", "true")
     end sub
 
     sub migrateAutoQualityDefault()

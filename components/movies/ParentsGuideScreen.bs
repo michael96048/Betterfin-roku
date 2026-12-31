@@ -89,7 +89,11 @@ sub renderGuide()
         details.width = 1160
         details.height = 28
         details.font = "font:SmallSystemFont"
-        details.text = category.details
+        if category.available
+            details.text = category.details
+        else
+            details.text = ""
+        end if
 
         row.translation = [0, y]
         m.categoryList.appendChild(row)
@@ -182,6 +186,17 @@ sub keepFocusVisible()
 end sub
 
 function onKeyEvent(key as string, press as boolean) as boolean
+    if press
+        finScene = m.top.getScene()
+        if finScene <> invalid
+            finOverlay = finScene.findNode("sharkFinOverlay")
+            if finOverlay <> invalid and finOverlay.visible
+                finScene.callFunc("dismissSharkFinOverlay")
+                return true
+            end if
+            finScene.callFunc("noteSharkFinActivity")
+        end if
+    end if
     if not press then return false
 
     if key = KeyCode.BACK

@@ -197,6 +197,17 @@ sub onContentDataChanged()
 end sub
 
 function onKeyEvent(key as string, press as boolean) as boolean
+    if press
+        finScene = m.top.getScene()
+        if finScene <> invalid
+            finOverlay = finScene.findNode("sharkFinOverlay")
+            if finOverlay <> invalid and finOverlay.visible
+                finScene.callFunc("dismissSharkFinOverlay")
+                return true
+            end if
+            finScene.callFunc("noteSharkFinActivity")
+        end if
+    end if
     if key = "right"
         ' By default RIGHT from the option list selects the OK button
         ' Instead, keep the user on the option list

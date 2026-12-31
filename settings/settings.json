@@ -1567,10 +1567,10 @@
   },
   {
     "title": "Fin Screensaver Delay",
-    "description": "How long Betterfin waits before showing the fin. The default is 2 minutes. Longer delays may let the Roku system screensaver start first.",
+    "description": "How long Betterfin waits before showing the fin. The default is 5 minutes. Longer delays may let the Roku system screensaver start first.",
     "settingName": "ui.sharkFinScreensaverDelay",
     "type": "radio",
-    "default": "2",
+    "default": "5",
     "options": [
       { "title": "1 minute", "id": "1" },
       { "title": "2 minutes", "id": "2" },

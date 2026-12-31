@@ -15,6 +15,11 @@ sub init()
     m.searchRow = m.top.findnode("searchRow")
     m.searchRequestId = 0
     m.searchTask = invalid
+    m.searchServerTask = invalid
+    m.localSearchItems = []
+    m.serverSearchItems = []
+    m.localSearchDone = false
+    m.serverSearchDone = false
     m.searchDebounce = m.top.findNode("searchDebounce")
     m.searchDebounce.observeField("fire", "runDebouncedSearch")
     m.pendingSearchQuery = ""
@@ -31,6 +36,10 @@ sub cancelSearchTask()
         ' render thread can abort a field lookup inside the request.
         m.searchTask.unobserveField("results")
         m.searchTask = invalid
+    end if
+    if isValid(m.searchServerTask)
+        m.searchServerTask.unobserveField("results")
+        m.searchServerTask = invalid
     end if
 end sub
 
@@ -77,11 +86,26 @@ sub runDebouncedSearch()
 
     m.searchRequestId++
     m.global.searchRequestId = m.searchRequestId
+    m.localSearchItems = []
+    m.serverSearchItems = []
+    m.localSearchDone = false
+    m.serverSearchDone = false
+
+    ' Start the server search first so it runs while the local cache is scanned.
+    m.searchServerTask = CreateObject("roSGNode", "SearchServerTask")
+    if isValid(m.searchServerTask)
+        m.searchServerTask.observeField("results", "loadServerResults")
+        m.searchServerTask.query = query
+        m.searchServerTask.requestId = m.searchRequestId
+        m.searchServerTask.control = "RUN"
+    else
+        m.serverSearchDone = true
+    end if
+
     m.searchTask = CreateObject("roSGNode", "SearchTask")
     if not isValid(m.searchTask)
-        stopLoadingSpinner()
-        m.searchHelpText.text = tr("No Results Found")
-        m.searchHelpText.visible = true
+        m.localSearchDone = true
+        if m.serverSearchDone then showMergedSearchResults()
         return
     end if
     m.searchTask.observeField("results", "loadResults")
@@ -90,37 +114,54 @@ sub runDebouncedSearch()
     m.searchTask.control = "RUN"
 end sub
 
+function searchNodesToJson(results as object) as object
+    items = []
+    if not isValid(results) or not isValid(results.Items) then return items
+    for each node in results.Items
+        if isValid(node) and isValid(node.json) then items.push(node.json)
+    end for
+    return items
+end function
+
 sub loadResults()
     if not isValid(m.searchTask) then return
-
     results = m.searchTask.results
-    if not isValid(results)
-        stopLoadingSpinner()
-        return
-    end if
+    if not isValid(results) then return
+    if isValid(results.requestId) and results.requestId <> m.searchRequestId then return
+    m.localSearchItems = searchNodesToJson(results)
+    m.localSearchDone = true
+    showMergedSearchResults()
+end sub
 
-    if isValid(results.requestId) and results.requestId <> m.searchRequestId
-        return
-    end if
+sub loadServerResults()
+    if not isValid(m.searchServerTask) then return
+    results = m.searchServerTask.results
+    if not isValid(results) then return
+    if isValid(results.requestId) and results.requestId <> m.searchRequestId then return
+    if isValid(results.items) then m.serverSearchItems = results.items
+    m.serverSearchDone = true
+    showMergedSearchResults()
+end sub
 
-    if results.complete = true
-        m.searchTask.unobserveField("results")
-        stopLoadingSpinner()
-    else if chainLookupReturn(results, "TotalRecordCount", 0) > 0
-        stopLoadingSpinner()
-    end if
+sub showMergedSearchResults()
+    query = m.pendingSearchQuery
+    merged = searchIndex.mergeResults(m.localSearchItems, m.serverSearchItems, query)
+    complete = m.localSearchDone and m.serverSearchDone
+    results = {
+        Items: searchItemsToResults(merged),
+        TotalRecordCount: merged.count(),
+        requestId: m.searchRequestId,
+        complete: complete
+    }
+
+    if merged.count() > 0 or complete then stopLoadingSpinner()
 
     m.searchRow.itemData = results
     m.searchRow.query = m.top.SearchAlpha
-    if chainLookupReturn(results, "TotalRecordCount", 0) = 0
-        if results.complete = true
+    if merged.count() = 0
+        if complete
             m.searchHelpText.text = tr("No Results Found")
             m.searchHelpText.visible = true
-        end if
-        if results.complete = true and m.searchRow.isinFocusChain()
-            m.searchAlphabox.setFocus(true)
-            group = m.global.sceneManager.callFunc("getActiveScene")
-            group.lastFocus = m.searchAlphabox
         end if
         return
     end if
@@ -141,6 +182,17 @@ sub focusSearchVoiceInput()
 end sub
 
 function onKeyEvent(key as string, press as boolean) as boolean
+    if press
+        finScene = m.top.getScene()
+        if finScene <> invalid
+            finOverlay = finScene.findNode("sharkFinOverlay")
+            if finOverlay <> invalid and finOverlay.visible
+                finScene.callFunc("dismissSharkFinOverlay")
+                return true
+            end if
+            finScene.callFunc("noteSharkFinActivity")
+        end if
+    end if
     m.searchAlphabox = m.top.findNode("search_Key")
     if isValid(m.searchAlphabox) and m.searchAlphabox.textEditBox.hasFocus()
         m.searchAlphabox.textEditBox.translation = "[0, -150]"

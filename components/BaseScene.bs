@@ -21,9 +21,9 @@ function sharkFinEnabled() as boolean
 end function
 
 function sharkFinDelaySeconds() as integer
-    raw = chainLookupReturn(m.global.session, "user.settings.`ui.sharkFinScreensaverDelay`", "2")
+    raw = chainLookupReturn(m.global.session, "user.settings.`ui.sharkFinScreensaverDelay`", "5")
     minutes = Int(Val(raw))
-    if minutes < 1 then minutes = 2
+    if minutes < 1 then minutes = 5
     return minutes * 60
 end function
 
@@ -71,7 +71,7 @@ sub onSharkFinIdle()
         noteSharkFinActivity()
         return
     end if
-    if isValid(m.top.dialog)
+    if isValid(m.top.dialog) or m.top.isLoading = true
         noteSharkFinActivity()
         return
     end if

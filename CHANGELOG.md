@@ -2,6 +2,7 @@
 
 ## 0.9.0 (release candidate 1)
 
+- Build 42 makes a short search return quickly, starts the server search at the same time, and keeps a fresh title cache. The idle fin waits 5 minutes, resets on every key press, and faces the direction it swims.
 - Build 41 shows search results from the title cache or the server, and the idle fin faces the direction it swims.
 - Build 40 removes an invalid remote-control object that stopped the app after What's New. Missing search-cache files are skipped without a failed read.
 - Build 39 fixes a crash when Home opens after sign-in. If the search cache cannot be read, search uses the server.

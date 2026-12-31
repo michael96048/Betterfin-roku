@@ -1,0 +1,45 @@
+import "pkg:/source/api/Items.bs"
+import "pkg:/source/api/baserequest.bs"
+import "pkg:/source/utils/config.bs"
+import "pkg:/source/api/Image.bs"
+import "pkg:/source/utils/deviceCapabilities.bs"
+import "pkg:/source/utils/searchIndex.bs"
+
+sub init()
+    m.top.functionName = "searchServer"
+end sub
+
+sub searchServer()
+    requestId = m.top.requestId
+    m.activeSearchRequestId = requestId
+    query = ""
+    if m.top.query <> invalid then query = m.top.query.Trim()
+    clock = CreateObject("roTimespan")
+    if isValid(clock) then clock.Mark()
+
+    serverItems = []
+    searchResults = invalid
+    try
+        searchResults = searchMedia(query)
+    catch e
+        print "search server "; query; " failed: "; e.message
+    end try
+
+    if m.global.searchRequestId <> requestId then return
+    if isValid(searchResults) and isValid(searchResults.Items)
+        for each node in searchResults.Items
+            if isValid(node) and isValid(node.json)
+                serverItems.push(node.json)
+            end if
+        end for
+    end if
+
+    elapsed = 0
+    if isValid(clock) then elapsed = clock.TotalMilliseconds()
+    print "search "; query; " server "; serverItems.count(); " "; elapsed; "ms"
+    m.top.results = {
+        items: serverItems,
+        requestId: requestId,
+        complete: true
+    }
+end sub

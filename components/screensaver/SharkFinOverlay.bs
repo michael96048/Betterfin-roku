@@ -386,6 +386,17 @@ end function
 sub onMotionTick()
     if not m.top.visible then return
     translation = m.finAnchor.translation
+    sample = routeSample(loopMs())
+    ' The device ignored a negative poster scale, so swap to the mirrored art.
+    if sample.facing < 0
+        m.fin.uri = "pkg:/images/screensaver/fin-left.png"
+        m.finReflection.uri = "pkg:/images/screensaver/fin-left.png"
+    else
+        m.fin.uri = "pkg:/images/screensaver/fin.png"
+        m.finReflection.uri = "pkg:/images/screensaver/fin.png"
+    end if
+    m.fin.scale = [1, 1]
+    m.finReflection.scale = [1, 1]
     m.wake.push({ x: translation[0], y: translation[1] })
     if m.wake.count() > m.wakePool.count() then m.wake.shift()
     maybeReplaceTitles()

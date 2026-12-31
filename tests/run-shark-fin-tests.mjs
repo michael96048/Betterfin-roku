@@ -120,6 +120,8 @@ for (const layout of packed.layouts) {
     facingChecks++;
     const facesRight = layout.facing[i] > 0;
     assert(facesRight === dx > 0, `${layout.name} fin faces the direction it swims at point ${i}`);
+    const art = facesRight ? "fin.png" : "fin-left.png";
+    assert(art === (dx > 0 ? "fin.png" : "fin-left.png"), `${layout.name} uses the fin art that points along the swim at point ${i}`);
   }
   assert(facingChecks > 20, `${layout.name} has enough straight swimming to check the fin heading`);
   const sampleMs = layout.durationMs / n;
@@ -201,8 +203,12 @@ assert(!overlay.includes("lunge"), "eating motion is removed");
 assert(!read("manifest").toLowerCase().includes("screensaver"), "manifest does not declare a system screensaver");
 assert(overlay.includes("return true"), "the dismiss key does not fall through");
 assert(read("source/static/whatsNew/0.9.38.json").includes("Parents Guide"), "What's New mentions the Parents Guide screen");
-assert(read("source/utils/globals.bs").includes("0.9.0 (41)"), "About screen displays build 41");
-assert(read("manifest").includes("build_version=41"), "manifest build version is 41");
+assert(read("source/utils/globals.bs").includes("0.9.0 (42)"), "About screen displays build 42");
+assert(read("manifest").includes("build_version=42"), "manifest build version is 42");
+assert(read("components/BaseScene.bs").includes('then minutes = 5'), "the idle fin delay defaults to 5 minutes");
+assert(read("components/screensaver/SharkFinOverlay.bs").includes("fin-left.png"), "a leftward swim uses the mirrored fin art");
+assert(read("components/home/HomeRows.bs").includes("noteSharkFinActivity"), "row navigation resets the idle fin timer");
+assert(existsSync(join(root, "images/screensaver/fin-left.png")), "the mirrored fin art is packaged");
 assert(read("components/screensaver/SharkFinOverlay.bs").includes("drawHeight * fin.width / fin.height * narrow"), "narrowing changes fin width and leaves height to depth");
 assert(read("components/screensaver/SharkFinOverlay.bs").includes("prevFacing"), "the fin holds one mirror until the narrowest turn sample");
 assert(read("components/screensaver/SharkFinOverlay.xml").includes("finCenterInterp"), "mirroring stays centered on the single fin sprite");

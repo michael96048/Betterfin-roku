@@ -55,33 +55,6 @@ sub search()
     print "search "; query; " cache "; localItems.count(); " "; searchElapsed(clock); "ms "; source
 
     if m.global.searchRequestId <> requestId then return
-    m.top.results = publishSearchResults(localItems, requestId, false)
-
-    serverItems = []
-    searchResults = invalid
-    try
-        searchResults = searchMedia(query)
-    catch e
-        print "search server "; query; " failed: "; e.message
-        searchResults = invalid
-    end try
-
-    if m.global.searchRequestId <> requestId then return
-    if not isValid(searchResults)
-        ' The live query did not return. Keep any local matches and clear the spinner.
-        m.top.results = publishSearchResults(localItems, requestId, true)
-        print "search "; query; " server miss "; searchElapsed(clock); "ms"
-        return
-    end if
-    if isValid(searchResults.Items)
-        for each node in searchResults.Items
-            if isValid(node) and isValid(node.json)
-                serverItems.push(node.json)
-            end if
-        end for
-    end if
-
-    merged = searchIndex.mergeResults(localItems, serverItems, query)
-    m.top.results = publishSearchResults(merged, requestId, true)
-    print "search "; query; " server "; merged.count(); " "; searchElapsed(clock); "ms"
+    ' Local matches publish immediately. The server search runs in its own task.
+    m.top.results = publishSearchResults(localItems, requestId, true)
 end sub

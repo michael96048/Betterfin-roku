@@ -497,8 +497,8 @@ assert(!seriesDetailsSource.includes("watchState."), "Series details route watch
 
 assert(read("manifest").includes("major_version=0"), "manifest major version is 0");
 assert(read("manifest").includes("minor_version=9"), "manifest minor version is 9");
-assert(read("manifest").includes("build_version=41"), "manifest build version is 41");
-assert(read("source/utils/globals.bs").includes('0.9.0 (41)'), "About screen displays 0.9.0 build 41");
+assert(read("manifest").includes("build_version=42"), "manifest build version is 42");
+assert(read("source/utils/globals.bs").includes('0.9.0 (42)'), "About screen displays 0.9.0 build 42");
 assert(!read("source/utils/globals.bs").includes("beta"), "About screen no longer shows a beta version");
 assert(read("settings/settings.json").includes(`"settingName": "playback.autoQuality",
             "type": "bool",
@@ -1447,7 +1447,11 @@ assert(read("source/utils/searchIndex.bs").includes("minDateLastSaved"), "increm
 assert(read("source/utils/searchIndex.bs").includes("HOME_SYNC_SECONDS = 600"), "Home checks the title cache at most every 10 minutes");
 assert(read("source/utils/searchIndex.bs").includes("REMOVAL_CHECK_SECONDS = 86400"), "removed titles are checked at most once a day");
 assert(read("components/search/SearchTask.bs").includes("searchIndex.localMatches"), "search shows local title matches before server results");
-assert(read("components/search/SearchTask.bs").includes("searchIndex.mergeResults"), "search merges server results by item id");
+assert(read("components/search/SearchResults.bs").includes("searchIndex.mergeResults"), "search merges server results by item id");
+assert(read("components/search/SearchResults.bs").includes("SearchServerTask"), "server search starts in its own task");
+assert(read("source/utils/searchIndex.bs").includes("shortQuery = Len(queryLower) <= 3"), "short searches use only the cheap title match");
+assert(read("source/utils/searchIndex.bs").includes("CACHE_STALE_SECONDS = 14400"), "a fresh title cache is not rebuilt");
+assert(read("components/movies/ParentsGuideScreen.bs").includes("if category.available"), "Parents Guide shows the missing-details line once");
 assert(read("components/search/SearchIndexTask.bs").includes("syncCancelled"), "search cache sync treats cancellation as normal");
 assert(read("settings/settings.json").includes('"settingName": "rebuildSearchCache"'), "Settings can rebuild the search cache");
 assert(read("source/utils/searchIndex.bs").includes("cancelSync()"), "rebuilding the search cache cancels a running sync first");
@@ -1502,9 +1506,11 @@ assert(read("source/static/whatsNew/0.9.40.json").includes("build 40"), "What's 
 assert(read("source/static/whatsNew/0.9.41.json").includes("build 41"), "What's New includes the build 41 search and fin fix");
 assert(read("source/utils/searchMatch.bs").includes("Abs(Len(compactQuery) - Len(compactTitle)) <= allowedFull"), "short queries skip a full-title edit distance that cannot match");
 assert(read("components/search/SearchTask.bs").includes("search "), "search prints a timing line");
-assert(read("components/search/SearchTask.bs").includes("publishSearchResults(localItems, requestId, true)"), "a failed server search still finishes with the local matches");
+assert(read("components/search/SearchTask.bs").includes("publishSearchResults(localItems, requestId, true)"), "local search publishes without waiting for the server");
+assert(read("source/static/whatsNew/0.9.42.json").includes("build 42"), "What's New includes the build 42 search and screensaver fixes");
+assert(read("source/utils/sharkFinTitles.bs").includes("function choose(titleNames as object)"), "fin title choices use the passed name list");
 assert(read("components/search/SearchResults.bs").includes('tr("No Results Found")'), "an empty finished search shows No Results Found");
-assert(read("source/utils/sharkFinTitles.bs").includes('type(cachedNames) = "roArray"'), "fin titles ignore a cache value that is not an array");
+assert(read("source/utils/sharkFinTitles.bs").includes('type(titleNames) = "roArray"'), "fin titles ignore a cache value that is not an array");
 
 function searchOneEditMatch(query, title) {
   const compact = (value) => String(value ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "");

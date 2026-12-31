@@ -11,6 +11,7 @@ namespace searchIndex
     const OVERLAP_SECONDS = 60
     const REMOVAL_CHECK_SECONDS = 86400
     const HOME_SYNC_SECONDS = 600
+    const CACHE_STALE_SECONDS = 14400
     const MIN_QUERY_LENGTH = 2
     const RESULT_LIMIT = 50
 
@@ -68,6 +69,9 @@ namespace searchIndex
             years: [],
             types: [],
             imageTags: [],
+            lowerNames: [],
+            lowerOriginals: [],
+            lowerSorts: [],
             lastSyncSeconds: 0,
             lastRemovalCheckSeconds: 0,
             partial: false
@@ -184,6 +188,12 @@ namespace searchIndex
         index.years.push(entry.year ?? 0)
         index.types.push(entry.type ?? "")
         index.imageTags.push(entry.imageTag ?? "")
+        if not isValid(index.lowerNames) then index.lowerNames = []
+        if not isValid(index.lowerOriginals) then index.lowerOriginals = []
+        if not isValid(index.lowerSorts) then index.lowerSorts = []
+        index.lowerNames.push(LCase(entry.name ?? ""))
+        index.lowerOriginals.push(LCase(entry.originalTitle ?? ""))
+        index.lowerSorts.push(LCase(entry.sortName ?? ""))
     end sub
 
     function indexFromEntries(entries as object, scope as string, lastSyncSeconds as integer, lastRemovalCheckSeconds as integer) as object
@@ -476,21 +486,69 @@ namespace searchIndex
         return score
     end function
 
+    function cheapTitleScore(queryLower as string, titleLower as string) as integer
+        if titleLower = "" or queryLower = "" then return 0
+        if titleLower = queryLower then return 100
+        if Left(titleLower, Len(queryLower)) = queryLower then return 95
+        if Instr(1, titleLower, " " + queryLower) > 0 then return 90
+        if Instr(1, titleLower, queryLower) > 0 then return 80
+        return 0
+    end function
+
+    function cheapBestScore(queryLower as string, index as object, slot as integer) as integer
+        score = cheapTitleScore(queryLower, index.lowerNames[slot])
+        originalScore = cheapTitleScore(queryLower, index.lowerOriginals[slot])
+        if originalScore > score then score = originalScore
+        sortScore = cheapTitleScore(queryLower, index.lowerSorts[slot])
+        if sortScore > score then score = sortScore
+        return score
+    end function
+
+    sub ensureLowerNames(index as object)
+        if not isValid(index) or not isValid(index.ids) then return
+        if isValid(index.lowerNames) and index.lowerNames.count() = index.ids.count() then return
+        index.lowerNames = []
+        index.lowerOriginals = []
+        index.lowerSorts = []
+        for i = 0 to index.ids.count() - 1
+            index.lowerNames.push(LCase(index.names[i]))
+            index.lowerOriginals.push(LCase(index.originalTitles[i]))
+            index.lowerSorts.push(LCase(index.sortNames[i]))
+        end for
+    end sub
+
     function localMatches(query as string) as object
         matches = []
-        if Len(query.Trim()) < MIN_QUERY_LENGTH then return matches
+        trimmed = query.Trim()
+        if Len(trimmed) < MIN_QUERY_LENGTH then return matches
         index = loadFromDisk()
         if not isValid(index) or not isValid(index.ids) then return matches
+        ensureLowerNames(index)
 
+        queryLower = LCase(trimmed)
+        shortQuery = Len(queryLower) <= 3
         scored = []
+        fuzzySlots = []
         for i = 0 to index.ids.count() - 1
-            score = bestScore(query, index.names[i], index.originalTitles[i], index.sortNames[i])
-            if score < 40 and searchOneEditMatch(query, index.names[i]) then score = 72
-            if score < 40 and searchOneEditMatch(query, index.originalTitles[i]) then score = 70
-            if score < 40 and searchOneEditMatch(query, index.sortNames[i]) then score = 68
+            score = cheapBestScore(queryLower, index, i)
+            if score < 40 and not shortQuery
+                fuzzySlots.push(i)
+            end if
             if score < 40 then continue for
             scored.push({ index: i, score: score })
         end for
+
+        ' Longer queries may use edit distance, and only on a small leftover set.
+        fuzzyLimit = fuzzySlots.count()
+        if fuzzyLimit > 80 then fuzzyLimit = 80
+        if fuzzyLimit > 0
+            for n = 0 to fuzzyLimit - 1
+                i = fuzzySlots[n]
+                score = bestScore(trimmed, index.names[i], index.originalTitles[i], index.sortNames[i])
+                if score < 40 then continue for
+                scored.push({ index: i, score: score })
+            end for
+        end if
 
         for i = 1 to scored.count() - 1
             currentScore = scored[i]
@@ -673,6 +731,10 @@ namespace searchIndex
         clock = CreateObject("roDateTime")
         if not isValid(clock) then return false
         startedAt = clock.AsSeconds()
+        if forceFull <> true and existing.ids.count() > 0 and existing.lastSyncSeconds > 0 and (startedAt - existing.lastSyncSeconds) < CACHE_STALE_SECONDS
+            print "search cache fresh "; existing.ids.count()
+            return true
+        end if
         needsFull = forceFull or existing.lastSyncSeconds <= 0 or existing.ids.count() = 0
 
         if needsFull
@@ -765,6 +827,8 @@ namespace searchIndex
         end if
         index = current()
         needsFull = not isValid(index) or not isValid(index.ids) or index.ids.count() = 0
+        cacheFresh = not needsFull and index.lastSyncSeconds > 0 and (nowSeconds - index.lastSyncSeconds) < CACHE_STALE_SECONDS
+        if cacheFresh then return
         if reason = "home" and not needsFull and lastCheck > 0 and (nowSeconds - lastCheck) < HOME_SYNC_SECONDS
             return
         end if

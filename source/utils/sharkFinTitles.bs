@@ -1,10 +1,12 @@
 ' Title choices for the in-app fin overlay. An empty cache shows no titles.
 namespace sharkFinTitles
-    function choose(cachedNames as object) as object
+    function choose(titleNames as object) as object
         unique = []
         seen = {}
-        if type(cachedNames) = "roArray"
-            for each name in cachedNames
+        ' The parameter cannot be named cachedNames. The compiler rewrites that
+        ' name to the cachedNames() function, and FOR EACH then runs on a function.
+        if type(titleNames) = "roArray"
+            for each name in titleNames
                 if not isValid(name) then continue for
                 text = name.Trim()
                 if text = "" then continue for
