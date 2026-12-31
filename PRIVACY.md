@@ -1,49 +1,61 @@
 # Privacy Policy
 
-Betterfin is a Roku client that you point at a Jellyfin server you choose.
+Betterfin is a client for Roku and Fire TV. You point it at a media server you choose.
+
+The current policy is also published at [https://betterfin.pages.dev/privacy](https://betterfin.pages.dev/privacy).
 
 ## What Betterfin does not do
 
 - Betterfin does not include advertising or third-party tracking.
-- Betterfin does not send your library, watch history, credentials, or Jellyfin server URL to the Betterfin developers.
-- Betterfin does not operate a cloud account, proxy, or hosted Jellyfin server.
+- Betterfin does not send your library, watch history, credentials, or server URL to the Betterfin service.
+- Betterfin does not operate a cloud account, proxy, or hosted media server.
 
-## What Betterfin does communicate
+## What Betterfin communicates
 
 Betterfin communicates with:
 
-1. The Jellyfin server URL that you enter or select on your Roku. Aside from the Betterfin API described below, Betterfin talks only to your own Jellyfin server.
-2. Standard Roku platform services required to run a channel (for example, the device itself). Betterfin does not add extra tracking on top of those platform services.
-3. The Betterfin API, a Cloudflare Worker, when the app checks a free-trial or unlock-code status, when you submit **Report a Problem / Suggest a Feature**, or when automatic error reports are enabled.
+1. The media server URL that you enter. Aside from the Betterfin service described below, Betterfin talks only to that server.
+2. Platform services required to run the app, including Roku Pay on Roku and Amazon In-App Purchasing on Fire TV.
+3. The Betterfin service at `https://betterfin.pages.dev`, when the app checks a free trial or a purchase, when you submit **Report a Problem / Suggest a Feature**, or when automatic error reports are enabled.
 
-Login credentials and session tokens are stored on the Roku using the device registry so the app can reconnect to **your** server. That data is sent only to the Jellyfin server you configured.
+Login credentials and session tokens stay on the device so the app can reconnect to your server. That data is sent only to the server you configured.
 
-Show-shuffle playlist membership (which TV series belong to a playlist) is stored on your Jellyfin server as user display preferences for the Betterfin client, with a local copy on the Roku as a fallback. That data stays between your Roku and your Jellyfin server.
+Betterfin keeps an on-device title cache of Movies and TV Series names so search can show local matches quickly. That cache stays on the device and is cleared when you sign out. Who's watching profiles are stored only on the device.
 
-Show-Shuffle recently-played episode timestamps are stored locally on the Roku, and may also be saved as Betterfin display preferences on your Jellyfin server. Show-Shuffle playback does not leave a Jellyfin resume position. An unfinished shuffle stop restores the episode's previous played state, play count, and last played date. A finished shuffle episode is marked played on your Jellyfin server so the 30-day avoid rule can see it. Continue Watching hides items started from shuffle until those titles are played normally.
+## Trial and Lifetime Unlock
 
-Betterfin keeps an on-device title cache of Movies and TV Series names, years, and image tags so search can show local matches quickly. That cache stays in Roku cache storage for the signed-in server and user. It is not sent to the Betterfin developers. You can rebuild it in Betterfin Settings, and Betterfin clears it when you sign out.
+Betterfin includes an app-managed 7-day free trial. After the trial, a one-time Lifetime Unlock costs $1.99. On Roku the purchase is made through Roku Pay. On Fire TV the purchase is made through Amazon In-App Purchasing. A purchase can be restored on another device signed in to the same store account.
 
-Who's watching profiles are stored only on this Roku. Betterfin does not upload that profile list.
+New users are not offered unlock codes. An unlock already granted on a device stays in place.
+
+The trial check sends an anonymous channel client identifier, the platform name, and the app version. The identifier is not a raw device ID. Purchase validation sends the store transaction identifier so the service can confirm the purchase with Roku or Amazon. Betterfin does not send a server URL or username with those requests.
+
+## What the service stores
+
+The Betterfin service stores:
+
+- the anonymous channel client identifier and the trial start time
+- purchase validation results
+- opt-out error reports and feedback that you send
+
+Error reports and feedback are sanitized. They do not include server addresses, usernames, passwords or tokens, IP addresses, or watch history.
+
+## Retention and deletion
+
+Trial and purchase records are kept so the trial and Lifetime Unlock can be honored, including after a reinstall on the same store account. Error reports and feedback are kept only as long as needed to review the report. To ask for deletion of records tied to your channel client identifier, use **Report a Problem / Suggest a Feature** in the app. Do not include server URLs, passwords, or other private data in that message.
+
+## Refunds
+
+Refunds are handled by Roku for Roku Pay purchases and by Amazon for Amazon In-App Purchasing. Betterfin does not process card payments.
 
 ## Automatic error reports
 
 **Automatically Send Error Reports** is on by default. You can turn it off anytime in Betterfin Settings.
 
-When it is on, Betterfin sends sanitized crash and error reports to the Betterfin API. Those reports do not include server addresses, usernames, passwords or tokens, IP addresses, or watch history.
+## Your media server
 
-## Report a Problem / Suggest a Feature
-
-If you use **Report a Problem / Suggest a Feature**, Betterfin sends the message you type, the report type, and the platform name to the same Betterfin API. You may opt in to attach safe non-personal diagnostics: app version, Roku OS version, device model, and an error code. These reports do not include server addresses, usernames, passwords or tokens, IP addresses, or watch history.
-
-## Trial and unlock codes
-
-Betterfin can check a 7-day free trial and redeem a single-use unlock code. Those requests send a one-way anonymous device hash, the platform name, and the app version or unlock code. The hash is derived from a Roku channel client identifier and is not a raw device ID. Betterfin does not send a Jellyfin server URL or username with those requests.
-
-## Your Jellyfin server
-
-Your Jellyfin server administrator controls how that server stores accounts, library metadata, and playback activity. Review the privacy practices of the server you connect to.
+The administrator of the server you connect to controls how that server stores accounts, library metadata, and playback activity.
 
 ## Contact
 
-Privacy questions about Betterfin should be filed against this repository, or sent with **Report a Problem / Suggest a Feature** in the app. Do not include server URLs, passwords, or other personal data in public issues.
+Privacy questions should be sent with **Report a Problem / Suggest a Feature** in the app. Source code is at [https://github.com/michael96048/Betterfin-roku](https://github.com/michael96048/Betterfin-roku).

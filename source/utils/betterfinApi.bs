@@ -2,7 +2,7 @@
 ' to a custom domain before v1.0.0.
 import "pkg:/source/utils/misc.bs"
 
-const BETTERFIN_API_BASE_URL = "https://betterfin-api.garner6583.workers.dev"
+const BETTERFIN_API_BASE_URL = "https://betterfin.pages.dev"
 
 function betterfinApiUrl(path as string) as string
     baseUrl = BETTERFIN_API_BASE_URL

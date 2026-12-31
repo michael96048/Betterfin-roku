@@ -2,7 +2,7 @@
 
 <h1 align="center">Betterfin for Roku</h1>
 <p align="center">A polished, independent Roku streaming app for self-hosted media servers compatible with Jellyfin.</p>
-<p align="center">Current version: <strong>0.9.5</strong> (release candidate 1)</p>
+<p align="center">Current version: <strong>0.9.6</strong> (release candidate 1)</p>
 
 Betterfin for Roku is a living-room client for libraries you already host. Connect the app to your own media server, browse movies and TV, and play them on Roku with Betterfin’s watch-state, playlist, and home-screen tools.
 
@@ -19,13 +19,13 @@ Betterfin for Roku is a living-room client for libraries you already host. Conne
 - **Session-only Auto Quality:** steps the current playback session down the bandwidth ladder when the connection stalls, shows an on-screen notice, and can be toggled without changing the saved bitrate.
 - **Movie and TV details:** Play Trailer, Parents Guide, Rotten Tomatoes critic scores, and CAM/low-quality warnings with **Remind When Upgraded to Full Quality**. Parents Guide is an in-app screen built from the rating and any content details present on your server. If the title has no IMDb id, the screen says No parents guide available for this title. When the title has an IMDb id, a QR code opens the IMDb Parents Guide on a phone. The code is generated on the Roku.
 - **In-app Feedback and Crash Reports:** send a problem report or feature idea with **Report a Problem / Suggest a Feature**. **Automatically Send Error Reports** is on by default and can be turned off in Settings. Reports are sanitized and do not include server addresses, usernames, passwords or tokens, IP addresses, or watch history.
-- **7-day free trial:** Friends and Family unlock codes can unlock Betterfin after the trial.
+- **7-day free trial:** After the trial, Betterfin is unlocked with a one-time $1.99 Lifetime Unlock through Roku Pay. An unlock already granted on a device stays in place.
 
 Show-Shuffle playlist design is documented in [docs/SHOW_SHUFFLE_PLAYLISTS.md](docs/SHOW_SHUFFLE_PLAYLISTS.md).
 
 ## Privacy and Terms
 
-Betterfin has no advertising and no third-party tracking. Automatic error reports are on by default and can be turned off in Betterfin Settings under **Automatically Send Error Reports**. Those reports, and optional reports from **Report a Problem / Suggest a Feature**, are sanitized: no server addresses, usernames, passwords or tokens, IP addresses, or watch history. They are sent to the Betterfin API, a Cloudflare Worker. Betterfin otherwise talks only to your own Jellyfin server. An on-device Movies and TV title cache stays on the Roku for faster search and is cleared on sign-out. Anonymous trial or unlock checks are also described in [PRIVACY.md](PRIVACY.md). Usage terms are in [TERMS.md](TERMS.md).
+Betterfin has no advertising and no third-party tracking. Automatic error reports are on by default and can be turned off in Betterfin Settings under **Automatically Send Error Reports**. Those reports, and optional reports from **Report a Problem / Suggest a Feature**, are sanitized: no server addresses, usernames, passwords or tokens, IP addresses, or watch history. They are sent to the Betterfin service at `https://betterfin.pages.dev`. Betterfin otherwise talks only to your own Jellyfin server. An on-device Movies and TV title cache stays on the Roku for faster search and is cleared on sign-out. The privacy policy is [https://betterfin.pages.dev/privacy](https://betterfin.pages.dev/privacy) and is also in [PRIVACY.md](PRIVACY.md). The terms are [https://betterfin.pages.dev/terms](https://betterfin.pages.dev/terms) and are also in [TERMS.md](TERMS.md). Source code is at [https://github.com/michael96048/Betterfin-roku](https://github.com/michael96048/Betterfin-roku).
 
 ## Development
 

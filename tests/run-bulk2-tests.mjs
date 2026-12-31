@@ -497,8 +497,8 @@ assert(!seriesDetailsSource.includes("watchState."), "Series details route watch
 
 assert(read("manifest").includes("major_version=0"), "manifest major version is 0");
 assert(read("manifest").includes("minor_version=9"), "manifest minor version is 9");
-assert(read("manifest").includes("build_version=49"), "manifest build version is 49");
-assert(read("source/utils/globals.bs").includes('0.9.5 (49)'), "About screen displays 0.9.5 build 49");
+assert(read("manifest").includes("build_version=50"), "manifest build version is 50");
+assert(read("source/utils/globals.bs").includes('0.9.6 (50)'), "About screen displays 0.9.6 build 50");
 assert(!read("source/utils/globals.bs").includes("beta"), "About screen no longer shows a beta version");
 assert(read("settings/settings.json").includes(`"settingName": "playback.autoQuality",
             "type": "bool",
@@ -936,7 +936,7 @@ function imdbParentalGuideUrl(imdbId) {
 assert(imdbParentalGuideUrl("tt1234567") === "https://www.imdb.com/title/tt1234567/parentalguide", "Parents Guide builds the IMDb parentalguide URL");
 assert(read("source/utils/parentsGuide.bs").includes("https://www.imdb.com/title/"), "Parents Guide QR uses the full IMDb parentalguide address");
 assert(read("source/utils/parentsGuide.bs").includes("imdbParentalGuideShortUrl"), "Parents Guide shows the short IMDb address under the QR code");
-assert(read("source/utils/betterfinTrial.bs").includes('appVersion: "0.9.5"'), "trial status reports 0.9.5");
+assert(read("source/utils/betterfinTrial.bs").includes('appVersion: "0.9.6"'), "trial status reports 0.9.6");
 assert(!read("components/SearchBox.xml").includes("VoiceTextEditBox"), "Search shows the typed query in one field");
 assert(read("components/SearchBox.xml").includes("DynamicMiniKeyboard"), "Search keeps the existing mini keyboard");
 assert(read("components/SearchBox.bs").includes("textEditBox.voiceEnabled = true"), "Search keyboard text field stays voice enabled");
@@ -949,7 +949,15 @@ assert(read("components/settings/FeedbackScreen.bs").includes('tr("Send")'), "Fe
 assert(read("components/settings/FeedbackScreen.bs").includes('tr("Cancel")'), "Feedback screen has a Cancel button");
 assert(!read("components/settings/FeedbackScreen.xml").includes("RadioButtonList"), "Feedback screen does not use a RadioButtonList that can trap Up and Down");
 assert(!read("components/settings/FeedbackScreen.xml").includes("ButtonGroup"), "Feedback screen uses plain buttons without ButtonGroup icons");
-assert(read("source/utils/betterfinApi.bs").includes('const BETTERFIN_API_BASE_URL = "https://betterfin-api.garner6583.workers.dev"'), "Betterfin API base URL is a single central constant");
+assert(read("source/utils/betterfinApi.bs").includes('const BETTERFIN_API_BASE_URL = "https://betterfin.pages.dev"'), "Betterfin API base URL is a single central constant");
+assert(read("source/utils/betterfinApi.bs").includes("https://betterfin.pages.dev"), "the service hostname is the public pages address");
+assert(read("components/settings/AboutScreen.bs").includes("https://betterfin.pages.dev/privacy"), "About shows the privacy page");
+assert(read("components/settings/AboutScreen.bs").includes("https://betterfin.pages.dev/terms"), "About shows the terms page");
+assert(read("components/settings/AboutScreen.xml").includes("betterfin.pages.dev/privacy"), "About shows the short privacy address");
+assert(read("PRIVACY.md").includes("7-day free trial"), "PRIVACY.md describes the app-managed trial");
+assert(read("TERMS.md").includes("$1.99"), "TERMS.md describes the Lifetime Unlock price");
+assert(!read("PRIVACY.md").includes("this repository"), "PRIVACY.md links the source page instead of saying this repository");
+assert(!read("TERMS.md").includes("this repository"), "TERMS.md links the source page instead of saying this repository");
 assert(read("source/utils/betterfinApi.bs").includes('GetChannelClientId()'), "device hash uses GetChannelClientId");
 assert(read("source/utils/betterfinApi.bs").includes(":betterfin-roku-v1"), "device hash salts the channel client id");
 assert(read("components/music/PlaylistItems.bs").includes("optionsButtonFocused"), "playlist rows can focus the 3-dot options button");
@@ -965,7 +973,7 @@ assert(read("components/profiles/WhosWatching.bs").includes("Add Profile / Sign 
 assert(read("source/utils/homeRowsConfig.bs").includes("betterfin.homeRows"), "Home row customization is persisted per user");
 assert(read("components/settings/FeedbackScreen.xml").includes("No personal information, server details, or watch history will ever be transmitted."), "feedback screen shows the required privacy notice");
 assert(read("components/settings/FeedbackScreen.bs").includes("voiceEnabled = true"), "feedback entry supports Roku voice remote input");
-assert(read("PRIVACY.md").includes("one-way anonymous device hash"), "PRIVACY.md documents anonymous trial and unlock verification");
+assert(read("PRIVACY.md").includes("anonymous channel client identifier"), "PRIVACY.md documents anonymous trial and unlock verification");
 assert(read("source/Main.bs").includes("betterfinTrial.ensureAccess()"), "startup checks trial or unlock status before login");
 assert(read("source/utils/rokuPay.bs").includes('const BETTERFIN_LIFETIME_PRODUCT = "betterfin_lifetime"'), "the unlock product code is a single constant");
 assert(!read("components/trial/UnlockScreen.bs").includes("Redeem Unlock Code"), "the unlock screen has no redeem-code path");
@@ -1162,9 +1170,9 @@ const playedUpgrade = applyFetchedMovies(
   [{ Id: "cam-1", Type: "Movie", Path: "/movies/Upgraded/Upgraded.1080p.mkv", UserData: { Played: true, LastPlayedDate: "2026-02-01" } }]
 );
 assert(playedUpgrade.pinned.length === 0 && playedUpgrade.remaining.length === 0, "a newly played upgraded movie is removed from the watch list");
-assert(read("README.md").includes("0.9.5"), "README displays 0.9.5");
-assert(read("package.json").includes('"version": "0.9.5"'), "package version is 0.9.5");
-assert(read("CHANGELOG.md").includes("## 0.9.5"), "CHANGELOG includes 0.9.5");
+assert(read("README.md").includes("0.9.6"), "README displays 0.9.6");
+assert(read("package.json").includes('"version": "0.9.6"'), "package version is 0.9.6");
+assert(read("CHANGELOG.md").includes("## 0.9.6"), "CHANGELOG includes 0.9.6");
 assert(!read("source/ShowScenes.bs").includes("GetResumeItems"), "series and season pages do not call the resume endpoint");
 assert(read("components/tvshows/TVSeriesDetails.bs").includes("SeriesResumeTask"), "series resume state loads in a task after the page opens");
 assert(read("source/api/Items.bs").includes("Overview,UserData"), "season episode lists include resume positions");

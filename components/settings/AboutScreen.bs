@@ -1,0 +1,39 @@
+import "pkg:/source/enums/KeyCode.bs"
+import "pkg:/source/utils/misc.bs"
+import "pkg:/source/utils/qrCode.bs"
+
+sub init()
+    m.top.optionsAvailable = false
+    m.top.overhangVisible = false
+    m.top.findNode("version").text = "Version " + m.global.app.displayVersion
+    drawQr(m.top.findNode("privacyQr"), "https://betterfin.pages.dev/privacy")
+    drawQr(m.top.findNode("termsQr"), "https://betterfin.pages.dev/terms")
+    m.top.setFocus(true)
+end sub
+
+sub drawQr(group as object, url as string)
+    if not isValid(group) then return
+    encoded = qrEncodeUrl(url)
+    if not isValid(encoded) then return
+    moduleSize = 7
+    for r = 0 to encoded.size - 1
+        for c = 0 to encoded.size - 1
+            if encoded.modules[r][c] = 1
+                cell = group.CreateChild("Rectangle")
+                cell.width = moduleSize
+                cell.height = moduleSize
+                cell.translation = [c * moduleSize, r * moduleSize]
+                cell.color = "0x000000FF"
+            end if
+        end for
+    end for
+end sub
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    if not press then return false
+    if key = KeyCode.BACK
+        m.global.sceneManager.callFunc("popScene")
+        return true
+    end if
+    return false
+end function

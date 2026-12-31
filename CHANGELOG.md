@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.6
+
+- Build 50 is version 0.9.6. The Betterfin service address is betterfin.pages.dev, and About shows the privacy and terms pages with QR codes.
+
 ## 0.9.5
 
 - Build 49 is version 0.9.5. Series pages open without waiting on the slow resume lookup.

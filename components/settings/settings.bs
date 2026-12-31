@@ -351,14 +351,8 @@ sub settingSelected()
             handleSettingsAction(selectedItem.settingName)
         end if
         if isStringEqual(selectedItem.type, SettingType.ABOUT)
-            m.global.sceneManager.callFunc("standardDialog", tr("About Betterfin"), {
-                data: [
-                    "<p>" + tr("Version") + " " + m.global.app.displayVersion + "</p>",
-                    "<p>" + tr("Betterfin is an independent, unofficial third-party client for Jellyfin servers.") + "</p>",
-                    "<p>" + tr("Betterfin is not affiliated with, endorsed by, or sponsored by the Jellyfin project.") + "</p>",
-                    "<p>" + tr("Each user connects to a Jellyfin server they configure. Betterfin is a GPL-2.0 fork of jellyfin/jellyfin-roku.") + "</p>"
-                ]
-            })
+            group = CreateObject("roSGNode", "AboutScreen")
+            m.global.sceneManager.callFunc("pushScene", group)
         end if
     else if selectedItem.children <> invalid and selectedItem.children.Count() > 0 ' Show sub menu
         LoadMenu(selectedItem)
