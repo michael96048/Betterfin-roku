@@ -1,11 +1,9 @@
 ' Title choices for the in-app fin overlay. An empty cache shows no titles.
 namespace sharkFinTitles
-    const DISPLAY_COUNT = 12
-
     function choose(cachedNames as object) as object
         unique = []
         seen = {}
-        if isValid(cachedNames)
+        if type(cachedNames) = "roArray"
             for each name in cachedNames
                 if not isValid(name) then continue for
                 text = name.Trim()
@@ -22,7 +20,7 @@ namespace sharkFinTitles
     function cachedNames() as object
         names = []
         index = m.global.searchIndex
-        if isValid(index) and isValid(index.names)
+        if isValid(index) and type(index.names) = "roArray"
             for each name in index.names
                 names.push(name)
             end for

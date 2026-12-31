@@ -112,6 +112,16 @@ for (const layout of packed.layouts) {
   }
   console.log(`PASS: ${layout.name} fin stays clear of every text box`);
   assert(maxTurn < 0.45, `${layout.name} has no heading jump, including the loop close`);
+  let facingChecks = 0;
+  for (let i = 0; i < n; i++) {
+    const dx = layout.points[(i + 1) % n][0] - layout.points[i][0];
+    if (Math.abs(dx) < 2) continue;
+    if (layout.narrow[i] < 0.5) continue;
+    facingChecks++;
+    const facesRight = layout.facing[i] > 0;
+    assert(facesRight === dx > 0, `${layout.name} fin faces the direction it swims at point ${i}`);
+  }
+  assert(facingChecks > 20, `${layout.name} has enough straight swimming to check the fin heading`);
   const sampleMs = layout.durationMs / n;
   const halfRouteMs = (300 * packed.playbackRate) / 2;
   const flips = [];
@@ -191,12 +201,14 @@ assert(!overlay.includes("lunge"), "eating motion is removed");
 assert(!read("manifest").toLowerCase().includes("screensaver"), "manifest does not declare a system screensaver");
 assert(overlay.includes("return true"), "the dismiss key does not fall through");
 assert(read("source/static/whatsNew/0.9.38.json").includes("Parents Guide"), "What's New mentions the Parents Guide screen");
-assert(read("source/utils/globals.bs").includes("0.9.0 (40)"), "About screen displays build 40");
-assert(read("manifest").includes("build_version=40"), "manifest build version is 40");
+assert(read("source/utils/globals.bs").includes("0.9.0 (41)"), "About screen displays build 41");
+assert(read("manifest").includes("build_version=41"), "manifest build version is 41");
 assert(read("components/screensaver/SharkFinOverlay.bs").includes("drawHeight * fin.width / fin.height * narrow"), "narrowing changes fin width and leaves height to depth");
 assert(read("components/screensaver/SharkFinOverlay.bs").includes("prevFacing"), "the fin holds one mirror until the narrowest turn sample");
 assert(read("components/screensaver/SharkFinOverlay.xml").includes("finCenterInterp"), "mirroring stays centered on the single fin sprite");
 assert(read("components/screensaver/SharkFinOverlay.bs").includes("delay = i * 48"), "the wake starts at the fin trailing base");
+assert(packed.fin.unmirroredSwims === "right", "the unmirrored fin art points right");
+assert(read("components/screensaver/SharkFinOverlay.bs").includes("x = sample.x - back"), "the wake trails behind a right-facing fin");
 assert((read("components/screensaver/SharkFinOverlay.xml").match(/uri="pkg:\/images\/screensaver\/fin.png"/g) || []).length === 2, "the overlay draws one fin and its water reflection");
 assert(!existsSync(join(root, "images/screensaver/water-highlight.png")), "the sheet-music water strip is removed");
 assert(existsSync(join(root, "images/screensaver/water-highlight-a.png")), "water highlights come from the generated layers");

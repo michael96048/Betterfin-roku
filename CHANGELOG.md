@@ -2,6 +2,7 @@
 
 ## 0.9.0 (release candidate 1)
 
+- Build 41 shows search results from the title cache or the server, and the idle fin faces the direction it swims.
 - Build 40 removes an invalid remote-control object that stopped the app after What's New. Missing search-cache files are skipped without a failed read.
 - Build 39 fixes a crash when Home opens after sign-in. If the search cache cannot be read, search uses the server.
 - Betterfin is now version 0.9.0. About and What's New show 0.9.0, the build number, and the build date and time.

@@ -70,13 +70,14 @@ function keyframes(points, floor, durationMs, playbackRate) {
   });
   const facing = [];
   const narrow = [];
-  let scaleX = smooth[0] > 0 ? -1 : 1;
+  // fin.png points right when it is not mirrored.
+  let scaleX = smooth[0] > 0 ? 1 : -1;
   for (let i = 0; i < n; i++) {
     const prev = points[(i - 1 + n) % n];
     const next = points[(i + 1) % n];
     const speed = Math.hypot(next[0] - prev[0], next[1] - prev[1]) / 2 || 1;
-    if (smooth[i] > 0.35) scaleX = -1;
-    else if (smooth[i] < -0.35) scaleX = 1;
+    if (smooth[i] > 0.35) scaleX = 1;
+    else if (smooth[i] < -0.35) scaleX = -1;
     facing.push(scaleX);
     const portion = Math.min(1, Math.abs(smooth[i]) / speed);
     narrow.push(floor + (1 - floor) * portion);

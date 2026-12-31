@@ -45,6 +45,7 @@ end sub
 
 sub clearSearchResults()
     m.searchRow.itemData = { Items: [], TotalRecordCount: 0 }
+    m.searchHelpText.text = tr("Search for movies and TV shows")
     m.searchHelpText.visible = true
 end sub
 
@@ -77,6 +78,12 @@ sub runDebouncedSearch()
     m.searchRequestId++
     m.global.searchRequestId = m.searchRequestId
     m.searchTask = CreateObject("roSGNode", "SearchTask")
+    if not isValid(m.searchTask)
+        stopLoadingSpinner()
+        m.searchHelpText.text = tr("No Results Found")
+        m.searchHelpText.visible = true
+        return
+    end if
     m.searchTask.observeField("results", "loadResults")
     m.searchTask.query = query
     m.searchTask.requestId = m.searchRequestId
@@ -105,8 +112,11 @@ sub loadResults()
 
     m.searchRow.itemData = results
     m.searchRow.query = m.top.SearchAlpha
-    m.searchHelpText.visible = false
     if chainLookupReturn(results, "TotalRecordCount", 0) = 0
+        if results.complete = true
+            m.searchHelpText.text = tr("No Results Found")
+            m.searchHelpText.visible = true
+        end if
         if results.complete = true and m.searchRow.isinFocusChain()
             m.searchAlphabox.setFocus(true)
             group = m.global.sceneManager.callFunc("getActiveScene")
@@ -114,6 +124,7 @@ sub loadResults()
         end if
         return
     end if
+    m.searchHelpText.visible = false
     m.searchAlphabox = m.top.findnode("searchResults")
     m.searchAlphabox.translation = "[470, 85]"
 end sub

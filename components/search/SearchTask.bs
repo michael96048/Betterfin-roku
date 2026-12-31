@@ -20,11 +20,23 @@ function publishSearchResults(items as object, requestId as integer, complete as
     }
 end function
 
+function searchClock() as object
+    clock = CreateObject("roTimespan")
+    if isValid(clock) then clock.Mark()
+    return clock
+end function
+
+function searchElapsed(clock as object) as integer
+    if not isValid(clock) then return 0
+    return clock.TotalMilliseconds()
+end function
+
 sub search()
     requestId = m.top.requestId
     m.activeSearchRequestId = requestId
     query = ""
     if m.top.query <> invalid then query = m.top.query.Trim()
+    clock = searchClock()
 
     if Len(query) < searchIndex.MIN_QUERY_LENGTH
         m.top.results = publishSearchResults([], requestId, true)
@@ -32,20 +44,33 @@ sub search()
     end if
 
     localItems = []
+    source = "miss"
     try
         localItems = searchIndex.localMatches(query)
+        if localItems.count() > 0 then source = "cache"
     catch e
-        print "Local search cache read failed: "; e.message
+        print "search cache "; query; " failed: "; e.message
         localItems = []
     end try
+    print "search "; query; " cache "; localItems.count(); " "; searchElapsed(clock); "ms "; source
 
     if m.global.searchRequestId <> requestId then return
     m.top.results = publishSearchResults(localItems, requestId, false)
 
     serverItems = []
-    searchResults = searchMedia(query)
+    searchResults = invalid
+    try
+        searchResults = searchMedia(query)
+    catch e
+        print "search server "; query; " failed: "; e.message
+        searchResults = invalid
+    end try
+
+    if m.global.searchRequestId <> requestId then return
     if not isValid(searchResults)
-        ' A replaced query is a normal cancellation.
+        ' The live query did not return. Keep any local matches and clear the spinner.
+        m.top.results = publishSearchResults(localItems, requestId, true)
+        print "search "; query; " server miss "; searchElapsed(clock); "ms"
         return
     end if
     if isValid(searchResults.Items)
@@ -56,7 +81,7 @@ sub search()
         end for
     end if
 
-    if m.global.searchRequestId <> requestId then return
     merged = searchIndex.mergeResults(localItems, serverItems, query)
     m.top.results = publishSearchResults(merged, requestId, true)
+    print "search "; query; " server "; merged.count(); " "; searchElapsed(clock); "ms"
 end sub

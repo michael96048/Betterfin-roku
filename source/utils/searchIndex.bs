@@ -340,6 +340,11 @@ namespace searchIndex
             end if
         end if
         loaded = readFileIndex(scope)
+        if loaded.ids.count() > 0
+            print "search cache load hit "; loaded.ids.count()
+        else
+            print "search cache load miss"
+        end if
         publish(loaded)
         return loaded
     end function

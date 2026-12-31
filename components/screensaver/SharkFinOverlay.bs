@@ -162,6 +162,7 @@ function assignTitles(deck as object, slots as object) as object
     usedSlot = {}
     usedName = {}
     ordered = []
+    if type(deck) <> "roArray" then return placed
     for each name in deck
         key = LCase(name)
         if usedName.DoesExist(key) then continue for
@@ -525,10 +526,11 @@ sub renderWake()
         finWidth = m.routes.fin.posterWidth * depth * sample.narrow
         trail = i / (m.wakePool.count() - 1)
         back = finWidth * 0.28
+        ' The unmirrored fin points right, so the wake sits behind that heading.
         if sample.facing > 0
-            x = sample.x + back
-        else
             x = sample.x - back
+        else
+            x = sample.x + back
         end if
         y = sample.y + 2
         node.width = (52 - trail * 36) * depthNow

@@ -497,8 +497,8 @@ assert(!seriesDetailsSource.includes("watchState."), "Series details route watch
 
 assert(read("manifest").includes("major_version=0"), "manifest major version is 0");
 assert(read("manifest").includes("minor_version=9"), "manifest minor version is 9");
-assert(read("manifest").includes("build_version=40"), "manifest build version is 40");
-assert(read("source/utils/globals.bs").includes('0.9.0 (40)'), "About screen displays 0.9.0 build 40");
+assert(read("manifest").includes("build_version=41"), "manifest build version is 41");
+assert(read("source/utils/globals.bs").includes('0.9.0 (41)'), "About screen displays 0.9.0 build 41");
 assert(!read("source/utils/globals.bs").includes("beta"), "About screen no longer shows a beta version");
 assert(read("settings/settings.json").includes(`"settingName": "playback.autoQuality",
             "type": "bool",
@@ -1499,6 +1499,12 @@ assert(read("source/static/whatsNew/0.9.38.json").includes("0.9.0 (release candi
 assert(read("source/static/whatsNew/0.9.38.json").includes("Detailed guide not available"), "What's New explains the Parents Guide fallback");
 assert(read("source/static/whatsNew/0.9.39.json").includes("build 39"), "What's New includes the build 39 Home crash fix");
 assert(read("source/static/whatsNew/0.9.40.json").includes("build 40"), "What's New includes the build 40 startup fix");
+assert(read("source/static/whatsNew/0.9.41.json").includes("build 41"), "What's New includes the build 41 search and fin fix");
+assert(read("source/utils/searchMatch.bs").includes("Abs(Len(compactQuery) - Len(compactTitle)) <= allowedFull"), "short queries skip a full-title edit distance that cannot match");
+assert(read("components/search/SearchTask.bs").includes("search "), "search prints a timing line");
+assert(read("components/search/SearchTask.bs").includes("publishSearchResults(localItems, requestId, true)"), "a failed server search still finishes with the local matches");
+assert(read("components/search/SearchResults.bs").includes('tr("No Results Found")'), "an empty finished search shows No Results Found");
+assert(read("source/utils/sharkFinTitles.bs").includes('type(cachedNames) = "roArray"'), "fin titles ignore a cache value that is not an array");
 
 function searchOneEditMatch(query, title) {
   const compact = (value) => String(value ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "");

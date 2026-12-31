@@ -165,7 +165,8 @@ function searchTitleScore(query as string, title as string) as integer
             end if
             allowed = 1
             if Len(queryToken) >= 6 then allowed = 2
-            if searchEditDistance(queryToken, titleToken) <= allowed
+            ' A length gap bigger than the allowed edits cannot match. Skip the matrix.
+            if Abs(Len(queryToken) - Len(titleToken)) <= allowed and searchEditDistance(queryToken, titleToken) <= allowed
                 tokenMatched = true
                 exit for
             end if
@@ -179,8 +180,12 @@ function searchTitleScore(query as string, title as string) as integer
 
     allowedFull = 1
     if Len(compactQuery) >= 6 then allowedFull = 2
-    distance = searchEditDistance(compactQuery, compactTitle)
-    if distance <= allowedFull then return 70 - distance
+    ' Two-letter queries cannot be one edit away from a longer title. Do not
+    ' run the full edit-distance matrix for every cached title.
+    if Abs(Len(compactQuery) - Len(compactTitle)) <= allowedFull
+        distance = searchEditDistance(compactQuery, compactTitle)
+        if distance <= allowedFull then return 70 - distance
+    end if
 
     if matchedTokens > 0 then return 40 + (matchedTokens * 5)
     return 0

@@ -8,6 +8,9 @@ end sub
 
 sub syncIndex()
     generation = m.top.generation
+    clock = CreateObject("roTimespan")
+    if isValid(clock) then clock.Mark()
+    print "search cache build start"
     try
         searchIndex.runSync(m.top.forceFull = true, generation)
     catch e
@@ -20,5 +23,12 @@ sub syncIndex()
     if not searchIndex.syncCancelled(generation)
         m.global.searchIndexSyncing = false
     end if
+    count = 0
+    if isValid(m.global.searchIndex) and isValid(m.global.searchIndex.ids)
+        count = m.global.searchIndex.ids.count()
+    end if
+    elapsed = 0
+    if isValid(clock) then elapsed = clock.TotalMilliseconds()
+    print "search cache build end "; count; " "; elapsed; "ms"
     m.top.done = true
 end sub
