@@ -11,7 +11,12 @@ sub init()
     m.status = m.top.findNode("status")
     m.pendingUserId = ""
     m.removeArmedId = ""
+    m.profileRow.observeField("rowItemSelected", "onProfileSelected")
     m.profileRow.setFocus(true)
+end sub
+
+sub onProfileSelected()
+    selectFocusedProfile()
 end sub
 
 function serverLabelFor(profile as object, profiles as object) as string
@@ -135,8 +140,10 @@ sub finishSelection(userId as string)
 end sub
 
 sub selectFocusedProfile()
+    if m.selectionHandled = true then return
     item = focusedItem()
     if not isValid(item) then return
+    m.selectionHandled = true
 
     if isStringEqual(item.userId, "add-user")
         m.top.addProfile = true
@@ -146,10 +153,12 @@ sub selectFocusedProfile()
     if isStringEqual(m.removeArmedId, item.userId)
         m.top.removeUserId = item.userId
         m.removeArmedId = ""
+        m.selectionHandled = false
         return
     end if
 
     if not m.top.serverUserMode and deviceProfiles.hasPin(item.userId)
+        m.selectionHandled = false
         promptPin(item.userId)
         return
     end if

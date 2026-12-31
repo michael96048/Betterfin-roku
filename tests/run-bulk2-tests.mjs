@@ -497,8 +497,8 @@ assert(!seriesDetailsSource.includes("watchState."), "Series details route watch
 
 assert(read("manifest").includes("major_version=0"), "manifest major version is 0");
 assert(read("manifest").includes("minor_version=9"), "manifest minor version is 9");
-assert(read("manifest").includes("build_version=58"), "manifest build version is 58");
-assert(read("source/utils/globals.bs").includes('0.9.14 (58)'), "About screen displays 0.9.14 build 58");
+assert(read("manifest").includes("build_version=59"), "manifest build version is 59");
+assert(read("source/utils/globals.bs").includes('0.9.15 (59)'), "About screen displays 0.9.15 build 59");
 assert(!read("source/utils/globals.bs").includes("beta"), "About screen no longer shows a beta version");
 assert(read("settings/settings.json").includes(`"settingName": "playback.autoQuality",
             "type": "bool",
@@ -936,7 +936,7 @@ function imdbParentalGuideUrl(imdbId) {
 assert(imdbParentalGuideUrl("tt1234567") === "https://www.imdb.com/title/tt1234567/parentalguide", "Parents Guide builds the IMDb parentalguide URL");
 assert(read("source/utils/parentsGuide.bs").includes("https://www.imdb.com/title/"), "Parents Guide QR uses the full IMDb parentalguide address");
 assert(read("source/utils/parentsGuide.bs").includes("imdbParentalGuideShortUrl"), "Parents Guide shows the short IMDb address under the QR code");
-assert(read("source/utils/betterfinTrial.bs").includes('appVersion: "0.9.14"'), "trial status reports 0.9.14");
+assert(read("source/utils/betterfinTrial.bs").includes('appVersion: "0.9.15"'), "trial status reports 0.9.15");
 assert(!read("components/SearchBox.xml").includes("VoiceTextEditBox"), "Search shows the typed query in one field");
 assert(read("components/SearchBox.xml").includes("DynamicMiniKeyboard"), "Search keeps the existing mini keyboard");
 assert(read("components/SearchBox.bs").includes("textEditBox.voiceEnabled = true"), "Search keyboard text field stays voice enabled");
@@ -970,6 +970,11 @@ assert(read("components/video/VideoPlayerView.bs").includes('tr("Next Episode")'
 assert(read("source/utils/deviceProfiles.bs").includes("listSignedInProfiles"), "Who's watching lists only device-local signed-in profiles");
 assert(!read("source/ShowScenes.bs").includes("GetPublicUsers()") || read("source/ShowScenes.bs").includes("CreateWhosWatchingGroup"), "Who's watching is available from the login flow");
 assert(read("components/profiles/WhosWatching.bs").includes("Add User"), "Who's watching includes an Add User tile");
+assert(read("components/profiles/WhosWatching.bs").includes('observeField("rowItemSelected", "onProfileSelected")'), "Change User selects a tile when the RowList reports OK");
+assert(read("components/profiles/ProfilePicturePicker.bs").includes('observeField("itemSelected", "onPictureSelected")'), "the picture picker selects a picture when the grid reports OK");
+assert(read("components/profiles/ProfilePicturePicker.bs").includes('m.pictureIds.push("")'), "the picture picker can clear the device-local picture");
+assert(read("source/ShowScenes.bs").includes("m.forceManualLogin = true"), "Add User starts manual username and password sign-in");
+assert(read("source/ShowScenes.bs").includes("CreateSigninGroup(userSelected"), "manual sign-in still opens the username and password screen");
 assert(read("components/search/SearchResults.bs").includes("popScene"), "Search Back returns to the previous Betterfin screen");
 assert(read("NOTICE.md").includes("Copyright (c) Microsoft Corporation."), "third-party notices include the Fluent Emoji copyright");
 assert(read("source/utils/homeRowsConfig.bs").includes("betterfin.homeRows"), "Home row customization is persisted per user");
@@ -1182,9 +1187,9 @@ const playedUpgrade = applyFetchedMovies(
   [{ Id: "cam-1", Type: "Movie", Path: "/movies/Upgraded/Upgraded.1080p.mkv", UserData: { Played: true, LastPlayedDate: "2026-02-01" } }]
 );
 assert(playedUpgrade.pinned.length === 0 && playedUpgrade.remaining.length === 0, "a newly played upgraded movie is removed from the watch list");
-assert(read("README.md").includes("0.9.14"), "README displays 0.9.14");
-assert(read("package.json").includes('"version": "0.9.14"'), "package version is 0.9.14");
-assert(read("CHANGELOG.md").includes("## 0.9.14"), "CHANGELOG includes 0.9.14");
+assert(read("README.md").includes("0.9.15"), "README displays 0.9.15");
+assert(read("package.json").includes('"version": "0.9.15"'), "package version is 0.9.15");
+assert(read("CHANGELOG.md").includes("## 0.9.15"), "CHANGELOG includes 0.9.15");
 assert(read("settings/settings.json").includes("See your free trial status or unlock Betterfin."), "trial settings describe the trial and unlock");
 assert(!read("settings/settings.json").includes("redeem a single-use unlock code"), "trial settings no longer mention unlock codes");
 assert(read("components/ItemGrid/LoadVideoContentTask.bs").includes('intent = "beginning"') || read("source/utils/playbackStart.bs").includes('intent = "beginning"'), "playback start honors an explicit start-from-beginning request");

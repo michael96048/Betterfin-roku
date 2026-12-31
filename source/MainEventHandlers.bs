@@ -1811,9 +1811,13 @@ sub onDataReturnedEvent(msg)
             openProfilePicturePicker(chainLookupReturn(m.global, "session.user.id", ""))
             overhang = m.top.getScene().findNode("overhang")
             if isValid(overhang)
-                chosen = profilePictures.chosenId(chainLookupReturn(m.global, "session.user.id", ""))
-                if isValidAndNotEmpty(chosen) and not isValidAndNotEmpty(chainLookup(m.global.session, "user.PrimaryImageTag"))
-                    overhang.currentUserProfileImage = profilePictures.packagedUri(chosen)
+                if not isValidAndNotEmpty(chainLookup(m.global.session, "user.PrimaryImageTag"))
+                    chosen = profilePictures.chosenId(chainLookupReturn(m.global, "session.user.id", ""))
+                    if isValidAndNotEmpty(chosen)
+                        overhang.currentUserProfileImage = profilePictures.packagedUri(chosen)
+                    else
+                        overhang.currentUserProfileImage = ""
+                    end if
                 end if
             end if
         else if isStringEqual(selectedPopupButton, tr("Switch User"))

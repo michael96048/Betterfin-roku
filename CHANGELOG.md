@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.15
+
+- Build 59 is version 0.9.15. Change User and the picture picker accept OK, Add User opens manual sign-in, and a profile picture can be cleared.
+
 ## 0.9.14
 
 - Build 58 is version 0.9.14. Watch Later replaces the My List labels, Change User is one screen with profile pictures, and search Back returns to Home.

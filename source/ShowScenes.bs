@@ -63,6 +63,9 @@ function LoginFlow()
             return false
         else if selectedProfile = "addProfile"
             unset_setting("active_user")
+            m.forceManualLogin = true
+            unset_setting("server")
+            goto start_login
         else if isValidAndNotEmpty(selectedProfile)
             selectedProfileData = deviceProfiles.profileById(selectedProfile)
             if isValid(selectedProfileData) and isValidAndNotEmpty(selectedProfileData.serverUrl)
@@ -93,7 +96,10 @@ function LoginFlow()
             userIgnoreListArray.push(ignoredUser.ID)
         end for
 
-        if numPubUsers > 0 or numSavedUsers > 0
+        if m.forceManualLogin = true
+            m.forceManualLogin = false
+            userSelected = ""
+        else if numPubUsers > 0 or numSavedUsers > 0
             publicUsersNodes = []
             publicUserIds = []
             ' load public users

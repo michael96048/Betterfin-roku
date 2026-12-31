@@ -3,5 +3,18 @@ import "pkg:/source/utils/misc.bs"
 sub onItemContentChanged()
     item = m.top.itemContent
     if not isValid(item) then return
-    m.top.findNode("picture").uri = item.HDPosterUrl
+    picture = m.top.findNode("picture")
+    defaultCircle = m.top.findNode("defaultCircle")
+    defaultLabel = m.top.findNode("defaultLabel")
+    if isValidAndNotEmpty(item.HDPosterUrl)
+        picture.uri = item.HDPosterUrl
+        picture.visible = true
+        defaultCircle.visible = false
+        defaultLabel.visible = false
+    else
+        picture.uri = ""
+        picture.visible = false
+        defaultCircle.visible = true
+        defaultLabel.visible = true
+    end if
 end sub

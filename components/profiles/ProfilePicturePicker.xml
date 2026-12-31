@@ -9,7 +9,7 @@
     <Label text="Choose a picture" translation="[0, 48]" width="1920" height="56" horizAlign="center" font="font:LargeBoldSystemFont" color="0xFFFFFFFF" />
     <MarkupGrid
       id="pictureGrid"
-      translation="[120, 140]"
+      translation="[120, 176]"
       itemComponentName="ProfilePictureItem"
       itemSize="[160, 160]"
       itemSpacing="[18, 18]"
