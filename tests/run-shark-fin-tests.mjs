@@ -120,8 +120,8 @@ for (const layout of packed.layouts) {
     facingChecks++;
     const facesRight = layout.facing[i] > 0;
     assert(facesRight === dx > 0, `${layout.name} fin faces the direction it swims at point ${i}`);
-    const art = facesRight ? "fin.png" : "fin-left.png";
-    assert(art === (dx > 0 ? "fin.png" : "fin-left.png"), `${layout.name} uses the fin art that points along the swim at point ${i}`);
+    const scaleX = facesRight ? 1 : -1;
+    assert(scaleX === (dx > 0 ? 1 : -1), `${layout.name} flips the fin art to match the swim at point ${i}`);
   }
   assert(facingChecks > 20, `${layout.name} has enough straight swimming to check the fin heading`);
   const sampleMs = layout.durationMs / n;
@@ -206,9 +206,11 @@ assert(read("source/static/whatsNew/0.9.38.json").includes("Parents Guide"), "Wh
 assert(read("source/utils/globals.bs").includes("0.9.0 (43)"), "About screen displays build 43");
 assert(read("manifest").includes("build_version=43"), "manifest build version is 43");
 assert(read("components/BaseScene.bs").includes('then minutes = 5'), "the idle fin delay defaults to 5 minutes");
-assert(read("components/screensaver/SharkFinOverlay.bs").includes("fin-left.png"), "a leftward swim uses the mirrored fin art");
+assert(read("components/screensaver/SharkFinOverlay.bs").includes("m.fin.scale = [-1, 1]"), "a leftward swim flips the fin with scale x = -1");
+assert(read("components/screensaver/SharkFinOverlay.bs").includes("m.fin.scaleRotateCenter = [m.fin.width / 2, m.fin.height / 2]"), "the fin flip is centered on the sprite");
+assert(!read("components/screensaver/SharkFinOverlay.bs").includes("fin-left.png"), "the overlay does not load a second fin image");
 assert(read("components/home/HomeRows.bs").includes("noteSharkFinActivity"), "row navigation resets the idle fin timer");
-assert(existsSync(join(root, "images/screensaver/fin-left.png")), "the mirrored fin art is packaged");
+assert(!existsSync(join(root, "images/screensaver/fin-left.png")), "the duplicated left-facing fin image is removed");
 assert(read("components/screensaver/SharkFinOverlay.bs").includes("drawHeight * fin.width / fin.height * narrow"), "narrowing changes fin width and leaves height to depth");
 assert(read("components/screensaver/SharkFinOverlay.bs").includes("prevFacing"), "the fin holds one mirror until the narrowest turn sample");
 assert(read("components/screensaver/SharkFinOverlay.xml").includes("finCenterInterp"), "mirroring stays centered on the single fin sprite");

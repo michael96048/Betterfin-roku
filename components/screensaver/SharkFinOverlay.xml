@@ -16,8 +16,8 @@
       <Label id="nextWatch" text="NEXT WATCH?" visible="false" color="0x73C8FFFF" />
       <Group id="wakeLayer" />
       <Group id="finAnchor">
-        <Poster id="finReflection" uri="pkg:/images/screensaver/fin.png" opacity="0.18" scaleRotateCenter="[0, 0]" />
-        <Poster id="fin" uri="pkg:/images/screensaver/fin.png" scaleRotateCenter="[0, 0]" />
+        <Poster id="finReflection" uri="pkg:/images/screensaver/fin.png" opacity="0.18" scaleRotateCenter="[105, 55]" />
+        <Poster id="fin" uri="pkg:/images/screensaver/fin.png" scaleRotateCenter="[105, 55]" />
         <Poster id="finRipple" uri="pkg:/images/screensaver/fin-ripple.png" opacity="0.72" />
       </Group>
     </Group>

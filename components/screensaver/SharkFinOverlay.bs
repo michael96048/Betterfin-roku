@@ -387,16 +387,18 @@ sub onMotionTick()
     if not m.top.visible then return
     translation = m.finAnchor.translation
     sample = routeSample(loopMs())
-    ' The device ignored a negative poster scale, so swap to the mirrored art.
+    ' Flip the same fin art around its center when the swim is leftward.
+    m.fin.uri = "pkg:/images/screensaver/fin.png"
+    m.finReflection.uri = "pkg:/images/screensaver/fin.png"
+    m.fin.scaleRotateCenter = [m.fin.width / 2, m.fin.height / 2]
+    m.finReflection.scaleRotateCenter = [m.finReflection.width / 2, m.finReflection.height / 2]
     if sample.facing < 0
-        m.fin.uri = "pkg:/images/screensaver/fin-left.png"
-        m.finReflection.uri = "pkg:/images/screensaver/fin-left.png"
+        m.fin.scale = [-1, 1]
+        m.finReflection.scale = [-1, 1]
     else
-        m.fin.uri = "pkg:/images/screensaver/fin.png"
-        m.finReflection.uri = "pkg:/images/screensaver/fin.png"
+        m.fin.scale = [1, 1]
+        m.finReflection.scale = [1, 1]
     end if
-    m.fin.scale = [1, 1]
-    m.finReflection.scale = [1, 1]
     m.wake.push({ x: translation[0], y: translation[1] })
     if m.wake.count() > m.wakePool.count() then m.wake.shift()
     maybeReplaceTitles()
