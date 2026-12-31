@@ -182,17 +182,6 @@ sub focusSearchVoiceInput()
 end sub
 
 function onKeyEvent(key as string, press as boolean) as boolean
-    if press
-        finScene = m.top.getScene()
-        if finScene <> invalid
-            finOverlay = finScene.findNode("sharkFinOverlay")
-            if finOverlay <> invalid and finOverlay.visible
-                finScene.callFunc("dismissSharkFinOverlay")
-                return true
-            end if
-            finScene.callFunc("noteSharkFinActivity")
-        end if
-    end if
     m.searchAlphabox = m.top.findNode("search_Key")
     if isValid(m.searchAlphabox) and m.searchAlphabox.textEditBox.hasFocus()
         m.searchAlphabox.textEditBox.translation = "[0, -150]"

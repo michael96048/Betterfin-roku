@@ -13,10 +13,8 @@ sub runBetterfinApiTask()
 
     result = { ok: false }
 
-    if action = "redeem"
-        result = betterfinTrial.redeemCode(payload.LookupCI("code") ?? "")
-    else if action = "feedback"
-        result = betterfinApiPostJson("/v1/feedback", payload)
+    if action = "feedback"
+        result = betterfinApiPostJson("/v1/feedback", payload, 8000)
     else if action = "shufflehistory"
         showShuffleHistory.recordEpisode(payload.LookupCI("episodeId") ?? "")
         result = { ok: true }

@@ -450,17 +450,6 @@ sub exitEpisodeListFullScreen()
 end sub
 
 function onKeyEvent(key as string, press as boolean) as boolean
-    if press
-        finScene = m.top.getScene()
-        if finScene <> invalid
-            finOverlay = finScene.findNode("sharkFinOverlay")
-            if finOverlay <> invalid and finOverlay.visible
-                finScene.callFunc("dismissSharkFinOverlay")
-                return true
-            end if
-            finScene.callFunc("noteSharkFinActivity")
-        end if
-    end if
     seasonRow = m.top.findNode("seasons")
     extrasSection = m.top.findNode("extrasGrid")
 

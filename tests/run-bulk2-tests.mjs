@@ -497,8 +497,8 @@ assert(!seriesDetailsSource.includes("watchState."), "Series details route watch
 
 assert(read("manifest").includes("major_version=0"), "manifest major version is 0");
 assert(read("manifest").includes("minor_version=9"), "manifest minor version is 9");
-assert(read("manifest").includes("build_version=46"), "manifest build version is 46");
-assert(read("source/utils/globals.bs").includes('0.9.2 (46)'), "About screen displays 0.9.2 build 46");
+assert(read("manifest").includes("build_version=47"), "manifest build version is 47");
+assert(read("source/utils/globals.bs").includes('0.9.3 (47)'), "About screen displays 0.9.3 build 47");
 assert(!read("source/utils/globals.bs").includes("beta"), "About screen no longer shows a beta version");
 assert(read("settings/settings.json").includes(`"settingName": "playback.autoQuality",
             "type": "bool",
@@ -936,7 +936,7 @@ function imdbParentalGuideUrl(imdbId) {
 assert(imdbParentalGuideUrl("tt1234567") === "https://www.imdb.com/title/tt1234567/parentalguide", "Parents Guide builds the IMDb parentalguide URL");
 assert(read("source/utils/parentsGuide.bs").includes("https://www.imdb.com/title/"), "Parents Guide QR uses the full IMDb parentalguide address");
 assert(read("source/utils/parentsGuide.bs").includes("imdbParentalGuideShortUrl"), "Parents Guide shows the short IMDb address under the QR code");
-assert(read("source/utils/betterfinTrial.bs").includes('appVersion: "0.9.2"'), "trial status reports 0.9.2");
+assert(read("source/utils/betterfinTrial.bs").includes('appVersion: "0.9.3"'), "trial status reports 0.9.3");
 assert(!read("components/SearchBox.xml").includes("VoiceTextEditBox"), "Search shows the typed query in one field");
 assert(read("components/SearchBox.xml").includes("DynamicMiniKeyboard"), "Search keeps the existing mini keyboard");
 assert(read("components/SearchBox.bs").includes("textEditBox.voiceEnabled = true"), "Search keyboard text field stays voice enabled");
@@ -967,7 +967,10 @@ assert(read("components/settings/FeedbackScreen.xml").includes("No personal info
 assert(read("components/settings/FeedbackScreen.bs").includes("voiceEnabled = true"), "feedback entry supports Roku voice remote input");
 assert(read("PRIVACY.md").includes("one-way anonymous device hash"), "PRIVACY.md documents anonymous trial and unlock verification");
 assert(read("source/Main.bs").includes("betterfinTrial.ensureAccess()"), "startup checks trial or unlock status before login");
-assert(read("source/utils/betterfinTrial.bs").includes("rokuPayEntitlementUnlocked"), "Roku Pay entitlement hook is stubbed for v1.0.0");
+assert(read("source/utils/rokuPay.bs").includes('const BETTERFIN_LIFETIME_PRODUCT = "betterfin_lifetime"'), "the unlock product code is a single constant");
+assert(!read("components/trial/UnlockScreen.bs").includes("Redeem Unlock Code"), "the unlock screen has no redeem-code path");
+assert(!read("components/config/SigninScene.xml").includes("Quick Connect"), "sign-in has no Quick Connect button");
+assert(read("source/utils/betterfinApi.bs").includes("timeoutMs = 3000"), "trial and purchase checks use a short timeout");
 
 const keyboardSources = [
   "components/config/FormList.bs",
@@ -1159,9 +1162,9 @@ const playedUpgrade = applyFetchedMovies(
   [{ Id: "cam-1", Type: "Movie", Path: "/movies/Upgraded/Upgraded.1080p.mkv", UserData: { Played: true, LastPlayedDate: "2026-02-01" } }]
 );
 assert(playedUpgrade.pinned.length === 0 && playedUpgrade.remaining.length === 0, "a newly played upgraded movie is removed from the watch list");
-assert(read("README.md").includes("0.9.2"), "README displays 0.9.2");
-assert(read("package.json").includes('"version": "0.9.2"'), "package version is 0.9.2");
-assert(read("CHANGELOG.md").includes("## 0.9.2"), "CHANGELOG includes 0.9.2");
+assert(read("README.md").includes("0.9.3"), "README displays 0.9.3");
+assert(read("package.json").includes('"version": "0.9.3"'), "package version is 0.9.3");
+assert(read("CHANGELOG.md").includes("## 0.9.3"), "CHANGELOG includes 0.9.3");
 assert(read("scripts/package-channel.mjs").includes("betterfin-${pkg.version}-roku-${build}.zip"), "the sideload zip name uses the package version");
 assert(read("source/static/whatsNew/0.1.24.json").includes("0.1.0-beta.15"), "What's New includes the beta.15 notes");
 assert(read("source/static/whatsNew/0.1.25.json").includes("0.1.0-beta.15"), "What's New includes the 0.1.25 Home crash fix notes");
@@ -1442,7 +1445,7 @@ assert(read("source/utils/searchIndex.bs").includes("if not fs.Exists(path) then
 assert(read("source/utils/searchIndex.bs").includes("function loadFromDisk()"), "search tasks load the title cache from disk");
 assert(!read("source/Main.bs").includes('CreateObject(universalControlName)'), "Main does not create the universal control event type");
 assert(!read("source/Main.bs").includes("m.universalControl"), "Main does not keep a universal control object");
-assert(read("components/BaseScene.bs").includes("if press then noteSharkFinActivity()"), "scene key events reset the idle overlay timer");
+assert(!read("components/BaseScene.bs").includes("sharkFin"), "the in-app screensaver is removed");
 assert(read("components/home/Home.bs").includes("Search cache sync skipped"), "Home keeps running if the search cache fails");
 assert(!read("source/utils/searchIndex.bs").includes("registry_write"), "title cache is not stored in the registry");
 assert(read("source/utils/searchIndex.bs").includes("PAGE_SIZE = 1500"), "full title sync uses large pages");
@@ -1519,7 +1522,7 @@ assert(read("source/static/whatsNew/0.9.44.json").includes("build 44"), "What's 
 assert(read("source/static/whatsNew/0.9.45.json").includes("0.9.1 build 45"), "What's New includes the 0.9.1 build 45 notes");
 assert(read("source/static/whatsNew/0.9.46.json").includes("tip-trailing"), "What's New says the idle fin swims tip-trailing");
 assert(read("source/static/whatsNew/0.9.46.json").includes("30 percent bigger"), "What's New mentions the bigger screensaver icon");
-assert(!read("components/screensaver/SharkFinOverlay.bs").includes("sharkFinTitles"), "the idle overlay does not read the title cache");
+assert(!read("settings/settings.json").includes("Screensaver"), "Settings no longer offers a screensaver");
 assert(read("components/search/SearchResults.bs").includes('tr("No Results Found")'), "an empty finished search shows No Results Found");
 
 function searchOneEditMatch(query, title) {

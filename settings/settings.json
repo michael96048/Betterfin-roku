@@ -886,7 +886,7 @@
         "children": [
           {
             "title": "Use Web Client's Home Section Arrangement",
-            "description": "Make the arrangement of the Roku home view sections match the web client's home screen. Jellyfin will need to be closed and reopened for change to take effect.",
+            "description": "Make the arrangement of the Roku home view sections match the web client's home screen. Betterfin will need to be closed and reopened for change to take effect.",
             "settingName": "ui.home.useWebSectionArrangement",
             "type": "bool",
             "default": "true"
@@ -901,7 +901,7 @@
           {
             "title": "Section 1",
             "visible": false,
-            "description": "Select what to show in section 1. This setting has no effect if \"Use Web Client's Home Section Arrangement\" is enabled. Jellyfin will need to be closed and reopened for change to take effect.",
+            "description": "Select what to show in section 1. This setting has no effect if \"Use Web Client's Home Section Arrangement\" is enabled. Betterfin will need to be closed and reopened for change to take effect.",
             "settingName": "homeScreenSection0",
             "type": "radio",
             "default": "smalllibrarytiles",
@@ -951,7 +951,7 @@
           {
             "title": "Section 2",
             "visible": false,
-            "description": "Select what to show in section 2. This setting has no effect if \"Use Web Client's Home Section Arrangement\" is enabled. Jellyfin will need to be closed and reopened for change to take effect.",
+            "description": "Select what to show in section 2. This setting has no effect if \"Use Web Client's Home Section Arrangement\" is enabled. Betterfin will need to be closed and reopened for change to take effect.",
             "settingName": "homeScreenSection1",
             "type": "radio",
             "default": "resume",
@@ -1001,7 +1001,7 @@
           {
             "title": "Section 3",
             "visible": false,
-            "description": "Select what to show in section 3. This setting has no effect if \"Use Web Client's Home Section Arrangement\" is enabled. Jellyfin will need to be closed and reopened for change to take effect.",
+            "description": "Select what to show in section 3. This setting has no effect if \"Use Web Client's Home Section Arrangement\" is enabled. Betterfin will need to be closed and reopened for change to take effect.",
             "settingName": "homeScreenSection2",
             "type": "radio",
             "default": "nextup",
@@ -1051,7 +1051,7 @@
           {
             "title": "Section 4",
             "visible": false,
-            "description": "Select what to show in section 4. This setting has no effect if \"Use Web Client's Home Section Arrangement\" is enabled. Jellyfin will need to be closed and reopened for change to take effect.",
+            "description": "Select what to show in section 4. This setting has no effect if \"Use Web Client's Home Section Arrangement\" is enabled. Betterfin will need to be closed and reopened for change to take effect.",
             "settingName": "homeScreenSection3",
             "type": "radio",
             "default": "latestmedia",
@@ -1101,7 +1101,7 @@
           {
             "title": "Section 5",
             "visible": false,
-            "description": "Select what to show in section 5. This setting has no effect if \"Use Web Client's Home Section Arrangement\" is enabled. Jellyfin will need to be closed and reopened for change to take effect.",
+            "description": "Select what to show in section 5. This setting has no effect if \"Use Web Client's Home Section Arrangement\" is enabled. Betterfin will need to be closed and reopened for change to take effect.",
             "settingName": "homeScreenSection4",
             "type": "radio",
             "default": "livetv",
@@ -1151,7 +1151,7 @@
           {
             "title": "Section 6",
             "visible": false,
-            "description": "Select what to show in section 6. This setting has no effect if \"Use Web Client's Home Section Arrangement\" is enabled. Jellyfin will need to be closed and reopened for change to take effect.",
+            "description": "Select what to show in section 6. This setting has no effect if \"Use Web Client's Home Section Arrangement\" is enabled. Betterfin will need to be closed and reopened for change to take effect.",
             "settingName": "homeScreenSection5",
             "type": "radio",
             "default": "mylist",
@@ -1201,7 +1201,7 @@
           {
             "title": "Section 7",
             "visible": false,
-            "description": "Select what to show in section 7. This setting has no effect if \"Use Web Client's Home Section Arrangement\" is enabled. Jellyfin will need to be closed and reopened for change to take effect.",
+            "description": "Select what to show in section 7. This setting has no effect if \"Use Web Client's Home Section Arrangement\" is enabled. Betterfin will need to be closed and reopened for change to take effect.",
             "settingName": "homeScreenSection6",
             "type": "radio",
             "default": "favorites",
@@ -1251,7 +1251,7 @@
           {
             "title": "Section 8",
             "visible": false,
-            "description": "Select what to show in section 8. This setting has no effect if \"Use Web Client's Home Section Arrangement\" is enabled. Jellyfin will need to be closed and reopened for change to take effect.",
+            "description": "Select what to show in section 8. This setting has no effect if \"Use Web Client's Home Section Arrangement\" is enabled. Betterfin will need to be closed and reopened for change to take effect.",
             "settingName": "homeScreenSection7",
             "type": "radio",
             "default": "none",
@@ -1557,22 +1557,6 @@
     "description": "Reorder Home rows and show or hide Continue Watching, Next Up, Pinned Playlists, Recommended For You, Libraries, and other rows for this user.",
     "settingName": "customizeHomeRows",
     "type": "action"
-  },
-  {
-    "title": "Screensaver",
-    "description": "How long Betterfin waits before showing the idle screensaver. Off turns the Betterfin screensaver off. The default is 5 minutes. This does not replace the Roku system screensaver.",
-    "settingName": "ui.sharkFinScreensaverDelay",
-    "type": "radio",
-    "default": "5",
-    "options": [
-      { "title": "Off", "id": "0" },
-      { "title": "1 minute", "id": "1" },
-      { "title": "2 minutes", "id": "2" },
-      { "title": "5 minutes", "id": "5" },
-      { "title": "10 minutes", "id": "10" },
-      { "title": "15 minutes", "id": "15" },
-      { "title": "30 minutes", "id": "30" }
-    ]
   },
   {
     "title": "Rebuild Search Cache",

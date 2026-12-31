@@ -1,0 +1,154 @@
+import "pkg:/source/utils/betterfinApi.bs"
+import "pkg:/source/utils/misc.bs"
+
+const BETTERFIN_LIFETIME_PRODUCT = "betterfin_lifetime"
+
+function rokuPayProductCode() as string
+    return BETTERFIN_LIFETIME_PRODUCT
+end function
+
+function rokuPayStore() as object
+    scene = m.global.appScene
+    if not isValid(scene) then return invalid
+    return scene.findNode("channelStore")
+end function
+
+function rokuPayWait(store as object, field as string, command as string, timeoutMs as integer) as object
+    if not isValid(store) then return invalid
+    port = CreateObject("roMessagePort")
+    if not isValid(port) then return invalid
+    store.unobserveField(field)
+    store.observeField(field, port)
+    store.command = command
+    msg = wait(timeoutMs, port)
+    store.unobserveField(field)
+    if type(msg) <> "roSGNodeEvent" then return invalid
+    return store[field]
+end function
+
+function rokuPayPurchaseOwned(purchases as object) as boolean
+    if not isValid(purchases) then return false
+    if isValid(purchases.status) and purchases.status <> 1 then return false
+    for each item in purchases.getChildren(-1, 0)
+        if isValid(item) and item.code = rokuPayProductCode()
+            status = ""
+            if isValid(item.status) then status = LCase(item.status)
+            if status <> "invalid"
+                return true
+            end if
+        end if
+    end for
+    return false
+end function
+
+function rokuPayPurchaseId(purchases as object) as string
+    if not isValid(purchases) then return ""
+    for each item in purchases.getChildren(-1, 0)
+        if isValid(item) and item.code = rokuPayProductCode()
+            purchaseId = item.purchaseId ?? ""
+            if isValidAndNotEmpty(purchaseId) then return purchaseId
+        end if
+    end for
+    return ""
+end function
+
+function rokuPayRestore() as object
+    result = { owned: false, purchaseId: "", checked: false }
+    store = rokuPayStore()
+    if not isValid(store) then return result
+
+    purchases = rokuPayWait(store, "purchases", "getAllPurchases", 4000)
+    if not isValid(purchases) or purchases.status <> 1
+        purchases = rokuPayWait(store, "purchases", "getPurchases", 4000)
+    end if
+    if not isValid(purchases) then return result
+
+    result.checked = purchases.status = 1
+    result.owned = rokuPayPurchaseOwned(purchases)
+    result.purchaseId = rokuPayPurchaseId(purchases)
+    return result
+end function
+
+function rokuPayCatalogPrice() as string
+    store = rokuPayStore()
+    if not isValid(store) then return ""
+    catalog = rokuPayWait(store, "catalog", "getCatalog", 4000)
+    if not isValid(catalog) or catalog.status <> 1 then return ""
+    for each item in catalog.getChildren(-1, 0)
+        if isValid(item) and item.code = rokuPayProductCode()
+            return item.cost ?? ""
+        end if
+    end for
+    return ""
+end function
+
+function rokuPayBuy() as object
+    result = { ok: false, cancelled: false, purchaseId: "", message: "" }
+    existing = rokuPayRestore()
+    if existing.owned
+        result.ok = true
+        result.purchaseId = existing.purchaseId
+        return result
+    end if
+
+    store = rokuPayStore()
+    if not isValid(store)
+        result.message = "Purchases are unavailable right now."
+        return result
+    end if
+
+    order = CreateObject("roSGNode", "ContentNode")
+    item = order.createChild("ContentNode")
+    item.addFields({ code: rokuPayProductCode(), qty: 1 })
+    store.order = order
+    status = rokuPayWait(store, "orderStatus", "doOrder", 120000)
+    store.order = invalid
+    if not isValid(status)
+        result.message = "The purchase did not finish."
+        return result
+    end if
+    if status.status = 2
+        result.cancelled = true
+        result.message = "Purchase cancelled."
+        return result
+    end if
+    if status.status <> 1
+        result.message = status.statusMessage ?? "The purchase could not be completed."
+        return result
+    end if
+
+    result.purchaseId = rokuPayPurchaseId(status)
+    if result.purchaseId = ""
+        restored = rokuPayRestore()
+        result.purchaseId = restored.purchaseId
+    end if
+    result.ok = result.purchaseId <> ""
+    if not result.ok then result.message = "The purchase finished without a transaction id."
+    return result
+end function
+
+function rokuPayValidateOnServer(purchaseId as string) as boolean
+    if not isValidAndNotEmpty(purchaseId) then return false
+    response = betterfinApiPostJson("/v1/roku/validate", {
+        transactionId: purchaseId,
+        productCode: rokuPayProductCode(),
+        channelClientId: betterfinChannelClientId(),
+        platform: "roku"
+    }, 4000)
+    if not response.ok or not isValid(response.body) then return false
+    entitled = response.body.LookupCI("isEntitled")
+    if type(entitled) = "roBoolean" or type(entitled) = "Boolean"
+        if entitled = true then return true
+    else if isValid(entitled) and LCase(entitled.ToStr()) = "true"
+        return true
+    end if
+    return LCase(response.body.LookupCI("status") ?? "") = "unlocked"
+end function
+
+function betterfinChannelClientId() as string
+    deviceInfo = CreateObject("roDeviceInfo")
+    if not isValid(deviceInfo) then return ""
+    clientId = deviceInfo.GetChannelClientId()
+    if not isValid(clientId) then return ""
+    return clientId
+end function

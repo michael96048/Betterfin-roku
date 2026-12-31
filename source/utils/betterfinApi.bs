@@ -15,7 +15,7 @@ function betterfinApiUrl(path as string) as string
     return baseUrl + path
 end function
 
-function betterfinApiPostJson(path as string, body as object) as object
+function betterfinApiPostJson(path as string, body as object, timeoutMs = 3000 as integer) as object
     result = {
         ok: false,
         offline: false,
@@ -39,7 +39,8 @@ function betterfinApiPostJson(path as string, body as object) as object
         return result
     end if
 
-    resp = wait(15000, req.GetMessagePort())
+    if timeoutMs < 1 then timeoutMs = 3000
+    resp = wait(timeoutMs, req.GetMessagePort())
     if type(resp) <> "roUrlEvent"
         result.offline = true
         return result

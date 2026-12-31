@@ -448,10 +448,6 @@ sub radioSettingChanged()
         end if
     end if
 
-    if isStringEqual(selectedSetting.settingName, "ui.sharkFinScreensaverDelay")
-        scene = m.top.getScene()
-        if isValid(scene) then scene.callFunc("noteSharkFinActivity")
-    end if
 end sub
 
 ' JFScreen hook that gets ran as needed.
@@ -496,17 +492,6 @@ sub checkMagicKeyPressSequence(key as string)
 end sub
 
 function onKeyEvent(key as string, press as boolean) as boolean
-    if press
-        finScene = m.top.getScene()
-        if finScene <> invalid
-            finOverlay = finScene.findNode("sharkFinOverlay")
-            if finOverlay <> invalid and finOverlay.visible
-                finScene.callFunc("dismissSharkFinOverlay")
-                return true
-            end if
-            finScene.callFunc("noteSharkFinActivity")
-        end if
-    end if
     if not press then return false
 
     checkMagicKeyPressSequence(key)
@@ -579,7 +564,7 @@ sub handleSettingsAction(settingName as string)
     if isStringEqual(settingName, "trialStatus")
         buttons = [tr("OK")]
         if not betterfinTrial.isLocallyUnlocked()
-            buttons = [tr("Redeem Unlock Code"), tr("OK")]
+            buttons = [tr("Buy"), tr("Restore purchases"), tr("OK")]
         end if
         m.global.sceneManager.callFunc("optionDialog", "trialStatus", tr("Free Trial / Unlock"), [betterfinTrial.statusLabel()], buttons, { id: "trial" })
         return

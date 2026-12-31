@@ -83,6 +83,20 @@ namespace deviceProfiles
         return invalid
     end function
 
+    function lastNonChildProfileId() as string
+        active = get_setting("active_user", "")
+        if isValidAndNotEmpty(active) and not hasPin(active) and isValid(profileById(active))
+            return active
+        end if
+
+        profiles = listSignedInProfiles()
+        for i = profiles.count() - 1 to 0 step -1
+            userId = profiles[i].id
+            if isValidAndNotEmpty(userId) and not hasPin(userId) then return userId
+        end for
+        return ""
+    end function
+
     function shouldShowOnLaunch() as boolean
         enabled = get_setting(KEY_WHOS_WATCHING, "true")
         if not toBool(enabled, true) then return false

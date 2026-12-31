@@ -6,14 +6,10 @@
     <JFOverhang id="overhang" />
     <AudioMiniPlayer id="audioMiniPlayer" translation="[0, 935]" />
     <Spinner id="spinner" translation="[897, 477]" visible="false" />
-    <SharkFinOverlay id="sharkFinOverlay" visible="false" />
-    <Timer id="sharkFinIdleTimer" repeat="false" />
-    <Timer id="sharkFinPlaybackTimer" duration="1" repeat="true" />
+    <ChannelStore id="channelStore" />
   </children>
   <interface>
     <function name="setBackgroundImage" />
-    <function name="noteSharkFinActivity" />
-    <function name="dismissSharkFinOverlay" />
     <field id="disableRemote" type="boolean" value="false" onchange="disableRemoteChanged" />
     <field id="isLoading" type="boolean" value="false" onchange="isLoadingChanged" />
     <field id="exit" type="boolean" alwaysNotify="true" />

@@ -21,6 +21,8 @@ sub Main (args as dynamic) as void
     session.Init()
 
     m.scene = m.screen.CreateScene("BaseScene")
+    m.global.addField("appScene", "node", false)
+    m.global.appScene = m.scene
 
     ' Set default background color
     m.scene.backgroundColor = chainLookupReturn(m.global.session, "user.settings.colorBackground", ColorPalette.VIEWBACKGROUND)
@@ -73,6 +75,14 @@ sub Main (args as dynamic) as void
     end if
 
     app_start:
+    m.global.addField("deepLinkMediaType", "string", false)
+    m.global.addField("deepLinkContentId", "string", false)
+    m.global.deepLinkMediaType = ""
+    m.global.deepLinkContentId = ""
+    if isValid(args)
+        if isValidAndNotEmpty(args.mediaType) then m.global.deepLinkMediaType = args.mediaType
+        if isValidAndNotEmpty(args.contentId) then m.global.deepLinkContentId = args.contentId
+    end if
     if not betterfinTrial.ensureAccess() then return
 
     ' First thing to do is validate the ability to use the API

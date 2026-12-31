@@ -187,6 +187,11 @@ sub processUserSections()
         m.overhang.setfocus(true)
     end if
 
+    if not m.global.app_loaded
+        m.top.signalBeacon("AppLaunchComplete")
+        m.global.app_loaded = true
+    end if
+
     ' Start the timer for creating the content rows before we set the cursor size
     m.loadingTimer.control = "start"
 end sub
@@ -224,6 +229,11 @@ sub processCustomHomeRows()
     if loadedSections = 0
         m.overhang.callFunc("highlightUser")
         m.overhang.setfocus(true)
+    end if
+
+    if not m.global.app_loaded
+        m.top.signalBeacon("AppLaunchComplete")
+        m.global.app_loaded = true
     end if
 
     m.loadingTimer.control = "start"
@@ -1674,17 +1684,6 @@ sub itemSelected()
 end sub
 
 function onKeyEvent(key as string, press as boolean) as boolean
-    if press
-        finScene = m.top.getScene()
-        if finScene <> invalid
-            finOverlay = finScene.findNode("sharkFinOverlay")
-            if finOverlay <> invalid and finOverlay.visible
-                finScene.callFunc("dismissSharkFinOverlay")
-                return true
-            end if
-            finScene.callFunc("noteSharkFinActivity")
-        end if
-    end if
     if press
         cancelFavoriteFocusForNavigation(key)
 

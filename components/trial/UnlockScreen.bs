@@ -1,111 +1,90 @@
 import "pkg:/source/enums/KeyCode.bs"
 import "pkg:/source/utils/betterfinTrial.bs"
 import "pkg:/source/utils/misc.bs"
+import "pkg:/source/utils/rokuPay.bs"
 
 sub init()
     m.top.optionsAvailable = false
     m.top.overhangVisible = false
-    m.codeValue = m.top.findNode("codeValue")
+    m.top.signalBeacon("AppDialogInitiate")
+    m.price = m.top.findNode("price")
     m.status = m.top.findNode("status")
     m.buttons = m.top.findNode("buttons")
-    m.enteredCode = ""
+    m.busy = false
 
     content = CreateObject("roSGNode", "ContentNode")
-    redeem = content.createChild("ContentNode")
-    redeem.title = tr("Redeem Unlock Code")
+    buy = content.createChild("ContentNode")
+    buy.title = tr("Buy")
+    restore = content.createChild("ContentNode")
+    restore.title = tr("Restore purchases")
     m.buttons.content = content
+    m.buttons.observeField("buttonSelected", "onUnlockButton")
     m.buttons.setFocus(true)
 
-    m.redeemTask = CreateObject("roSGNode", "BetterfinApiTask")
-    m.redeemTask.observeField("done", "onRedeemDone")
-end sub
-
-sub openCodeKeyboard()
-    dialog = CreateObject("roSGNode", "StandardKeyboardDialog")
-    dialog.title = tr("Redeem Unlock Code")
-    dialog.keyboardDomain = "generic"
-    dialog.textEditBox.voiceEnabled = true
-    dialog.textEditBox.voiceEntryType = "generic"
-    dialog.buttons = [tr("Redeem"), tr("Cancel")]
-    dialog.observeField("buttonSelected", "onCodeDialogButton")
-    dialog.observeField("wasClosed", "onCodeDialogClosed")
-    m.codeDialog = dialog
-    m.top.getScene().dialog = dialog
-end sub
-
-sub onCodeDialogButton()
-    if not isValid(m.codeDialog) then return
-    if m.codeDialog.buttonSelected = 0
-        m.enteredCode = UCase((m.codeDialog.text ?? "").Trim())
-        m.codeValue.text = m.enteredCode
-        m.codeDialog.close = true
-        submitRedeem()
+    price = rokuPayCatalogPrice()
+    if price <> ""
+        m.price.text = tr("One-time unlock") + ": " + price
     else
-        m.codeDialog.close = true
+        m.price.text = tr("The price could not be loaded. Try Restore purchases, or try again later.")
     end if
 end sub
 
-sub onCodeDialogClosed()
-    m.codeDialog = invalid
-    m.buttons.setFocus(true)
+sub onUnlockButton()
+    if m.buttons.buttonSelected = 0
+        buyUnlock()
+    else
+        restoreUnlock()
+    end if
 end sub
 
-sub submitRedeem()
-    if m.enteredCode = ""
-        m.status.text = tr("Enter an unlock code in the form BF-XXXX-XXXX.")
+sub buyUnlock()
+    if m.busy then return
+    m.busy = true
+    m.status.text = tr("Waiting for the purchase to finish...")
+    result = rokuPayBuy()
+    m.busy = false
+    if result.cancelled
+        m.status.text = tr("Purchase cancelled.")
         return
     end if
-
-    m.status.text = tr("Checking unlock code...")
-    m.redeemTask.action = "redeem"
-    m.redeemTask.payload = { code: m.enteredCode }
-    m.redeemTask.done = false
-    m.redeemTask.control = "RUN"
-end sub
-
-sub onRedeemDone()
-    result = m.redeemTask.result
-    body = invalid
-    if isValid(result)
-        body = result.body
+    if not result.ok
+        m.status.text = result.message
+        return
     end if
-
-    if isValid(result) and result.ok = true and isValid(body) and body.LookupCI("ok") = true and LCase(body.LookupCI("status") ?? "") = "unlocked"
-        m.status.text = tr("Betterfin is unlocked on this Roku.")
-        betterfinTrial.persistUnlocked()
+    if betterfinTrial.confirmPurchase(result.purchaseId)
+        m.status.text = tr("Betterfin is unlocked on this Roku account.")
+        m.top.signalBeacon("AppDialogComplete")
         m.top.unlocked = true
         return
     end if
+    m.status.text = tr("The purchase could not be confirmed. Try Restore purchases.")
+end sub
 
-    if isValid(result) and result.offline = true
-        m.status.text = tr("Betterfin could not reach the unlock service. Check the network and try again.")
+sub restoreUnlock()
+    if m.busy then return
+    m.busy = true
+    m.status.text = tr("Checking purchases...")
+    restored = rokuPayRestore()
+    m.busy = false
+    if restored.owned and betterfinTrial.confirmPurchase(restored.purchaseId)
+        m.status.text = tr("Betterfin is unlocked on this Roku account.")
+        m.top.signalBeacon("AppDialogComplete")
+        m.top.unlocked = true
         return
     end if
-
-    m.status.text = tr("That unlock code could not be redeemed. Check the code and try again.")
+    if not restored.checked
+        m.status.text = tr("Purchases could not be checked. Try again.")
+        return
+    end if
+    m.status.text = tr("No unlock purchase was found for this Roku account.")
 end sub
 
 function onKeyEvent(key as string, press as boolean) as boolean
-    if press
-        finScene = m.top.getScene()
-        if finScene <> invalid
-            finOverlay = finScene.findNode("sharkFinOverlay")
-            if finOverlay <> invalid and finOverlay.visible
-                finScene.callFunc("dismissSharkFinOverlay")
-                return true
-            end if
-            finScene.callFunc("noteSharkFinActivity")
-        end if
-    end if
     if not press then return false
-
-    if key = KeyCode.OK and m.buttons.hasFocus()
-        openCodeKeyboard()
-        return true
-    end if
 
     if key = KeyCode.BACK
         m.top.backPressed = true
+        m.top.signalBeacon("AppDialogComplete")
         m.global.sceneManager.callFunc("popScene")
         return true
     end if

@@ -23,31 +23,6 @@ namespace session
         })
         session.user.settings.SaveDefaults()
         migrateAutoQualityDefault()
-        migrateSharkFinDelayDefault()
-    end sub
-
-    sub migrateSharkFinDelayDefault()
-        if toBool(get_setting("betterfin.sharkFinDelayMigrated"), false) then return
-        session.user.settings.Save("ui.sharkFinScreensaverDelay", "5")
-        set_setting("betterfin.sharkFinDelayMigrated", "true")
-    end sub
-
-    sub migrateSharkFinChoices()
-        if m.global.session.user.id = invalid then return
-        enabled = toBool(chainLookupReturn(m.global.session, "user.settings.`ui.sharkFinScreensaver`", "true"), true)
-        delay = chainLookupReturn(m.global.session, "user.settings.`ui.sharkFinScreensaverDelay`", "5")
-        if type(delay) <> "String" and type(delay) <> "roString" then delay = StrI(delay).Trim()
-        allowed = { "0": true, "1": true, "2": true, "5": true, "10": true, "15": true, "30": true }
-        nextDelay = delay
-        if not enabled
-            nextDelay = "0"
-        else if allowed[delay] <> true
-            nextDelay = "5"
-        end if
-        if nextDelay <> delay or not enabled
-            set_user_setting("ui.sharkFinScreensaverDelay", nextDelay)
-            set_user_setting("ui.sharkFinScreensaver", "true")
-        end if
     end sub
 
     sub migrateAutoQualityDefault()
@@ -211,7 +186,6 @@ namespace session
                     session.user.settings.Save(setting, userSettings[setting])
                 end if
             end for
-            session.migrateSharkFinChoices()
 
             set_user_setting("serverId", m.global.session.server.id)
 

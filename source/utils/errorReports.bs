@@ -39,5 +39,5 @@ sub submitAutoErrorReport(message as string)
         platform: "roku",
         appVersion: chainLookupReturn(m.global, "app.displayVersion", ""),
         message: sanitized
-    })
+    }, 8000)
 end sub

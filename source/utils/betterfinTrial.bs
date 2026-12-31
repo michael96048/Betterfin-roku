@@ -1,12 +1,17 @@
 import "pkg:/source/utils/betterfinApi.bs"
 import "pkg:/source/utils/config.bs"
 import "pkg:/source/utils/misc.bs"
+import "pkg:/source/utils/rokuPay.bs"
 
 namespace betterfinTrial
-    const REGISTRY_SECTION = "Jellyfin"
     const KEY_UNLOCKED = "betterfin.unlocked"
-    const KEY_FIRST_LAUNCH = "betterfin.trialFirstLaunch"
     const TRIAL_DAYS = 7
+
+    function trialKey() as string
+        clientId = betterfinChannelClientId()
+        if clientId = "" then clientId = "unknown"
+        return "betterfin.trialFirstLaunch." + clientId
+    end function
 
     function isLocallyUnlocked() as boolean
         return toBool(get_setting(KEY_UNLOCKED, "false"), false)
@@ -16,15 +21,19 @@ namespace betterfinTrial
         set_setting(KEY_UNLOCKED, "true")
     end sub
 
+    sub clearUnlocked()
+        set_setting(KEY_UNLOCKED, "false")
+    end sub
+
     function firstLaunchSeconds() as integer
-        raw = get_setting(KEY_FIRST_LAUNCH, "")
+        raw = get_setting(trialKey(), "")
         if isValidAndNotEmpty(raw)
             parsed = Val(raw)
             if parsed > 0 then return Int(parsed)
         end if
 
         nowSeconds = CreateObject("roDateTime").AsSeconds()
-        set_setting(KEY_FIRST_LAUNCH, StrI(nowSeconds).Trim())
+        set_setting(trialKey(), StrI(nowSeconds).Trim())
         return nowSeconds
     end function
 
@@ -41,49 +50,49 @@ namespace betterfinTrial
         return localDaysRemaining() > 0
     end function
 
-    ' v1.0.0 will check ChannelStore purchases. Keep the hook in place without
-    ' starting a Roku Pay flow during the beta.
-    function rokuPayEntitlementUnlocked() as boolean
-        return false
-    end function
-
     function fetchStatus() as object
         return betterfinApiPostJson("/v1/trial/status", {
             deviceHash: betterfinDeviceHash(),
+            channelClientId: betterfinChannelClientId(),
             platform: "roku",
-            appVersion: "0.9.2"
-        })
-    end function
-
-    function redeemCode(code as string) as object
-        normalized = UCase(code.Trim())
-        return betterfinApiPostJson("/v1/codes/redeem", {
-            deviceHash: betterfinDeviceHash(),
-            code: normalized,
-            platform: "roku"
-        })
+            appVersion: "0.9.3"
+        }, 3000)
     end function
 
     function statusLabel() as string
-        if isLocallyUnlocked() or rokuPayEntitlementUnlocked()
-            return "Betterfin is unlocked on this Roku."
+        if isLocallyUnlocked()
+            return "Betterfin is unlocked on this Roku account."
         end if
 
         remaining = localDaysRemaining()
         if remaining > 0
-            return "Free Trial: " + StrI(remaining).Trim() + " days remaining"
+            return "Free trial: " + StrI(remaining).Trim() + " days remaining"
         end if
 
-        return "Free Trial ended"
+        return "Free trial ended"
+    end function
+
+    function confirmPurchase(purchaseId as string) as boolean
+        if not rokuPayValidateOnServer(purchaseId) then return false
+        persistUnlocked()
+        return true
+    end function
+
+    function restoreEntitlement() as boolean
+        restored = rokuPayRestore()
+        if restored.owned and confirmPurchase(restored.purchaseId)
+            return true
+        end if
+        if restored.checked and not restored.owned
+            clearUnlocked()
+        end if
+        return isLocallyUnlocked()
     end function
 
     function ensureAccess() as boolean
         firstLaunchSeconds()
 
-        if isLocallyUnlocked() or rokuPayEntitlementUnlocked()
-            persistUnlocked()
-            return true
-        end if
+        if restoreEntitlement() then return true
 
         statusResponse = fetchStatus()
         if statusResponse.ok and isValid(statusResponse.body)
@@ -100,9 +109,7 @@ namespace betterfinTrial
             end if
         end if
 
-        ' Fail open while the local 7-day trial is still active.
         if localTrialActive() then return true
-
         return showUnlockGate()
     end function
 

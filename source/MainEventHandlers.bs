@@ -349,12 +349,21 @@ sub onDeepLinkingEvent(args)
     showShuffleWatch.noteNormalPlayback(args.contentId, "")
 
     mediaType = LCase(args.mediaType)
+    if mediaType = "shortformvideo" or mediaType = "tvspecial"
+        mediaType = ItemType.MOVIE
+    end if
+
+    itemJson = getDeepLinkItemJson(args.contentId)
+    if not isValid(itemJson) or not isValidAndNotEmpty(itemJson.LookupCI("Id") ?? itemJson.LookupCI("id"))
+        stopLoadingSpinner()
+        return
+    end if
 
     if inArray([ItemType.EPISODE, ItemType.RECORDING, ItemType.MOVIE, ItemType.VIDEO], mediaType)
         quickplay.video({
             id: args.contentId,
             type: mediaType,
-            json: getDeepLinkItemJson(args.contentId)
+            json: itemJson
         })
         m.global.queueManager.callFunc("playQueue")
         return
@@ -407,26 +416,23 @@ sub onDeepLinkingEvent(args)
     end if
 
     if mediaType = ItemType.SEASON
-        if isValidAndNotEmpty(args.seriesID)
+        seriesId = args.seriesID
+        if not isValidAndNotEmpty(seriesId)
+            seriesId = itemJson.LookupCI("SeriesId") ?? ""
+        end if
+        if isValidAndNotEmpty(seriesId)
             quickplay.season({
                 id: args.contentId,
                 type: mediaType,
                 json: {
-                    SeriesId: args.seriesID
+                    SeriesId: seriesId
                 }
             })
             m.global.queueManager.callFunc("playQueue")
             return
-        else
-            stopLoadingSpinner()
-            dialog = createObject("roSGNode", "Dialog")
-            dialog.id = "OKDialog"
-            dialog.title = tr("Missing deep link argument")
-            dialog.buttons = [tr("OK")]
-            dialog.message = "To play a season you must provide the seriesID"
-            m.scene.dialog = dialog
-            m.scene.dialog.observeField("buttonSelected", m.port)
         end if
+        stopLoadingSpinner()
+        return
     end if
 
     if mediaType = ItemType.BOXSET
@@ -556,13 +562,6 @@ sub onDeepLinkingEvent(args)
     end if
 
     stopLoadingSpinner()
-    dialog = createObject("roSGNode", "Dialog")
-    dialog.id = "OKDialog"
-    dialog.title = tr("Media Type not supported")
-    dialog.buttons = [tr("OK")]
-    dialog.message = "The passed media type is not supported"
-    m.scene.dialog = dialog
-    m.scene.dialog.observeField("buttonSelected", m.port)
 end sub
 
 sub onLibrarySelection(selectedItem)
@@ -1644,7 +1643,6 @@ sub onRoDeviceInfoEvent(msg)
     event = msg.GetInfo()
 
     if event.exitedScreensaver = true
-        m.scene.callFunc("dismissSharkFinOverlay")
         searchIndex.maybeSync("resume")
         group = m.global.sceneManager.callFunc("getActiveScene")
         if isValid(group)
@@ -2009,7 +2007,7 @@ sub onDataReturnedEvent(msg)
     end if
 
     if isStringEqual(selectedPopupID, "trialStatus")
-        if isStringEqual(selectedPopupButton, tr("Redeem Unlock Code"))
+        if isStringEqual(selectedPopupButton, tr("Buy")) or isStringEqual(selectedPopupButton, tr("Restore purchases"))
             group = CreateObject("roSGNode", "UnlockScreen")
             m.global.sceneManager.callFunc("pushScene", group)
         end if
@@ -2130,7 +2128,7 @@ sub processPlaylistPopup(selectedPopupButton as string, itemID as string, params
         ]
 
         stopLoadingSpinner()
-        m.global.sceneManager.callFunc("keyboardDialog", "newPlaylist", tr("Create New Playlist"), ["Input name of new playlist"], resumeData, string.EMPTY, itemID)
+        m.global.sceneManager.callFunc("showTextKeyboardDialog", "newPlaylist", tr("Create New Playlist"), ["Input name of new playlist"], resumeData, string.EMPTY, itemID)
         return
     end if
 
@@ -2448,7 +2446,7 @@ sub processLibraryItemPopup(selectedPopupButton as string, itemID as string, par
         ]
 
         stopLoadingSpinner()
-        m.global.sceneManager.callFunc("keyboardDialog", "newPlaylist", tr("Create New Playlist"), ["Input name of new playlist"], resumeData, string.EMPTY, itemID)
+        m.global.sceneManager.callFunc("showTextKeyboardDialog", "newPlaylist", tr("Create New Playlist"), ["Input name of new playlist"], resumeData, string.EMPTY, itemID)
         return
     end if
 

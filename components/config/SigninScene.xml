@@ -36,16 +36,7 @@
       text="Submit"
       height="85"
       width="350"
-      translation="[595,900]" />
-
-    <StandardButton
-      id="quickConnect"
-      text="Quick Connect"
-      height="85"
-      width="350"
-      translation="[975,900]" />
-
-    <Timer id="quickConnectTimer" duration="3" repeat="true" />
+      translation="[785,900]" />
   </children>
   <interface>
     <field id="user" type="string" onchange="onUserChange" value="" />

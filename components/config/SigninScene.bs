@@ -46,12 +46,6 @@ sub init()
     m.submit.focusBackground = ColorPalette.HIGHLIGHT
     m.submit.focusColor = ColorPalette.WHITE
 
-    m.quickConnect = m.top.findNode("quickConnect")
-    m.quickConnect.background = ColorPalette.LIGHTBLUE
-    m.quickConnect.color = ColorPalette.DARKGREY
-    m.quickConnect.focusBackground = ColorPalette.HIGHLIGHT
-    m.quickConnect.focusColor = ColorPalette.WHITE
-
     m.errorContainer = m.top.findNode("errorContainer")
     m.errorContainer.color = "#CC0000"
 
@@ -122,17 +116,6 @@ sub onUserChange()
 end sub
 
 function onKeyEvent(key as string, press as boolean) as boolean
-    if press
-        finScene = m.top.getScene()
-        if finScene <> invalid
-            finOverlay = finScene.findNode("sharkFinOverlay")
-            if finOverlay <> invalid and finOverlay.visible
-                finScene.callFunc("dismissSharkFinOverlay")
-                return true
-            end if
-            finScene.callFunc("noteSharkFinActivity")
-        end if
-    end if
     ' Returns true if user navigates to a new focusable element
     if not press then return false
 
@@ -174,15 +157,6 @@ function onKeyEvent(key as string, press as boolean) as boolean
         return true
     end if
 
-    if key = KeyCode.UP and m.quickConnect.hasFocus()
-        m.quickConnect.focus = false
-
-        saveCredentials.setFocus(true)
-        group = m.global.sceneManager.callFunc("getActiveScene")
-        group.lastFocus = saveCredentials
-        return true
-    end if
-
     if key = KeyCode.UP and saveCredentials.isInFocusChain()
         list.setFocus(true)
         group = m.global.sceneManager.callFunc("getActiveScene")
@@ -190,33 +164,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
         return true
     end if
 
-    if key = KeyCode.RIGHT and m.submit.hasFocus()
-        m.submit.focus = false
-
-        m.quickConnect.setFocus(true)
-        m.quickConnect.focus = true
-
-        group = m.global.sceneManager.callFunc("getActiveScene")
-        group.lastFocus = m.quickConnect
-        return true
-    end if
-
-    if key = KeyCode.LEFT and m.quickConnect.hasFocus()
-        m.quickConnect.focus = false
-
-        m.submit.setFocus(true)
-        m.submit.focus = true
-
-        group = m.global.sceneManager.callFunc("getActiveScene")
-        group.lastFocus = m.submit
-        return true
-    end if
-
     if key = KeyCode.OK
-        if m.quickConnect.hasFocus()
-            m.quickConnect.selected = not m.quickConnect.selected
-            return true
-        end if
         if m.submit.hasFocus()
             m.submit.selected = not m.submit.selected
             return true
