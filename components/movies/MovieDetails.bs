@@ -105,12 +105,12 @@ sub onIsInMyListChanged()
     if not isValid(myListButton) then return
 
     if m.top.isInMyList
-        myListButton.text = tr("In My List")
-        myListButton.AUDIO_GUIDE_SUFFIX = tr("In My List")
+        myListButton.text = tr("Saved to Watch Later")
+        myListButton.AUDIO_GUIDE_SUFFIX = tr("Saved to Watch Later")
         myListButton.iconBlendColor = ColorPalette.RED
     else
-        myListButton.text = tr("Add To My List")
-        myListButton.AUDIO_GUIDE_SUFFIX = tr("Add To My List")
+        myListButton.text = tr("Save to Watch Later")
+        myListButton.AUDIO_GUIDE_SUFFIX = tr("Save to Watch Later")
         myListButton.iconBlendColor = ColorPalette.WHITE
     end if
 end sub

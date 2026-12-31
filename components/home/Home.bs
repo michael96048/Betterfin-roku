@@ -9,6 +9,7 @@ import "pkg:/source/enums/TaskControl.bs"
 import "pkg:/source/utils/config.bs"
 import "pkg:/source/utils/deviceCapabilities.bs"
 import "pkg:/source/utils/misc.bs"
+import "pkg:/source/utils/profilePictures.bs"
 import "pkg:/source/utils/showPlaylists.bs"
 import "pkg:/source/utils/searchIndex.bs"
 
@@ -76,7 +77,12 @@ sub OnScreenShown()
         if isValidAndNotEmpty(userImageTag)
             overhang.currentUserProfileImage = UserImageURL(m.global.session.user.id, { "tag": userImageTag })
         else
-            overhang.currentUserProfileImage = ""
+            chosenPicture = profilePictures.chosenId(m.global.session.user.id)
+            if isValidAndNotEmpty(chosenPicture)
+                overhang.currentUserProfileImage = profilePictures.packagedUri(chosenPicture)
+            else
+                overhang.currentUserProfileImage = ""
+            end if
         end if
         overhang.currentUser = m.global.session.user.name
     end if
@@ -172,10 +178,10 @@ sub onMyListLoaded()
     }
 
     if isInMyListData[0]
-        dialogData.push(tr("Remove From My List"))
+        dialogData.push(tr("Remove from Watch Later"))
     else
         if inArray([ItemType.EPISODE, ItemType.MOVIE, ItemType.SEASON, ItemType.SERIES, ItemType.VIDEO, ItemType.MUSICVIDEO, ItemType.RECORDING, ItemType.BOXSET], focusedItem.LookupCI("type"))
-            dialogData.push(tr("Add To My List"))
+            dialogData.push(tr("Save to Watch Later"))
         end if
     end if
 

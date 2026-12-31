@@ -1,0 +1,50 @@
+import "pkg:/source/utils/misc.bs"
+import "pkg:/source/utils/userInitials.bs"
+
+sub onItemContentChanged()
+    item = m.top.itemContent
+    if not isValid(item) then return
+
+    name = item.title ?? ""
+    m.top.findNode("name").text = name
+    m.top.findNode("server").text = item.LookupCI("serverLabel") ?? ""
+    m.top.findNode("removeMark").visible = item.LookupCI("showRemove") = true
+
+    picture = m.top.findNode("picture")
+    initialCircle = m.top.findNode("initialCircle")
+    initial = m.top.findNode("initial")
+    imageUri = item.LookupCI("imageUri") ?? ""
+    if isValidAndNotEmpty(imageUri)
+        picture.uri = imageUri
+        picture.visible = true
+        initialCircle.visible = false
+        initial.visible = false
+    else
+        picture.uri = ""
+        picture.visible = false
+        initialCircle.visible = true
+        initial.visible = true
+        if isStringEqual(item.id, "add-user")
+            initial.text = "+"
+        else
+            initial.text = userInitialsFromName(name)
+        end if
+    end if
+end sub
+
+sub onFocusPercentChanged()
+    scale = 1.0 + (m.top.focusPercent * 0.08)
+    m.top.scale = [scale, scale]
+    glow = m.top.findNode("glow")
+    glow.opacity = m.top.focusPercent * 0.55
+end sub
+
+sub onItemFocusChanged()
+    if m.top.itemHasFocus
+        m.top.scale = [1.08, 1.08]
+        m.top.findNode("glow").opacity = 0.55
+    else
+        m.top.scale = [1.0, 1.0]
+        m.top.findNode("glow").opacity = 0
+    end if
+end sub

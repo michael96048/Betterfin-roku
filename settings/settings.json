@@ -25,6 +25,12 @@
         "default": "true"
       },
       {
+        "title": "Change Profile Picture",
+        "description": "Choose a picture for the signed-in profile on this Roku. The picture stays on this device.",
+        "settingName": "changeProfilePicture",
+        "type": "action"
+      },
+      {
         "title": "Set Profile PIN",
         "description": "Set an optional 4-digit PIN for the signed-in profile on this Roku.",
         "settingName": "setProfilePin",
@@ -655,8 +661,8 @@
             "description": "Colors specific to the home screen",
             "children": [
               {
-                "title": "My List Icon",
-                "description": "The color of the star icon in the My List library item.",
+                "title": "Watch Later Icon",
+                "description": "The color of the star icon in the Watch Later library item.",
                 "settingName": "colorHomeMyListIcon",
                 "type": "colorgrid",
                 "default": "#FFFFFF"
@@ -923,7 +929,7 @@
                 "id": "livetv"
               },
               {
-                "title": "My List",
+                "title": "Watch Later",
                 "id": "mylist"
               },
               {
@@ -973,7 +979,7 @@
                 "id": "livetv"
               },
               {
-                "title": "My List",
+                "title": "Watch Later",
                 "id": "mylist"
               },
               {
@@ -1023,7 +1029,7 @@
                 "id": "livetv"
               },
               {
-                "title": "My List",
+                "title": "Watch Later",
                 "id": "mylist"
               },
               {
@@ -1073,7 +1079,7 @@
                 "id": "livetv"
               },
               {
-                "title": "My List",
+                "title": "Watch Later",
                 "id": "mylist"
               },
               {
@@ -1123,7 +1129,7 @@
                 "id": "livetv"
               },
               {
-                "title": "My List",
+                "title": "Watch Later",
                 "id": "mylist"
               },
               {
@@ -1173,7 +1179,7 @@
                 "id": "livetv"
               },
               {
-                "title": "My List",
+                "title": "Watch Later",
                 "id": "mylist"
               },
               {
@@ -1223,7 +1229,7 @@
                 "id": "livetv"
               },
               {
-                "title": "My List",
+                "title": "Watch Later",
                 "id": "mylist"
               },
               {
@@ -1273,7 +1279,7 @@
                 "id": "livetv"
               },
               {
-                "title": "My List",
+                "title": "Watch Later",
                 "id": "mylist"
               },
               {

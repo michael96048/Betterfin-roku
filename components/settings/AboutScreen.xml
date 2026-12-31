@@ -17,6 +17,7 @@
       <Group id="termsQr" translation="[30, 78]" />
       <Label text="betterfin.pages.dev/terms" translation="[0, 360]" width="360" height="36" font="font:SmallSystemFont" />
     </Group>
+    <Label id="licenses" text="" translation="[1040, 400]" width="760" height="520" wrap="true" font="font:SmallSystemFont" color="0xD0D0D0FF" />
     <Label text="Scan a code to open the page on your phone. Back closes this screen." translation="[120, 980]" width="1600" height="36" font="font:SmallSystemFont" color="0xB0B0B0FF" />
   </children>
 </component>

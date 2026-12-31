@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="ProfilePictureItem" extends="Group">
+  <interface>
+    <field id="itemContent" type="node" onChange="onItemContentChanged" />
+  </interface>
+  <children>
+    <Poster id="picture" width="144" height="144" loadDisplayMode="scaleToFit" />
+  </children>
+</component>

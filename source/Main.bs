@@ -61,6 +61,9 @@ sub Main (args as dynamic) as void
     m.global.searchIndexLastCheck = 0
     m.global.addField("searchIndexTask", "node", false)
     m.global.addField("showShufflePlayback", "boolean", false)
+    m.global.addField("switchUserRequested", "boolean", false)
+    m.global.switchUserRequested = false
+    m.global.observeField("switchUserRequested", m.port)
     m.global.showShufflePlayback = false
     m.global.addField("sessionMaxStreamingBitrate", "integer", false)
     m.global.sessionMaxStreamingBitrate = 0
@@ -171,7 +174,14 @@ sub Main (args as dynamic) as void
             return
         end if
 
-        if isNodeEvent(msg, "jumpTo")
+        if isNodeEvent(msg, "switchUserRequested") and m.global.switchUserRequested = true
+            m.global.switchUserRequested = false
+            searchIndex.clearCurrent()
+            SignOut(false)
+            setUserColors()
+            sceneManager.callFunc("clearScenes")
+            goto app_start
+        else if isNodeEvent(msg, "jumpTo")
             onJumpToEvent(msg)
         else if isNodeEvent(msg, "closeSidePanel")
             onCloseSidePanelEvent()

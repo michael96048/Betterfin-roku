@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.14
+
+- Build 58 is version 0.9.14. Watch Later replaces the My List labels, Change User is one screen with profile pictures, and search Back returns to Home.
+
 ## 0.9.13
 
 - Build 57 is version 0.9.13. Remux seek follow-up only corrects an early landing, and Continue Watching keeps episodes whose resume position is longer than a 32-bit tick count.

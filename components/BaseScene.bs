@@ -77,8 +77,15 @@ function onKeyEvent(key as string, press as boolean) as boolean
                 end if
             end if
 
-            ' Home uses the user avatar to access options
-            if group.isSubType("Home") then return true
+            ' Home options open from the * key. The user badge opens the account menu.
+            if group.isSubType("Home")
+                panel = group.findNode("options")
+                if isValid(panel)
+                    panel.visible = true
+                    panel.findNode("panelList").setFocus(true)
+                end if
+                return true
+            end if
 
             panel = group.findNode("options")
             panel.visible = true

@@ -1013,7 +1013,7 @@ end sub
 ' createMyListRow: Creates a row displaying items from the user's personal list
 '
 sub createMyListRow()
-    sectionName = tr("My List")
+    sectionName = tr("Watch Later")
 
     if not sectionExists(sectionName)
         nextUpRow = m.top.content.CreateChild("HomeRow")
@@ -1410,7 +1410,7 @@ sub updateMyListItems()
     m.LoadMyListTask.unobserveField("content")
     m.LoadMyListTask.content = []
 
-    sectionName = tr("My List")
+    sectionName = tr("Watch Later")
 
     if not isValidAndNotEmpty(itemData)
         removeHomeSection(sectionName)

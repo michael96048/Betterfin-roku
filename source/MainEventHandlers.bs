@@ -18,6 +18,7 @@ import "pkg:/source/utils/qualityWatch.bs"
 import "pkg:/source/utils/searchIndex.bs"
 import "pkg:/source/utils/showShuffleWatch.bs"
 import "pkg:/source/utils/playbackStart.bs"
+import "pkg:/source/utils/profilePictures.bs"
 
 sub onQuickPlayEvent(msg)
     m.global.queueManager.callFunc("setForceTranscode", PlaybackMethod.PLAYNORMALLY)
@@ -1805,6 +1806,22 @@ sub onDataReturnedEvent(msg)
     selectedPopupAction = chainLookup(popupNode, "returndata.indexselected")
     selectedPopupButton = chainLookup(popupNode, "returndata.buttonselected")
 
+    if isStringEqual(selectedPopupID, "userBadge")
+        if isStringEqual(selectedPopupButton, tr("Change picture"))
+            openProfilePicturePicker(chainLookupReturn(m.global, "session.user.id", ""))
+            overhang = m.top.getScene().findNode("overhang")
+            if isValid(overhang)
+                chosen = profilePictures.chosenId(chainLookupReturn(m.global, "session.user.id", ""))
+                if isValidAndNotEmpty(chosen) and not isValidAndNotEmpty(chainLookup(m.global.session, "user.PrimaryImageTag"))
+                    overhang.currentUserProfileImage = profilePictures.packagedUri(chosen)
+                end if
+            end if
+        else if isStringEqual(selectedPopupButton, tr("Switch User"))
+            m.global.switchUserRequested = true
+        end if
+        return
+    end if
+
     if isStringEqual(selectedPopupID, "camQualityWarning")
         activeScene = m.global.sceneManager.callFunc("getActiveScene")
         if isStringEqual(selectedPopupButton, tr("Watch Now"))
@@ -2263,7 +2280,7 @@ sub processLibraryItemPopup(selectedPopupButton as string, itemID as string, par
     end if
 
     ' Add item to user's list
-    if isStringEqual(selectedPopupButton, tr("Add To My List"))
+    if isStringEqual(selectedPopupButton, tr("Save to Watch Later"))
         MainAction.addItemToMyList(itemID)
         return
     end if
@@ -2495,7 +2512,7 @@ sub processLibraryItemPopup(selectedPopupButton as string, itemID as string, par
     end if
 
     ' Remove item from user's list
-    if isStringEqual(selectedPopupButton, tr("Remove From My List"))
+    if isStringEqual(selectedPopupButton, tr("Remove from Watch Later"))
         MainAction.removeItemFromMyList(itemID)
 
         ' If we're in My List, remove item from the item grid

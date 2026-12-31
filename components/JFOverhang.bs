@@ -41,17 +41,17 @@ sub init()
 end sub
 
 sub highlightUser()
-    selectUser = m.top.findNode("overlayCurrentUserSelection")
-    if isValid(selectUser)
-        selectUser.visible = true
-    end if
+    glow = m.top.findNode("overlayCurrentUserGlow")
+    avatar = m.top.findNode("overlayCurrentUserAvatar")
+    if isValid(glow) then glow.visible = true
+    if isValid(avatar) then avatar.scale = [1.08, 1.08]
 end sub
 
 sub dehighlightUser()
-    selectUser = m.top.findNode("overlayCurrentUserSelection")
-    if isValid(selectUser)
-        selectUser.visible = false
-    end if
+    glow = m.top.findNode("overlayCurrentUserGlow")
+    avatar = m.top.findNode("overlayCurrentUserAvatar")
+    if isValid(glow) then glow.visible = false
+    if isValid(avatar) then avatar.scale = [1.0, 1.0]
 end sub
 
 sub onVisibleChange()
@@ -140,6 +140,12 @@ function onKeyEvent(key as string, press as boolean) as boolean
         end if
 
         if key = KeyCode.OK
+            m.global.sceneManager.callFunc("optionDialog", "userBadge", tr("Account"), [], [tr("Switch User"), tr("Change picture")], {})
+            dehighlightUser()
+            return true
+        end if
+
+        if false
             group = m.global.sceneManager.callFunc("getActiveScene")
             panel = group.findNode("options")
             panel.visible = true

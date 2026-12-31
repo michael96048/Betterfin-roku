@@ -1,0 +1,7 @@
+import "pkg:/source/utils/misc.bs"
+
+sub onItemContentChanged()
+    item = m.top.itemContent
+    if not isValid(item) then return
+    m.top.findNode("picture").uri = item.HDPosterUrl
+end sub

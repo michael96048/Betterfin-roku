@@ -516,7 +516,7 @@ sub loadInitialItems()
     end if
 
     if isStringEqual(m.top.mediaType, ItemType.MYLIST)
-        m.dropdownOptionGroup@.disableSearch(tr("Search is unavailable because the API does not support searching inside My List."))
+        m.dropdownOptionGroup@.disableSearch(tr("Search is unavailable because the API does not support searching inside Watch Later."))
 
         m.itemGrid.itemComponentName = "GridItemMedium"
         m.itemGrid.itemSize = "[400, 330]"
@@ -1867,7 +1867,7 @@ sub onMyListLoaded()
         dialogData.push(tr("Shuffle Play Collection"))
     end if
 
-    myListOption = isInMyListData[0] ? tr("Remove From My List") : tr("Add To My List")
+    myListOption = isInMyListData[0] ? tr("Remove from Watch Later") : tr("Save to Watch Later")
     dialogData.push(myListOption)
 
     dialogData.push(m.favoritesOptionText)

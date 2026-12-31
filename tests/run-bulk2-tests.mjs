@@ -497,8 +497,8 @@ assert(!seriesDetailsSource.includes("watchState."), "Series details route watch
 
 assert(read("manifest").includes("major_version=0"), "manifest major version is 0");
 assert(read("manifest").includes("minor_version=9"), "manifest minor version is 9");
-assert(read("manifest").includes("build_version=57"), "manifest build version is 57");
-assert(read("source/utils/globals.bs").includes('0.9.13 (57)'), "About screen displays 0.9.13 build 57");
+assert(read("manifest").includes("build_version=58"), "manifest build version is 58");
+assert(read("source/utils/globals.bs").includes('0.9.14 (58)'), "About screen displays 0.9.14 build 58");
 assert(!read("source/utils/globals.bs").includes("beta"), "About screen no longer shows a beta version");
 assert(read("settings/settings.json").includes(`"settingName": "playback.autoQuality",
             "type": "bool",
@@ -936,7 +936,7 @@ function imdbParentalGuideUrl(imdbId) {
 assert(imdbParentalGuideUrl("tt1234567") === "https://www.imdb.com/title/tt1234567/parentalguide", "Parents Guide builds the IMDb parentalguide URL");
 assert(read("source/utils/parentsGuide.bs").includes("https://www.imdb.com/title/"), "Parents Guide QR uses the full IMDb parentalguide address");
 assert(read("source/utils/parentsGuide.bs").includes("imdbParentalGuideShortUrl"), "Parents Guide shows the short IMDb address under the QR code");
-assert(read("source/utils/betterfinTrial.bs").includes('appVersion: "0.9.13"'), "trial status reports 0.9.13");
+assert(read("source/utils/betterfinTrial.bs").includes('appVersion: "0.9.14"'), "trial status reports 0.9.14");
 assert(!read("components/SearchBox.xml").includes("VoiceTextEditBox"), "Search shows the typed query in one field");
 assert(read("components/SearchBox.xml").includes("DynamicMiniKeyboard"), "Search keeps the existing mini keyboard");
 assert(read("components/SearchBox.bs").includes("textEditBox.voiceEnabled = true"), "Search keyboard text field stays voice enabled");
@@ -969,7 +969,9 @@ assert(read("components/video/VideoPlayerView.bs").includes('tr("Skip Recap")'),
 assert(read("components/video/VideoPlayerView.bs").includes('tr("Next Episode")'), "Outro segments offer Next Episode");
 assert(read("source/utils/deviceProfiles.bs").includes("listSignedInProfiles"), "Who's watching lists only device-local signed-in profiles");
 assert(!read("source/ShowScenes.bs").includes("GetPublicUsers()") || read("source/ShowScenes.bs").includes("CreateWhosWatchingGroup"), "Who's watching is available from the login flow");
-assert(read("components/profiles/WhosWatching.bs").includes("Add Profile / Sign In"), "Who's watching includes an Add Profile tile");
+assert(read("components/profiles/WhosWatching.bs").includes("Add User"), "Who's watching includes an Add User tile");
+assert(read("components/search/SearchResults.bs").includes("popScene"), "Search Back returns to the previous Betterfin screen");
+assert(read("NOTICE.md").includes("Copyright (c) Microsoft Corporation."), "third-party notices include the Fluent Emoji copyright");
 assert(read("source/utils/homeRowsConfig.bs").includes("betterfin.homeRows"), "Home row customization is persisted per user");
 assert(read("components/settings/FeedbackScreen.xml").includes("No personal information, server details, or watch history will ever be transmitted."), "feedback screen shows the required privacy notice");
 assert(read("components/settings/FeedbackScreen.bs").includes("voiceEnabled = true"), "feedback entry supports Roku voice remote input");
@@ -1108,10 +1110,6 @@ assert(applyAnimeAnimationItemFilter(mixedLibrary, ["Animation", "Anime"]).lengt
 assert(read("source/utils/genreFilters.bs").includes('options.push("Anime")'), "genre filters expose Anime as its own option");
 assert(read("components/ItemGrid/LoadItemsTask2.bs").includes("applyAnimeAnimationItemFilter"), "library loads apply the Anime versus Animation filter");
 
-function textHasQualityToken(text, token) {
-  const escaped = token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return new RegExp(`(^|[^A-Za-z0-9])${escaped}([^A-Za-z0-9]|$)`, "i").test(text);
-}
 function isLowQualityCamMovie(item) {
   if (String(item?.Type ?? item?.type ?? "").toLowerCase() !== "movie") return false;
   const tokens = ["HDCAM", "HD-CAM", "CAMRIP", "HDTS", "HD-TS", "TELESYNC", "TELECINE", "SCREENER", "DVDSCR", "BDSCR", "WEB-SCR", "WORKPRINT", "CAM", "TS", "TC", "WP", "R5"];
@@ -1122,7 +1120,17 @@ function isLowQualityCamMovie(item) {
       if (String(stream.Type ?? "").toLowerCase() === "video") parts.push(stream.DisplayTitle);
     }
   }
-  return parts.filter(Boolean).some((part) => tokens.some((token) => textHasQualityToken(part, token)));
+  const tagged = parts.filter(Boolean).some((part) => tokens.some((token) => textHasQualityToken(part, token)));
+  if (tagged) return true;
+  return (item.Tags ?? []).some((tag) => tokens.some((token) => textHasQualityToken(tag, token)));
+}
+function textHasQualityToken(text, token) {
+  const escaped = token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  if (!new RegExp(`(^|[^A-Za-z0-9])${escaped}([^A-Za-z0-9]|$)`, "i").test(text)) return false;
+  if (token === "TS" && text.toLowerCase().endsWith(".ts")) {
+    return new RegExp(`(^|[^A-Za-z0-9])${escaped}([^A-Za-z0-9]|$)`, "i").test(text.slice(0, -3));
+  }
+  return true;
 }
 assert(isLowQualityCamMovie({ Type: "Movie", Name: "Camp Rock", Path: "/movies/Camp Rock (2008)/Camp Rock.mkv" }) === false, "Camp Rock is not treated as a CAM release");
 assert(isLowQualityCamMovie({ Type: "Movie", Name: "Camera", Path: "/movies/Camera/Camera.mkv" }) === false, "Camera is not treated as a CAM release");
@@ -1131,6 +1139,10 @@ assert(isLowQualityCamMovie({ Type: "Movie", Name: "The Catch", Path: "/movies/T
 assert(isLowQualityCamMovie({ Type: "Movie", Name: "Camp Rock", Path: "/movies/Camp Rock/Camp.Rock.CAM.mkv" }) === true, "a CAM token in the media path is detected");
 assert(isLowQualityCamMovie({ Type: "Movie", MediaSources: [{ Name: "Movie.HDCAM.x264", Path: "/tmp/file.mkv" }] }) === true, "HDCAM in a media source name is detected");
 assert(isLowQualityCamMovie({ Type: "Series", Path: "/shows/Example.CAM.mkv" }) === false, "CAM detection applies only to movies");
+assert(isLowQualityCamMovie({ Type: "Movie", Name: "MacArthur", Path: "/movies/MacArthur (1977)/MacArthur.mkv" }) === false, "MacArthur Blu-ray is not treated as a CAM release");
+assert(isLowQualityCamMovie({ Type: "Movie", Name: "MacArthur", Path: "/movies/MacArthur (1977)/MacArthur.ts" }) === false, "a .ts container extension is not a telesync release");
+assert(isLowQualityCamMovie({ Type: "Episode", Name: "Door Jam", Path: "/shows/2 Stupid Dogs/Door Jam.mkv" }) === false, "TV episodes never show the CAM warning");
+assert(isLowQualityCamMovie({ Type: "Movie", Name: "Example", Path: "/movies/Example/Example.TS.mkv" }) === true, "a TS release token is detected");
 assert(read("source/utils/camQuality.bs").includes("function isLowQualityCamMovie("), "CAM detector is implemented in BrightScript");
 assert(read("source/utils/qualityWatch.bs").includes('REGISTRY_KEY = "betterfin_quality_watch"'), "quality watch list is stored under betterfin_quality_watch");
 assert(read("components/movies/MovieDetails.xml").includes("camWarningBanner"), "Movie details shows a CAM warning banner");
@@ -1170,9 +1182,9 @@ const playedUpgrade = applyFetchedMovies(
   [{ Id: "cam-1", Type: "Movie", Path: "/movies/Upgraded/Upgraded.1080p.mkv", UserData: { Played: true, LastPlayedDate: "2026-02-01" } }]
 );
 assert(playedUpgrade.pinned.length === 0 && playedUpgrade.remaining.length === 0, "a newly played upgraded movie is removed from the watch list");
-assert(read("README.md").includes("0.9.13"), "README displays 0.9.13");
-assert(read("package.json").includes('"version": "0.9.13"'), "package version is 0.9.13");
-assert(read("CHANGELOG.md").includes("## 0.9.13"), "CHANGELOG includes 0.9.13");
+assert(read("README.md").includes("0.9.14"), "README displays 0.9.14");
+assert(read("package.json").includes('"version": "0.9.14"'), "package version is 0.9.14");
+assert(read("CHANGELOG.md").includes("## 0.9.14"), "CHANGELOG includes 0.9.14");
 assert(read("settings/settings.json").includes("See your free trial status or unlock Betterfin."), "trial settings describe the trial and unlock");
 assert(!read("settings/settings.json").includes("redeem a single-use unlock code"), "trial settings no longer mention unlock codes");
 assert(read("components/ItemGrid/LoadVideoContentTask.bs").includes('intent = "beginning"') || read("source/utils/playbackStart.bs").includes('intent = "beginning"'), "playback start honors an explicit start-from-beginning request");

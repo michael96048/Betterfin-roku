@@ -11,7 +11,7 @@ namespace homeRowsConfig
             { id: "pinnedshowplaylists", title: "Pinned Playlists", visible: true },
             { id: "latestmedia", title: "Latest Media", visible: true },
             { id: "livetv", title: "Live TV", visible: true },
-            { id: "mylist", title: "My List", visible: true },
+            { id: "mylist", title: "Watch Later", visible: true },
             { id: "favorites", title: "Favorites", visible: true },
             { id: "resumeaudio", title: "Continue Listening", visible: true },
             { id: "radiostations", title: "Radio Stations", visible: true }
@@ -42,7 +42,7 @@ namespace homeRowsConfig
             rowId = LCase(row.LookupCI("id") ?? "")
             if rowId = "" or seen.DoesExist(rowId) then continue for
             title = row.LookupCI("title")
-            if not isValidAndNotEmpty(title)
+            if not isValidAndNotEmpty(title) or (rowId = "mylist" and title = "My List")
                 title = titleForId(rowId)
             end if
             visible = true

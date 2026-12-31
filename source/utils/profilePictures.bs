@@ -1,0 +1,56 @@
+' Device-local profile pictures. These are never uploaded to the server.
+import "pkg:/source/utils/config.bs"
+import "pkg:/source/utils/misc.bs"
+
+namespace profilePictures
+    function registryKey(userId as string) as string
+        return "betterfin.avatar." + userId
+    end function
+
+    function chosenId(userId as string) as string
+        if not isValidAndNotEmpty(userId) then return ""
+        saved = registry_read(registryKey(userId), userId)
+        if not isValidAndNotEmpty(saved) then return ""
+        return saved
+    end function
+
+    sub saveChoice(userId as string, pictureId as string)
+        if not isValidAndNotEmpty(userId) then return
+        registry_write(registryKey(userId), pictureId ?? "", userId)
+    end sub
+
+    function packagedUri(pictureId as string) as string
+        if not isValidAndNotEmpty(pictureId) then return ""
+        return "pkg:/images/avatars/" + pictureId + ".png"
+    end function
+
+    function catalog() as object
+        people = []
+        for i = 1 to 120
+            suffix = Right("000" + StrI(i).Trim(), 3)
+            people.push("jonna/avatar-" + suffix)
+        end for
+
+        animals = listPackaged("fluent-animals")
+        planets = listPackaged("planets")
+        return [
+            { title: "People", items: people },
+            { title: "Animals", items: animals },
+            { title: "Planets", items: planets }
+        ]
+    end function
+
+    function listPackaged(folder as string) as object
+        names = []
+        fs = CreateObject("roFileSystem")
+        listing = fs.GetDirectoryListing("pkg:/images/avatars/" + folder)
+        if not isValid(listing) then return names
+        for each name in listing
+            if Right(LCase(name), 4) = ".png"
+                names.push(folder + "/" + Left(name, Len(name) - 4))
+            end if
+        end for
+        names.Sort()
+        return names
+    end function
+end namespace

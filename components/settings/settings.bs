@@ -564,6 +564,13 @@ sub handleSettingsAction(settingName as string)
         return
     end if
 
+    if isStringEqual(settingName, "changeProfilePicture")
+        picker = CreateObject("roSGNode", "ProfilePicturePicker")
+        picker.userId = m.global.session.user.id
+        m.global.sceneManager.callFunc("pushScene", picker)
+        return
+    end if
+
     if isStringEqual(settingName, "setProfilePin")
         dialog = CreateObject("roSGNode", "StandardKeyboardDialog")
         dialog.title = tr("Set Profile PIN")

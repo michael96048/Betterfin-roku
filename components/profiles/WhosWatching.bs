@@ -1,44 +1,105 @@
 import "pkg:/source/enums/KeyCode.bs"
 import "pkg:/source/utils/deviceProfiles.bs"
 import "pkg:/source/utils/misc.bs"
+import "pkg:/source/utils/profilePictures.bs"
+import "pkg:/source/api/Image.bs"
 
 sub init()
     m.top.optionsAvailable = false
     m.top.overhangVisible = false
-    m.profileList = m.top.findNode("profileList")
+    m.profileRow = m.top.findNode("profileRow")
     m.status = m.top.findNode("status")
     m.pendingUserId = ""
-    m.profileList.setFocus(true)
+    m.removeArmedId = ""
+    m.profileRow.setFocus(true)
 end sub
+
+function serverLabelFor(profile as object, profiles as object) as string
+    username = profile.LookupCI("username") ?? profile.LookupCI("name") ?? ""
+    sameName = 0
+    for each other in profiles
+        otherName = other.LookupCI("username") ?? other.LookupCI("name") ?? ""
+        if isStringEqual(otherName, username) then sameName++
+    end for
+    if sameName < 2 then return ""
+
+    serverUrl = profile.LookupCI("serverUrl") ?? ""
+    if isValidAndNotEmpty(serverUrl)
+        host = serverUrl.Replace("https://", "").Replace("http://", "")
+        slash = Instr(1, host, "/")
+        if slash > 0 then host = Left(host, slash - 1)
+        return host
+    end if
+    return profile.LookupCI("serverId") ?? ""
+end function
+
+function imageForProfile(profile as object) as string
+    serverImage = profile.LookupCI("imageUri") ?? profile.LookupCI("ImageURL") ?? ""
+    if isValidAndNotEmpty(serverImage) then return serverImage
+
+    userId = profile.LookupCI("id") ?? ""
+    chosen = profilePictures.chosenId(userId)
+    if isValidAndNotEmpty(chosen) then return profilePictures.packagedUri(chosen)
+    return ""
+end function
 
 sub onProfilesChanged()
     content = CreateObject("roSGNode", "ContentNode")
+    row = content.createChild("ContentNode")
     profiles = m.top.profiles
+    focusIndex = 0
+    index = 0
     if isValid(profiles)
         for each profile in profiles
-            item = content.createChild("ContentNode")
-            item.title = profile.username
-            item.id = profile.id
+            item = row.createChild("ContentNode")
+            item.title = profile.LookupCI("username") ?? profile.LookupCI("name") ?? ""
+            item.id = profile.LookupCI("id") ?? ""
             item.addField("userId", "string", false)
-            item.userId = profile.id
+            item.userId = item.id
+            item.addField("serverLabel", "string", false)
+            item.serverLabel = serverLabelFor(profile, profiles)
+            item.addField("imageUri", "string", false)
+            item.imageUri = imageForProfile(profile)
+            item.addField("showRemove", "boolean", false)
+            item.showRemove = isStringEqual(m.removeArmedId, item.id)
+            if isValidAndNotEmpty(m.top.preselectUserId) and isStringEqual(item.id, m.top.preselectUserId)
+                focusIndex = index
+            end if
+            index++
         end for
     end if
 
-    addItem = content.createChild("ContentNode")
-    addItem.title = tr("Add Profile / Sign In")
-    addItem.id = "add-profile"
+    addItem = row.createChild("ContentNode")
+    addItem.title = tr("Add User")
+    addItem.id = "add-user"
     addItem.addField("userId", "string", false)
-    addItem.userId = "add-profile"
+    addItem.userId = "add-user"
+    addItem.addField("serverLabel", "string", false)
+    addItem.serverLabel = ""
+    addItem.addField("imageUri", "string", false)
+    addItem.imageUri = ""
+    addItem.addField("showRemove", "boolean", false)
+    addItem.showRemove = false
 
-    m.profileList.content = content
-    m.profileList.setFocus(true)
+    m.profileRow.content = content
+    m.profileRow.jumpToRowItem = [0, focusIndex]
+    m.profileRow.setFocus(true)
 end sub
+
+function focusedItem() as object
+    if not isValid(m.profileRow.content) then return invalid
+    row = m.profileRow.content.getChild(0)
+    if not isValid(row) then return invalid
+    focused = m.profileRow.rowItemFocused
+    if not isValid(focused) or focused.count() < 2 then return row.getChild(0)
+    return row.getChild(focused[1])
+end function
 
 sub promptPin(userId as string)
     m.pendingUserId = userId
     dialog = CreateObject("roSGNode", "StandardKeyboardDialog")
     dialog.title = tr("Enter PIN")
-    dialog.keyboardDomain = "generic"
+    dialog.keyboardDomain = "numeric"
     dialog.textEditBox.voiceEnabled = false
     dialog.buttons = [tr("OK"), tr("Cancel")]
     dialog.observeField("buttonSelected", "onPinDialogButton")
@@ -53,7 +114,7 @@ sub onPinDialogButton()
         pin = (m.pinDialog.text ?? "").Trim()
         m.pinDialog.close = true
         if deviceProfiles.verifyPin(m.pendingUserId, pin)
-            m.top.selectedUserId = m.pendingUserId
+            finishSelection(m.pendingUserId)
         else
             m.status.text = tr("That PIN is incorrect.")
         end if
@@ -64,35 +125,70 @@ end sub
 
 sub onPinDialogClosed()
     m.pinDialog = invalid
-    m.profileList.setFocus(true)
+    m.profileRow.setFocus(true)
+end sub
+
+sub finishSelection(userId as string)
+    item = focusedItem()
+    m.top.selectedUserId = userId
+    if isValid(item) then m.top.selectedUserName = item.title
 end sub
 
 sub selectFocusedProfile()
-    item = m.profileList.content.getChild(m.profileList.itemFocused)
+    item = focusedItem()
     if not isValid(item) then return
 
-    if isStringEqual(item.userId, "add-profile")
+    if isStringEqual(item.userId, "add-user")
         m.top.addProfile = true
         return
     end if
 
-    if m.top.manageMode
-        deviceProfiles.removeProfileFromDevice(item.userId)
-        refreshProfiles()
-        m.status.text = tr("Profile removed from this Roku.")
+    if isStringEqual(m.removeArmedId, item.userId)
+        m.top.removeUserId = item.userId
+        m.removeArmedId = ""
         return
     end if
 
-    if deviceProfiles.hasPin(item.userId)
+    if not m.top.serverUserMode and deviceProfiles.hasPin(item.userId)
         promptPin(item.userId)
         return
     end if
 
-    m.top.selectedUserId = item.userId
+    finishSelection(item.userId)
 end sub
 
-sub refreshProfiles()
-    m.top.profiles = deviceProfiles.listSignedInProfiles()
+sub openTileOptions()
+    item = focusedItem()
+    if not isValid(item) or isStringEqual(item.userId, "add-user") then return
+
+    buttons = [tr("Remove")]
+    if not m.top.serverUserMode and isStringEqual(item.userId, m.top.preselectUserId)
+        buttons.unshift(tr("Change picture"))
+    else if not m.top.serverUserMode
+        buttons.unshift(tr("Change picture"))
+    end if
+
+    dialog = CreateObject("roSGNode", "StandardMessageDialog")
+    dialog.title = item.title
+    dialog.buttons = buttons
+    dialog.observeField("buttonSelected", "onTileOptionSelected")
+    m.tileDialog = dialog
+    m.optionUserId = item.userId
+    m.top.getScene().dialog = dialog
+end sub
+
+sub onTileOptionSelected()
+    if not isValid(m.tileDialog) then return
+    choice = m.tileDialog.buttons[m.tileDialog.buttonSelected]
+    m.tileDialog.close = true
+    if isStringEqual(choice, tr("Change picture"))
+        m.top.changePictureUserId = m.optionUserId
+    else if isStringEqual(choice, tr("Remove"))
+        m.removeArmedId = m.optionUserId
+        onProfilesChanged()
+        m.status.text = tr("Press OK to confirm removing this profile.")
+    end if
+    m.profileRow.setFocus(true)
 end sub
 
 function onKeyEvent(key as string, press as boolean) as boolean
@@ -104,19 +200,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
     end if
 
     if key = "options"
-        item = m.profileList.content.getChild(m.profileList.itemFocused)
-        if isValid(item) and not isStringEqual(item.userId, "add-profile")
-            deviceProfiles.removeProfileFromDevice(item.userId)
-            refreshProfiles()
-            m.status.text = tr("Profile removed from this Roku.")
-        else
-            m.top.manageMode = not m.top.manageMode
-            if m.top.manageMode
-                m.status.text = tr("Manage Profiles: OK removes the focused profile from this Roku.")
-            else
-                m.status.text = ""
-            end if
-        end if
+        openTileOptions()
         return true
     end if
 

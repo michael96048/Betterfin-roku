@@ -257,12 +257,15 @@ end function
 
 function CreateWhosWatchingGroup() as string
     group = CreateObject("roSGNode", "WhosWatching")
+    group.preselectUserId = get_setting("active_user", "")
     group.profiles = deviceProfiles.listSignedInProfiles()
     m.global.sceneManager.callFunc("pushScene", group)
 
     port = CreateObject("roMessagePort")
     group.observeField("selectedUserId", port)
     group.observeField("addProfile", port)
+    group.observeField("removeUserId", port)
+    group.observeField("changePictureUserId", port)
     group.observeField("backPressed", port)
 
     while true
@@ -277,6 +280,19 @@ function CreateWhosWatchingGroup() as string
                 m.global.sceneManager.callFunc("popScene")
                 return "addProfile"
             end if
+            if msg.getField() = "removeUserId" and isValidAndNotEmpty(group.removeUserId)
+                returnValue = show_dialog(tr("Remove this profile from this Roku?"), [tr("Yes"), tr("No, Cancel")], 1)
+                if returnValue = 0
+                    deviceProfiles.removeProfileFromDevice(group.removeUserId)
+                    group.profiles = deviceProfiles.listSignedInProfiles()
+                end if
+                group.removeUserId = ""
+            end if
+            if msg.getField() = "changePictureUserId" and isValidAndNotEmpty(group.changePictureUserId)
+                openProfilePicturePicker(group.changePictureUserId)
+                group.changePictureUserId = ""
+                group.profiles = deviceProfiles.listSignedInProfiles()
+            end if
             if msg.getField() = "backPressed"
                 return "backPressed"
             end if
@@ -285,6 +301,29 @@ function CreateWhosWatchingGroup() as string
 
     return "backPressed"
 end function
+
+sub openProfilePicturePicker(userId as string)
+    picker = CreateObject("roSGNode", "ProfilePicturePicker")
+    picker.userId = userId
+    m.global.sceneManager.callFunc("pushScene", picker)
+    port = CreateObject("roMessagePort")
+    picker.observeField("pictureChosen", port)
+    picker.observeField("backPressed", port)
+    while true
+        msg = wait(0, port)
+        active = m.global.sceneManager.callFunc("getActiveScene")
+        if not isValid(active) or not active.isSubType("ProfilePicturePicker")
+            return
+        end if
+        if type(msg) = "roSGNodeEvent" and (msg.getField() = "pictureChosen" or msg.getField() = "backPressed")
+            active = m.global.sceneManager.callFunc("getActiveScene")
+            if isValid(active) and active.isSubType("ProfilePicturePicker")
+                m.global.sceneManager.callFunc("popScene")
+            end if
+            return
+        end if
+    end while
+end sub
 
 sub ServerVersionCheck(systemVersion as string)
     meetsRequirements = serverVersionMeetsMinimumRequirements(systemVersion, minimumServerVersion)
@@ -486,23 +525,25 @@ function CreateServerGroup() as string
 end function
 
 function CreateUserSelectGroup(users = [])
-    group = CreateObject("roSGNode", "UserSelect")
+    group = CreateObject("roSGNode", "WhosWatching")
+    group.serverUserMode = true
+    profileTiles = []
+    for each user in users
+        profileTiles.push({
+            id: user.id,
+            username: user.name,
+            name: user.name,
+            imageUri: user.ImageURL ?? "",
+            serverUrl: "",
+            serverId: ""
+        })
+    end for
+    group.profiles = profileTiles
     m.global.sceneManager.callFunc("pushScene", group)
     port = CreateObject("roMessagePort")
-
-    userIgnoreListSetting = get_setting("userIgnoreList", "[]")
-    userIgnoreList = ParseJson(userIgnoreListSetting)
-
-    group.hiddenUserList = userIgnoreList
-    group.itemContent = users
-    group.findNode("userRow").observeField("userSelected", port)
-    group.observeField("forgetUser", port)
-    group.observeField("hideUser", port)
-    group.observeField("showUser", port)
-
-    manualLoginButton = group.findNode("manualLogin")
-    manualLoginButton.observeField("selected", port)
-
+    group.observeField("selectedUserName", port)
+    group.observeField("addProfile", port)
+    group.observeField("removeUserId", port)
     group.observeField("backPressed", port)
 
     while true
@@ -512,6 +553,28 @@ function CreateUserSelectGroup(users = [])
             return -1
         else if isNodeEvent(msg, "backPressed")
             return "backPressed"
+        else if type(msg) = "roSGNodeEvent" and msg.getField() = "selectedUserName" and isValidAndNotEmpty(group.selectedUserName)
+            return group.selectedUserName
+        else if type(msg) = "roSGNodeEvent" and msg.getField() = "addProfile" and group.addProfile = true
+            session.user.Update("id", "")
+            return ""
+        else if type(msg) = "roSGNodeEvent" and msg.getField() = "removeUserId" and isValidAndNotEmpty(group.removeUserId)
+            returnValue = show_dialog(tr("Remove this user from the list?"), [tr("Yes"), tr("No, Cancel")], 1)
+            if returnValue = 0
+                forgetUserID = group.removeUserId
+                remaining = []
+                for each user in users
+                    if not isStringEqual(user.id, forgetUserID) then remaining.push(user)
+                end for
+                users = remaining
+                profileTiles = []
+                for each user in users
+                    profileTiles.push({ id: user.id, username: user.name, name: user.name, imageUri: user.ImageURL ?? "", serverUrl: "", serverId: "" })
+                end for
+                group.profiles = profileTiles
+                registry_delete("token", forgetUserID)
+            end if
+            group.removeUserId = ""
         else if type(msg) = "roSGNodeEvent" and msg.getField() = "forgetUser"
             returnValue = show_dialog(tr("Are you sure you want to forget this user?"), [tr("Yes"), tr("No, Cancel")], 1)
             if returnValue = 0
