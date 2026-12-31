@@ -277,6 +277,8 @@ sub LoadItems_AddVideoContent(video as object, mediaSourceId as dynamic, audio_s
     playbackPosition = playbackStartTicks(intent, savedTicks, shuffleActive)
     playStartSeconds = int(playbackPosition / 10000000)
     itemType = chainLookupReturn(currentItem, "type", chainLookupReturn(meta, "json.Type", ""))
+    video.startIntent = intent
+    video.playStartSeconds = playStartSeconds
     print "[bf-start] item="; video.id; " type="; itemType; " intent="; intent; " savedTicks="; savedTicks; " playStart="; playStartSeconds; " shuffle="; shuffleActive
 
     ' PlayStart requires the time to be in seconds
@@ -378,6 +380,11 @@ sub LoadItems_AddVideoContent(video as object, mediaSourceId as dynamic, audio_s
     if video.directPlaySupported or (attemptDirectPlaySetting and not m.top.mustTranscode and not meta.live)
         video.isTranscoded = false
         addVideoContentURL(video, mediaSourceId, audio_stream_idx)
+        ' The direct stream URL has no file extension, so name the container for the player.
+        if video.container = "mkv" or video.container = "mp4"
+            video.content.streamFormat = video.container
+        end if
+        print "[bf-start] item="; video.id; " streamFormat="; video.content.streamFormat; " container="; video.container; " mode=directplay playStart="; video.content.PlayStart
         setCertificateAuthority(video.content)
         video.content = authRequest(video.content)
         return
@@ -416,6 +423,8 @@ sub LoadItems_AddVideoContent(video as object, mediaSourceId as dynamic, audio_s
     video.transcodeReasons = getTranscodeReasons(m.playbackInfo.MediaSources[0].TranscodingUrl)
     video.content.url = buildURL(m.playbackInfo.MediaSources[0].TranscodingUrl)
     video.isTranscoded = true
+    video.content.streamFormat = "hls"
+    print "[bf-start] item="; video.id; " streamFormat="; video.content.streamFormat; " container="; video.container; " mode=transcode playStart="; video.content.PlayStart
 
     setCertificateAuthority(video.content)
     video.content = authRequest(video.content)

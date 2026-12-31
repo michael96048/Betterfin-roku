@@ -19,6 +19,7 @@ import "pkg:/source/enums/VideoControl.bs"
 import "pkg:/source/utils/config.bs"
 import "pkg:/source/utils/misc.bs"
 import "pkg:/source/utils/showShuffleWatch.bs"
+import "pkg:/source/utils/playbackStart.bs"
 
 const REPLAY_RETRIES = 3
 const BUFFERING_LOGO_RIGHT_PADDING = 30
@@ -138,6 +139,11 @@ sub init()
     m.playbackTimer.observeField("fire", "ReportPlayback")
     m.bufferPercentage = 0 ' Track whether content is being loaded
     m.playReported = false
+    m.contentSetCount = 0
+    m.resumeIntent = "default"
+    m.resumeStartSeconds = 0
+    m.correctiveSeekDone = false
+    m.correctiveSeekPending = false
     m.bufferCheckTimer.duration = 30
     m.playbackRetries = 0 ' Track retry attempts for buffering failures
     m.autoQualityStalls = 0
@@ -946,9 +952,19 @@ sub onVideoContentLoaded()
     m.playbackTestComplete = videoContent[0].content.live
 
     m.top.content = videoContent[0].content
+    m.contentSetCount = m.contentSetCount + 1
     playStartSeconds = 0
     if isValid(m.top.content) and isValid(m.top.content.PlayStart) then playStartSeconds = m.top.content.PlayStart
-    print "[bf-start] item="; m.top.id; " type=content playStart="; playStartSeconds; " shuffle="; showShuffleWatch.isActive()
+    m.resumeStartSeconds = playStartSeconds
+    m.resumeIntent = chainLookupReturn(videoContent[0], "startIntent", "default")
+    m.correctiveSeekDone = false
+    m.correctiveSeekPending = false
+    streamFormat = ""
+    if isValid(m.top.content) and isValid(m.top.content.streamFormat) then streamFormat = m.top.content.streamFormat
+    container = chainLookupReturn(videoContent[0], "container", "")
+    mode = "directplay"
+    if videoContent[0].isTranscoded = true then mode = "transcode"
+    print "[bf-start] item="; m.top.id; " type=content playStart="; playStartSeconds; " shuffle="; showShuffleWatch.isActive(); " streamFormat="; streamFormat; " container="; container; " mode="; mode; " contentSets="; m.contentSetCount
     configureFavoriteChannelButton(videoContent[0])
     ' Build enriched Now Playing metadata for Roku Voice "what's playing" command
     itemData = m.global.queueManager.callFunc("getCurrentItem")
@@ -1494,6 +1510,15 @@ end sub
 
 ' When Video Player state changes
 sub onPositionChanged()
+    if m.correctiveSeekPending = true and m.playReported = false and isValid(m.top.position) and m.top.position >= (m.resumeStartSeconds - 5)
+        m.correctiveSeekPending = false
+        if isStringEqual(m.top.state, MediaPlaybackState.PLAYING)
+            ReportPlayback("start")
+            m.playReported = true
+            recordShowShufflePlayback()
+            createOSDMediaSegmentMarkers()
+        end if
+    end if
     if not m.playbackTestComplete
         if m.attemptDirectPlaySetting
             if not m.isTranscoded
@@ -1706,28 +1731,40 @@ sub onState(msg)
         end if
 
         if m.playReported = false
-            if showShuffleWatch.isActive()
-                resumeSeconds = showShuffleWatch.localResumeSeconds(m.top.id)
-#if printReg
-                print "shuffle resume seconds="; resumeSeconds; " isActive=true"
-#end if
-                if resumeSeconds > 0
-                    m.top.seek = resumeSeconds
-                else
-                    m.top.seek = 0
+            if needsCorrectiveResumeSeek(m.resumeIntent, m.resumeStartSeconds, m.top.position, showShuffleWatch.isActive(), m.correctiveSeekDone)
+                print "[bf-start] corrective seek item="; m.top.id; " from="; m.top.position; " to="; m.resumeStartSeconds
+                m.correctiveSeekDone = true
+                m.correctiveSeekPending = true
+                m.top.seek = m.resumeStartSeconds
+            else
+                if m.correctiveSeekPending = true and isValid(m.top.position) and m.top.position >= (m.resumeStartSeconds - 5)
+                    m.correctiveSeekPending = false
                 end if
-                showShuffleWatch.recordStarted(m.top.id, m.top.showID)
-                m.showShuffleSnapshotTask = CreateObject("roSGNode", "ShowShuffleStopTask")
-                if isValid(m.showShuffleSnapshotTask)
-                    m.showShuffleSnapshotTask.action = "snapshot"
-                    m.showShuffleSnapshotTask.itemId = m.top.id
-                    m.showShuffleSnapshotTask.control = "RUN"
+                if m.correctiveSeekPending <> true
+                    if showShuffleWatch.isActive()
+                        resumeSeconds = showShuffleWatch.localResumeSeconds(m.top.id)
+#if printReg
+                        print "shuffle resume seconds="; resumeSeconds; " isActive=true"
+#end if
+                        if resumeSeconds > 0
+                            m.top.seek = resumeSeconds
+                        else
+                            m.top.seek = 0
+                        end if
+                        showShuffleWatch.recordStarted(m.top.id, m.top.showID)
+                        m.showShuffleSnapshotTask = CreateObject("roSGNode", "ShowShuffleStopTask")
+                        if isValid(m.showShuffleSnapshotTask)
+                            m.showShuffleSnapshotTask.action = "snapshot"
+                            m.showShuffleSnapshotTask.itemId = m.top.id
+                            m.showShuffleSnapshotTask.control = "RUN"
+                        end if
+                    end if
+                    ReportPlayback("start")
+                    m.playReported = true
+                    recordShowShufflePlayback()
+                    createOSDMediaSegmentMarkers()
                 end if
             end if
-            ReportPlayback("start")
-            m.playReported = true
-            recordShowShufflePlayback()
-            createOSDMediaSegmentMarkers()
         else
             ReportPlayback()
         end if
@@ -1754,9 +1791,10 @@ sub onState(msg)
         ReportPlayback()
     else if isStringEqual(m.top.state, MediaPlaybackState.STOPPED)
         m.playbackTimer.control = "stop"
-        if m.playReported
+        if m.playReported or m.correctiveSeekPending = true
             ReportPlayback("stop")
             m.playReported = false
+            m.correctiveSeekPending = false
         end if
         stopAutoQualityBufferWatch()
         if m.autoQualityReloading = true
@@ -2063,6 +2101,20 @@ sub reportShowShuffleStop()
 end sub
 
 sub ReportPlayback(state = "update" as string)
+    if m.correctiveSeekPending = true
+        stillBeforeResume = not isValid(m.top.position) or m.top.position < (m.resumeStartSeconds - 5)
+        if stillBeforeResume
+            if not inArray(["stop", "finished"], state) then return
+            ' Keep the saved resume point if playback stops before the corrective seek lands.
+            paramsPosition = m.resumeStartSeconds
+        else
+            m.correctiveSeekPending = false
+            paramsPosition = invalid
+        end if
+    else
+        paramsPosition = invalid
+    end if
+
     if showShuffleWatch.isActive()
         if inArray(["stop", "finished"], state)
             reportShowShuffleStop()
@@ -2070,12 +2122,16 @@ sub ReportPlayback(state = "update" as string)
         return
     end if
 
-    if m.top.position = invalid then return
+    if m.top.position = invalid and not isValid(paramsPosition) then return
+
+    reportedSeconds = m.top.position
+    if isValid(paramsPosition) then reportedSeconds = paramsPosition
+    if not isValid(reportedSeconds) then return
 
     params = {
         "ItemId": m.top.id,
         "PlaySessionId": m.top.PlaySessionId,
-        "PositionTicks": int(m.top.position) * 10000000&, 'Ensure a LongInteger is used
+        "PositionTicks": int(reportedSeconds) * 10000000&, 'Ensure a LongInteger is used
         "IsPaused": isStringEqual(m.top.state, MediaPlaybackState.PAUSED)
     }
     if isValid(m.top.content) and isValid(m.top.content.live) and m.top.content.live

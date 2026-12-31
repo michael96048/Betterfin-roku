@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.9
+
+- Build 53 is version 0.9.9. Episode Resume seeks to the saved position when a DirectPlay stream ignores PlayStart.
+
 ## 0.9.8
 
 - Build 52 is version 0.9.8. Episode Resume starts at the saved position, Play from beginning starts at zero, and Show-Shuffle restores the previous watch state.

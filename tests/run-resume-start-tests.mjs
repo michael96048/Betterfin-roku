@@ -36,6 +36,18 @@ assert(restored.LastPlayedDate === snapshot.lastPlayedDate, "unfinished Show-Shu
 const finished = restoreBody(snapshot, true);
 assert(finished.Played === true && finished.PlaybackPositionTicks === 0, "a finished Show-Shuffle episode is marked played");
 
+function needsCorrectiveResumeSeek(intent, savedStartSeconds, positionSeconds, shuffleActive, alreadyCorrected) {
+  if (alreadyCorrected || shuffleActive) return false;
+  if (intent !== "resume") return false;
+  if (savedStartSeconds <= 5) return false;
+  return positionSeconds < savedStartSeconds - 5;
+}
+assert(needsCorrectiveResumeSeek("resume", 300, 0, false, false) === true, "resume seeks when DirectPlay starts near zero");
+assert(needsCorrectiveResumeSeek("resume", 300, 300, false, false) === false, "resume does not seek again when playback already started at the saved position");
+assert(needsCorrectiveResumeSeek("beginning", 300, 0, false, false) === false, "Play from beginning does not corrective-seek");
+assert(needsCorrectiveResumeSeek("resume", 300, 0, true, false) === false, "Show-Shuffle does not corrective-seek to the server position");
+assert(needsCorrectiveResumeSeek("resume", 300, 0, false, true) === false, "the corrective seek runs only once");
+
 function isActive(showShufflePlayback) {
   return showShufflePlayback === true;
 }
