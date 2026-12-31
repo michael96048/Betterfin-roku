@@ -1,0 +1,43 @@
+import "pkg:/source/utils/misc.bs"
+
+' Chooses the playback start position from an explicit intent.
+' beginning always starts at 0. resume and default use saved ticks when present.
+function playbackStartTicks(intent as string, savedTicks as dynamic, shuffleActive as boolean) as longinteger
+    if shuffleActive then return 0
+    if intent = "beginning" then return 0
+    if isValid(savedTicks) and isNumber(savedTicks) and savedTicks > 0
+        return savedTicks
+    end if
+    return 0
+end function
+
+function playbackStartIntent(item as object) as string
+    if not isValid(item) then return "default"
+    intent = ""
+    if isValid(item.startIntent) then intent = LCase(item.startIntent)
+    if intent = "" and isValid(item.json) and isValid(item.json.startIntent)
+        intent = LCase(item.json.startIntent)
+    end if
+    if intent = "beginning" or intent = "resume" then return intent
+    return "default"
+end function
+
+function playbackSavedTicks(item as object, meta as object) as longinteger
+    ticks = chainLookupReturn(item, "json.UserData.PlaybackPositionTicks", invalid)
+    if not isValid(ticks) then ticks = chainLookupReturn(item, "UserData.PlaybackPositionTicks", invalid)
+    if (not isValid(ticks) or ticks <= 0) and isValid(meta)
+        ticks = chainLookupReturn(meta, "json.UserData.PlaybackPositionTicks", 0)
+    end if
+    if not isValid(ticks) or not isNumber(ticks) or ticks < 0 then return 0
+    return ticks
+end function
+
+sub setPlaybackStartIntent(item as object, intent as string)
+    if not isValid(item) then return
+    if type(item) = "roSGNode"
+        if item.startIntent = invalid
+            item.addFields({ startIntent: intent })
+        end if
+    end if
+    item.startIntent = intent
+end sub

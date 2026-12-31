@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.8
+
+- Build 52 is version 0.9.8. Episode Resume starts at the saved position, Play from beginning starts at zero, and Show-Shuffle restores the previous watch state.
+
 ## 0.9.7
 
 - Build 51 is version 0.9.7. Resume continues from the saved position, and the trial setting no longer mentions unlock codes.

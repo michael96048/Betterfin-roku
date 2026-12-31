@@ -33,6 +33,7 @@ sub init()
     m.spinnerPercentTimer = m.top.findNode("spinnerPercentTimer")
     m.spinnerPercentTimer.observeField("fire", "onPercentTick")
 
+    m.top.observeField("seek", "onPlaybackSeek")
     m.top.observeField("availableAudioTracks", "onAvailableAudioTracksChanged")
     m.top.observeField("availableSubtitleTracks", "onAvailableSubtitleTracksChanged")
 
@@ -73,6 +74,14 @@ sub init()
         m.LoadMetaDataTask.mustTranscode = true
     end if
     m.LoadMetaDataTask.control = TaskControl.RUN
+    if showShuffleWatch.isActive()
+        m.showShuffleSnapshotTask = CreateObject("roSGNode", "ShowShuffleStopTask")
+        if isValid(m.showShuffleSnapshotTask)
+            m.showShuffleSnapshotTask.action = "snapshot"
+            m.showShuffleSnapshotTask.itemId = m.top.id
+            m.showShuffleSnapshotTask.control = "RUN"
+        end if
+    end if
 
     m.PreloadTrickplayImagesTask = CreateObject("roSGNode", "PreloadTrickplayImagesTask")
     m.PreloadTrickplayImagesTask.videoID = currentItem.id
@@ -901,6 +910,10 @@ sub showPlaybackErrorDialog(errorMessage as string)
     m.top.getScene().dialog = dialog
 end sub
 
+sub onPlaybackSeek()
+    print "[bf-start] seek item="; m.top.id; " seek="; m.top.seek; " shuffle="; showShuffleWatch.isActive()
+end sub
+
 sub onVideoContentLoaded()
     m.LoadMetaDataTask.unobserveField("content")
     m.LoadMetaDataTask.control = TaskControl.STOP
@@ -933,6 +946,9 @@ sub onVideoContentLoaded()
     m.playbackTestComplete = videoContent[0].content.live
 
     m.top.content = videoContent[0].content
+    playStartSeconds = 0
+    if isValid(m.top.content) and isValid(m.top.content.PlayStart) then playStartSeconds = m.top.content.PlayStart
+    print "[bf-start] item="; m.top.id; " type=content playStart="; playStartSeconds; " shuffle="; showShuffleWatch.isActive()
     configureFavoriteChannelButton(videoContent[0])
     ' Build enriched Now Playing metadata for Roku Voice "what's playing" command
     itemData = m.global.queueManager.callFunc("getCurrentItem")

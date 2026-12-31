@@ -11,6 +11,7 @@ import "pkg:/source/enums/ItemType.bs"
 import "pkg:/source/utils/clientPrefs.bs"
 import "pkg:/source/utils/config.bs"
 import "pkg:/source/utils/misc.bs"
+import "pkg:/source/utils/playbackStart.bs"
 import "pkg:/source/utils/showShuffleHistory.bs"
 
 namespace showPlaylists
@@ -380,6 +381,7 @@ namespace showPlaylists
         queue = []
         for each episode in spread
             episode.startingPoint = 0
+            setPlaybackStartIntent(episode, "beginning")
             queue.push(episode)
             if queue.count() >= MAX_QUEUE_EPISODES then exit for
         end for
@@ -544,6 +546,7 @@ namespace showPlaylists
             decks[pick] = deck
             if isValid(episode)
                 episode.startingPoint = 0
+                setPlaybackStartIntent(episode, "beginning")
                 queue.push(episode)
                 lastSeries = pick
                 emptyPasses = 0

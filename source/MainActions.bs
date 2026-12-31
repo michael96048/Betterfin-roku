@@ -12,6 +12,7 @@ import "pkg:/source/utils/trailers.bs"
 import "pkg:/source/utils/parentsGuide.bs"
 import "pkg:/source/utils/camQuality.bs"
 import "pkg:/source/utils/qualityWatch.bs"
+import "pkg:/source/utils/playbackStart.bs"
 
 namespace MainAction
     sub onPlayButtonClicked(activeScene as object)
@@ -20,7 +21,7 @@ namespace MainAction
         ' Use selected audio stream if set by user before playback
         activeScene.itemContent.selectedAudioStreamIndex = chainLookup(activeScene, "selectedAudioStreamIndex") ?? 0
         activeScene.itemContent.startingPoint = 0
-        setResumeFromSaved(activeScene.itemContent, false)
+        setPlaybackStartIntent(activeScene.itemContent, "beginning")
         playItem(activeScene.itemContent, { method: "push", bypassNextPreferredAudioTrackIndexReset: true })
     end sub
 
@@ -31,7 +32,7 @@ namespace MainAction
         resumeTicks = chainLookupReturn(activeScene, "itemContent.json.UserData.PlaybackPositionTicks", 0)
         if not isNumber(resumeTicks) or resumeTicks < 0 then resumeTicks = 0
         activeScene.itemContent.startingPoint = resumeTicks
-        setResumeFromSaved(activeScene.itemContent, true)
+        setPlaybackStartIntent(activeScene.itemContent, "resume")
         playItem(activeScene.itemContent, { method: "push", bypassNextPreferredAudioTrackIndexReset: true })
     end sub
 
@@ -120,6 +121,7 @@ namespace MainAction
         end if
 
         trailerNode.startingPoint = 0
+        setPlaybackStartIntent(trailerNode, "beginning")
         playItem(trailerNode, { method: "set", bypassNextPreferredAudioTrackIndexReset: true, skipJumpPrompt: true })
     end sub
 
@@ -365,6 +367,7 @@ namespace MainAction
 
         if chainLookupReturn(m.global, "showShufflePlayback", false)
             item.startingPoint = 0
+            setPlaybackStartIntent(item, "beginning")
         end if
 
         if not chainLookupReturn(params, "skipJumpPrompt", false)

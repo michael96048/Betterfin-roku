@@ -1,6 +1,7 @@
 ' All of the Quick Play logic seperated by media type
 import "pkg:/source/utils/showPlaylists.bs"
 import "pkg:/source/utils/showShuffleWatch.bs"
+import "pkg:/source/utils/playbackStart.bs"
 
 namespace quickplay
 
@@ -34,11 +35,11 @@ namespace quickplay
         end if
         itemNode.selectedAudioStreamIndex = audio_stream_idx
 
-        playbackPosition = 0
-        if isValid(itemNode.json.userdata) and isValid(itemNode.json.userdata.PlaybackPositionTicks)
-            playbackPosition = itemNode.json.userdata.PlaybackPositionTicks
-        end if
+        playbackPosition = playbackSavedTicks(itemNode, invalid)
         itemNode.startingPoint = playbackPosition
+        if playbackPosition > 0
+            setPlaybackStartIntent(itemNode, "resume")
+        end if
 
         m.global.queueManager.callFunc("push", itemNode)
     end sub
@@ -215,9 +216,9 @@ namespace quickplay
                 end for
 
                 ' play the resumable episode
-                if isValid(data.Items[nextEpisodeIndex].UserData) and isValid(data.Items[nextEpisodeIndex].UserData.PlaybackPositionTicks)
-                    data.Items[nextEpisodeIndex].startingPoint = data.Items[nextEpisodeIndex].userdata.PlaybackPositionTicks
-                end if
+                resumeTicks = playbackSavedTicks(data.Items[nextEpisodeIndex], invalid)
+                data.Items[nextEpisodeIndex].startingPoint = resumeTicks
+                if resumeTicks > 0 then setPlaybackStartIntent(data.Items[nextEpisodeIndex], "resume")
                 m.global.queueManager.callFunc("push", data.Items[nextEpisodeIndex])
                 return
             end if
@@ -277,9 +278,9 @@ namespace quickplay
 
             if isValid(data) and isValidAndNotEmpty(data.Items)
                 ' play the resumable episode
-                if isValid(data.Items[0].UserData) and isValid(data.Items[0].UserData.PlaybackPositionTicks)
-                    data.Items[0].startingPoint = data.Items[0].userdata.PlaybackPositionTicks
-                end if
+                resumeTicks = playbackSavedTicks(data.Items[0], invalid)
+                data.Items[0].startingPoint = resumeTicks
+                if resumeTicks > 0 then setPlaybackStartIntent(data.Items[0], "resume")
                 m.global.queueManager.callFunc("push", data.Items[0])
                 return
             end if
@@ -435,6 +436,7 @@ namespace quickplay
                         firstUnwatchedEpisodeIndex = isValid(item.IndexNumber) ? item.IndexNumber - 1 : 0
                         if isValid(item.UserData.PlaybackPositionTicks)
                             item.startingPoint = item.UserData.PlaybackPositionTicks
+                            if item.startingPoint > 0 then setPlaybackStartIntent(item, "resume")
                         end if
                         exit for
                     end if
@@ -446,6 +448,7 @@ namespace quickplay
                 for i = firstUnwatchedEpisodeIndex to unwatchedData.Items.count() - 1
                     if i <> firstUnwatchedEpisodeIndex
                         unwatchedData.Items[i].startingPoint = 0
+                        setPlaybackStartIntent(unwatchedData.Items[i], "beginning")
                     end if
                     m.global.queueManager.callFunc("push", unwatchedData.Items[i])
                 end for
@@ -457,6 +460,7 @@ namespace quickplay
                         ticks = chainLookupReturn(item, "UserData.PlaybackPositionTicks", 0)
                         if isNumber(ticks) and ticks > 0
                             item.startingPoint = ticks
+                            setPlaybackStartIntent(item, "resume")
                             resumeEpisode = item
                             exit for
                         end if

@@ -11,6 +11,7 @@ import "pkg:/source/enums/SubtitleSelection.bs"
 import "pkg:/source/utils/config.bs"
 import "pkg:/source/utils/deviceCapabilities.bs"
 import "pkg:/source/utils/misc.bs"
+import "pkg:/source/utils/playbackStart.bs"
 
 sub init()
     m.top.filter = "All"
@@ -25,7 +26,8 @@ sub loadItems()
     ' Only show preroll once per queue
     if m.global.queueManager.callFunc("isPrerollActive")
         ' Prerolls not allowed if we're resuming video
-        if m.global.queueManager.callFunc("getCurrentItem").startingPoint = 0
+        prerollItem = m.global.queueManager.callFunc("getCurrentItem")
+        if playbackStartIntent(prerollItem) <> "resume" and playbackSavedTicks(prerollItem, invalid) = 0
             preRoll = GetIntroVideos(m.top.itemId)
             if isValid(preRoll) and preRoll.TotalRecordCount > 0 and isValid(preRoll.items[0])
                 ' If an error is thrown in the Intros plugin, instead of passing the error they pass the entire rick roll music video.
@@ -268,42 +270,17 @@ sub LoadItems_AddVideoContent(video as object, mediaSourceId as dynamic, audio_s
         end if
     end if
 
-    playbackPosition = 0!
     currentItem = m.global.queueManager.callFunc("getCurrentItem")
     shuffleActive = chainLookupReturn(m.global, "showShufflePlayback", false) = true
-    savedTicks = chainLookupReturn(currentItem, "json.UserData.PlaybackPositionTicks", 0)
-    if not isNumber(savedTicks) or savedTicks < 0 then savedTicks = 0
-    if savedTicks = 0
-        savedTicks = chainLookupReturn(meta, "json.UserData.PlaybackPositionTicks", 0)
-        if not isNumber(savedTicks) or savedTicks < 0 then savedTicks = 0
-    end if
-
-    startPoint = invalid
-    resumeFromSaved = false
-    if isValid(currentItem)
-        if isValid(currentItem.startingPoint) then startPoint = currentItem.startingPoint
-        if currentItem.resumeFromSaved = true then resumeFromSaved = true
-    end if
-
-    if shuffleActive
-        ' Show-Shuffle keeps its own local resume and must not use the server position.
-        playbackPosition = 0
-    else if isValid(startPoint) and startPoint > 0
-        playbackPosition = startPoint
-    else if resumeFromSaved and savedTicks > 0
-        playbackPosition = savedTicks
-    else if isValid(startPoint) and startPoint < 0 and savedTicks > 0
-        playbackPosition = savedTicks
-    else if (not isValid(startPoint) or startPoint = 0) and not resumeFromSaved
-        playbackPosition = 0
-    end if
-
-#if printReg
-    print "PlayStart startingPoint="; startPoint; " resumeFromSaved="; resumeFromSaved; " shuffle="; shuffleActive; " ticks="; playbackPosition
-#end if
+    intent = playbackStartIntent(currentItem)
+    savedTicks = playbackSavedTicks(currentItem, meta)
+    playbackPosition = playbackStartTicks(intent, savedTicks, shuffleActive)
+    playStartSeconds = int(playbackPosition / 10000000)
+    itemType = chainLookupReturn(currentItem, "type", chainLookupReturn(meta, "json.Type", ""))
+    print "[bf-start] item="; video.id; " type="; itemType; " intent="; intent; " savedTicks="; savedTicks; " playStart="; playStartSeconds; " shuffle="; shuffleActive
 
     ' PlayStart requires the time to be in seconds
-    video.content.PlayStart = int(playbackPosition / 10000000)
+    video.content.PlayStart = playStartSeconds
 
     if not isValid(mediaSourceId) then mediaSourceId = video.id
     if meta.live then mediaSourceId = ""
@@ -636,6 +613,7 @@ sub addNextEpisodesToQueue(showID, additionalPartsCount as integer, queueLimit a
     if isValid(data) and data.Items.Count() > 1
         for i = 1 to data.Items.Count() - 1
             data.Items[i].startingPoint = 0
+            setPlaybackStartIntent(data.Items[i], "beginning")
             m.global.queueManager.callFunc("push", data.Items[i])
         end for
     end if

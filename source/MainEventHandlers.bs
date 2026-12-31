@@ -17,6 +17,7 @@ import "pkg:/source/utils/camQuality.bs"
 import "pkg:/source/utils/qualityWatch.bs"
 import "pkg:/source/utils/searchIndex.bs"
 import "pkg:/source/utils/showShuffleWatch.bs"
+import "pkg:/source/utils/playbackStart.bs"
 
 sub onQuickPlayEvent(msg)
     m.global.queueManager.callFunc("setForceTranscode", PlaybackMethod.PLAYNORMALLY)
@@ -1077,6 +1078,7 @@ sub onPlaySeasonFromStartEvent(msg)
     m.global.queueManager.callFunc("clear")
     for each item in listOfEpisodes.items
         item.startingPoint = 0
+        setPlaybackStartIntent(item, "beginning")
     end for
 
     m.global.queueManager.callFunc("set", listOfEpisodes.items)
@@ -2039,7 +2041,7 @@ sub processPlaybackPopup(selectedPopupAction as integer, selectedItem as object)
         resumeTicks = chainLookupReturn(selectedItem[0], "json.UserData.PlaybackPositionTicks", 0)
         if not isNumber(resumeTicks) or resumeTicks < 0 then resumeTicks = 0
         selectedItem[0].startingPoint = resumeTicks
-        MainAction.setResumeFromSaved(selectedItem[0], true)
+        setPlaybackStartIntent(selectedItem[0], "resume")
         MainAction.playItem(selectedItem[0], { method: "push", bypassNextPreferredAudioTrackIndexReset: true })
         return
     end if
@@ -2047,7 +2049,7 @@ sub processPlaybackPopup(selectedPopupAction as integer, selectedItem as object)
     'Start Over from beginning selected, set position to 0
     if selectedPopupAction = ResumePopupAction.STARTOVER
         selectedItem[0].startingPoint = 0
-        MainAction.setResumeFromSaved(selectedItem[0], false)
+        setPlaybackStartIntent(selectedItem[0], "beginning")
         MainAction.playItem(selectedItem[0], { method: "push", bypassNextPreferredAudioTrackIndexReset: true })
         return
     end if

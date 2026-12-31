@@ -177,13 +177,14 @@ namespace showShuffleWatch
         return {}
     end function
 
-    sub saveWatchSnapshot(episodeId as string, played as boolean, playCount as integer, lastPlayedDate as string)
+    sub saveWatchSnapshot(episodeId as string, played as boolean, playCount as integer, lastPlayedDate as string, playbackPositionTicks = 0 as longinteger)
         if not isValidAndNotEmpty(episodeId) then return
         snapshots = loadSnapshots()
         snapshots[LCase(episodeId)] = {
             played: played,
             playCount: playCount,
-            lastPlayedDate: lastPlayedDate
+            lastPlayedDate: lastPlayedDate,
+            playbackPositionTicks: playbackPositionTicks
         }
         set_user_setting(SNAPSHOT_KEY, FormatJson(snapshots))
     end sub
