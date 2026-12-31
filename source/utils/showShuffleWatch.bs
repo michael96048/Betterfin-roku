@@ -95,7 +95,7 @@ namespace showShuffleWatch
         return chainLookupReturn(item, "json.SeriesId", "")
     end function
 
-    function resumeTicks(item as object) as integer
+    function resumeTicks(item as object) as longinteger
         ticks = chainLookupReturn(item, "UserData.PlaybackPositionTicks", invalid)
         if not isValid(ticks)
             ticks = chainLookupReturn(item, "json.UserData.PlaybackPositionTicks", 0)
@@ -106,15 +106,22 @@ namespace showShuffleWatch
 
     function shouldHideFromContinueWatching(item as object) as boolean
         episodeId = lookupItemId(item)
-        if startedFromShuffle(episodeId) then return true
+        ticks = resumeTicks(item)
+        if startedFromShuffle(episodeId)
+            snapshot = watchSnapshot(episodeId)
+            if isValid(snapshot) and isValid(snapshot.playbackPositionTicks)
+                return ticks = snapshot.playbackPositionTicks
+            end if
+            return ticks <= 0
+        end if
 
         seriesId = itemSeriesId(item)
         if seriesId = "" then return false
         if not seriesTouchedByShuffle(seriesId) then return false
 
         ' Hide Next Up that appeared only because a shuffle episode was marked played.
-        ' A later normal play clears the series marker.
-        if resumeTicks(item) <= 0 then return true
+        ' A later normal play clears the series marker. Any real resume position stays visible.
+        if ticks <= 0 then return true
         return false
     end function
 

@@ -18,12 +18,13 @@ function remuxStartTicks(savedTicks as longinteger) as longinteger
     return savedTicks - backoffTicks
 end function
 
-' A remux seek can restart earlier than requested. Follow up once if the settled position is more than 3 seconds off.
-function needsRemuxSeekFollowUp(isTranscoded as boolean, requestedSeconds as dynamic, positionSeconds as dynamic, alreadyFollowed as boolean) as boolean
-    if not isTranscoded or alreadyFollowed then return false
+' Correct only an early remux landing. A position at or after the target is left alone, including normal playback after a correct seek.
+function needsRemuxSeekFollowUp(serverHls as boolean, requestedSeconds as dynamic, positionSeconds as dynamic, alreadyFollowed as boolean) as boolean
+    if not serverHls or alreadyFollowed then return false
     if not isValid(requestedSeconds) or not isNumber(requestedSeconds) or requestedSeconds <= 0 then return false
-    if not isValid(positionSeconds) or not isNumber(positionSeconds) or positionSeconds <= 1 then return false
-    return Abs(positionSeconds - requestedSeconds) > 3
+    if not isValid(positionSeconds) or not isNumber(positionSeconds) then return false
+    if positionSeconds >= requestedSeconds then return false
+    return positionSeconds < (requestedSeconds - 3)
 end function
 
 function playbackStartIntent(item as object) as string

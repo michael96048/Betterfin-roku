@@ -497,8 +497,8 @@ assert(!seriesDetailsSource.includes("watchState."), "Series details route watch
 
 assert(read("manifest").includes("major_version=0"), "manifest major version is 0");
 assert(read("manifest").includes("minor_version=9"), "manifest minor version is 9");
-assert(read("manifest").includes("build_version=56"), "manifest build version is 56");
-assert(read("source/utils/globals.bs").includes('0.9.12 (56)'), "About screen displays 0.9.12 build 56");
+assert(read("manifest").includes("build_version=57"), "manifest build version is 57");
+assert(read("source/utils/globals.bs").includes('0.9.13 (57)'), "About screen displays 0.9.13 build 57");
 assert(!read("source/utils/globals.bs").includes("beta"), "About screen no longer shows a beta version");
 assert(read("settings/settings.json").includes(`"settingName": "playback.autoQuality",
             "type": "bool",
@@ -936,7 +936,7 @@ function imdbParentalGuideUrl(imdbId) {
 assert(imdbParentalGuideUrl("tt1234567") === "https://www.imdb.com/title/tt1234567/parentalguide", "Parents Guide builds the IMDb parentalguide URL");
 assert(read("source/utils/parentsGuide.bs").includes("https://www.imdb.com/title/"), "Parents Guide QR uses the full IMDb parentalguide address");
 assert(read("source/utils/parentsGuide.bs").includes("imdbParentalGuideShortUrl"), "Parents Guide shows the short IMDb address under the QR code");
-assert(read("source/utils/betterfinTrial.bs").includes('appVersion: "0.9.12"'), "trial status reports 0.9.12");
+assert(read("source/utils/betterfinTrial.bs").includes('appVersion: "0.9.13"'), "trial status reports 0.9.13");
 assert(!read("components/SearchBox.xml").includes("VoiceTextEditBox"), "Search shows the typed query in one field");
 assert(read("components/SearchBox.xml").includes("DynamicMiniKeyboard"), "Search keeps the existing mini keyboard");
 assert(read("components/SearchBox.bs").includes("textEditBox.voiceEnabled = true"), "Search keyboard text field stays voice enabled");
@@ -1170,9 +1170,9 @@ const playedUpgrade = applyFetchedMovies(
   [{ Id: "cam-1", Type: "Movie", Path: "/movies/Upgraded/Upgraded.1080p.mkv", UserData: { Played: true, LastPlayedDate: "2026-02-01" } }]
 );
 assert(playedUpgrade.pinned.length === 0 && playedUpgrade.remaining.length === 0, "a newly played upgraded movie is removed from the watch list");
-assert(read("README.md").includes("0.9.12"), "README displays 0.9.12");
-assert(read("package.json").includes('"version": "0.9.12"'), "package version is 0.9.12");
-assert(read("CHANGELOG.md").includes("## 0.9.12"), "CHANGELOG includes 0.9.12");
+assert(read("README.md").includes("0.9.13"), "README displays 0.9.13");
+assert(read("package.json").includes('"version": "0.9.13"'), "package version is 0.9.13");
+assert(read("CHANGELOG.md").includes("## 0.9.13"), "CHANGELOG includes 0.9.13");
 assert(read("settings/settings.json").includes("See your free trial status or unlock Betterfin."), "trial settings describe the trial and unlock");
 assert(!read("settings/settings.json").includes("redeem a single-use unlock code"), "trial settings no longer mention unlock codes");
 assert(read("components/ItemGrid/LoadVideoContentTask.bs").includes('intent = "beginning"') || read("source/utils/playbackStart.bs").includes('intent = "beginning"'), "playback start honors an explicit start-from-beginning request");
@@ -1502,6 +1502,8 @@ assert(read("components/data/ShowShuffleStopTask.bs").includes("MarkPlayed"), "a
 assert(read("components/video/VideoPlayerView.bs").includes("showShuffleWatch.isActive()"), "Show-Shuffle skips periodic server progress reports");
 assert(!read("components/video/VideoPlayerView.bs").includes("m.global.showShufflePlayback = false"), "stopping one shuffle episode does not end the shuffle session");
 assert(read("components/home/LoadItemsTask.bs").includes("showShuffleWatch.filterContinueWatching"), "Continue Watching filters titles started from shuffle");
+assert(read("source/utils/showShuffleWatch.bs").includes("function resumeTicks(item as object) as longinteger"), "Continue Watching resume ticks use LongInteger");
+assert(read("components/video/VideoPlayerView.bs").includes("m.serverHlsStream"), "seek follow-up is gated on a server HLS stream");
 assert(read("source/utils/showPlaylists.bs").includes("UserData.LastPlayedDate"), "the 30-day shuffle avoid rule can use a played date");
 
 function utcInstantEndsWithZ(iso) {

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.13
+
+- Build 57 is version 0.9.13. Remux seek follow-up only corrects an early landing, and Continue Watching keeps episodes whose resume position is longer than a 32-bit tick count.
+
 ## 0.9.12
 
 - Build 56 is version 0.9.12. Movie details restore artwork after playback, and a remux seek that settles early is corrected once.

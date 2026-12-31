@@ -40,10 +40,10 @@ function leftPad(base as string, fill as string, length as integer) as string
 end function
 
 function ticksToHuman(ticks as longinteger) as string
-    totalSeconds = int(ticks / 10000000)
+    totalSeconds = ticks / 10000000&
     hours = stri(int(totalSeconds / 3600)).trim()
     minutes = stri(int((totalSeconds - (val(hours) * 3600)) / 60)).trim()
-    seconds = stri(totalSeconds - (val(hours) * 3600) - (val(minutes) * 60)).trim()
+    seconds = stri(int(totalSeconds - (val(hours) * 3600) - (val(minutes) * 60))).trim()
     if val(hours) > 0 and val(minutes) < 10 then minutes = "0" + minutes
     if val(seconds) < 10 then seconds = "0" + seconds
     r = ""
@@ -53,10 +53,10 @@ function ticksToHuman(ticks as longinteger) as string
 end function
 
 function ticksToAudioGuide(ticks as longinteger) as string
-    totalSeconds = int(ticks / 10000000)
+    totalSeconds = ticks / 10000000&
     hours = stri(int(totalSeconds / 3600)).trim()
     minutes = stri(int((totalSeconds - (val(hours) * 3600)) / 60)).trim()
-    seconds = stri(totalSeconds - (val(hours) * 3600) - (val(minutes) * 60)).trim()
+    seconds = stri(int(totalSeconds - (val(hours) * 3600) - (val(minutes) * 60))).trim()
 
     if val(hours) > 0 and val(minutes) < 10 then minutes = "0" + minutes
     if val(seconds) < 10 then seconds = "0" + seconds

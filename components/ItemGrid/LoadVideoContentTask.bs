@@ -275,7 +275,7 @@ sub LoadItems_AddVideoContent(video as object, mediaSourceId as dynamic, audio_s
     intent = playbackStartIntent(currentItem)
     savedTicks = playbackSavedTicks(currentItem, meta)
     playbackPosition = playbackStartTicks(intent, savedTicks, shuffleActive)
-    playStartSeconds = int(playbackPosition / 10000000)
+    playStartSeconds = playbackPosition / 10000000&
     itemType = chainLookupReturn(currentItem, "type", chainLookupReturn(meta, "json.Type", ""))
     video.startIntent = intent
     video.playStartSeconds = playStartSeconds

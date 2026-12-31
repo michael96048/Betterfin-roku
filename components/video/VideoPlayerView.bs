@@ -153,6 +153,7 @@ sub init()
     m.seekSettleTimer.observeField("fire", "onSeekSettleTimer")
     m.seekFollowUpUsed = false
     m.seekFollowUpInProgress = false
+    m.serverHlsStream = false
     m.resumeCheckTimer = m.top.findNode("resumeCheckTimer")
     m.resumeCheckTimer.observeField("fire", "onResumeCheckTimer")
     m.bufferCheckTimer.duration = 30
@@ -956,14 +957,21 @@ end sub
 sub onSeekSettleTimer()
     positionAfter = 0
     if isValid(m.top.position) then positionAfter = m.top.position
-    print "[bf-seek] requested="; m.seekLogRequested; " position_after_5s="; positionAfter; " reload="; m.seekLogReload
+    print "[bf-seek] requested="; m.seekLogRequested; " position_after_5s="; positionAfter; " reload="; m.seekLogReload; " state="; m.top.state; " hls="; m.serverHlsStream
     m.seekInProgress = false
-    if not isStringEqual(m.top.state, MediaPlaybackState.PLAYING) then return
-    if needsRemuxSeekFollowUp(m.isTranscoded = true, m.seekLogRequested, positionAfter, m.seekFollowUpUsed = true)
-        print "[bf-seek] follow-up requested="; m.seekLogRequested; " from="; positionAfter
+    paused = isStringEqual(m.top.state, MediaPlaybackState.PAUSED)
+    playing = isStringEqual(m.top.state, MediaPlaybackState.PLAYING)
+    if not paused and not playing
+        print "[bf-seek] follow-up skipped reason=state"
+        return
+    end if
+    if needsRemuxSeekFollowUp(m.serverHlsStream = true, m.seekLogRequested, positionAfter, m.seekFollowUpUsed = true)
+        print "[bf-seek] follow-up requested="; m.seekLogRequested; " from="; positionAfter; " reason=early"
         m.seekFollowUpUsed = true
         m.seekFollowUpInProgress = true
         m.top.seek = m.seekLogRequested
+    else
+        print "[bf-seek] follow-up skipped reason=not-early-or-not-hls"
     end if
 end sub
 
@@ -1024,6 +1032,10 @@ sub onVideoContentLoaded()
     if isValid(m.top.content) and isValid(m.top.content.PlayStart) then playStartSeconds = m.top.content.PlayStart
     m.resumeStartSeconds = playStartSeconds
     m.resumeIntent = chainLookupReturn(videoContent[0], "startIntent", "default")
+    m.serverHlsStream = videoContent[0].mkvRemuxed = true
+    streamUrl = ""
+    if isValid(m.top.content) and isValid(m.top.content.url) then streamUrl = LCase(m.top.content.url)
+    if Instr(1, streamUrl, ".m3u8") > 0 then m.serverHlsStream = true
     m.correctiveSeekDone = false
     m.correctiveSeekPending = false
     streamFormat = ""

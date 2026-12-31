@@ -347,7 +347,6 @@ sub onDeepLinkingEvent(args)
     startLoadingSpinner()
     m.global.queueManager.callFunc("clear") ' empty queue/playlist
     m.global.queueManager.callFunc("resetShuffle") ' turn shuffle off
-    showShuffleWatch.noteNormalPlayback(args.contentId, "")
 
     mediaType = LCase(args.mediaType)
     if mediaType = "shortformvideo" or mediaType = "tvspecial"
@@ -359,6 +358,7 @@ sub onDeepLinkingEvent(args)
         stopLoadingSpinner()
         return
     end if
+    showShuffleWatch.noteNormalPlayback(args.contentId, itemJson.LookupCI("SeriesId") ?? "")
 
     if inArray([ItemType.EPISODE, ItemType.RECORDING, ItemType.MOVIE, ItemType.VIDEO], mediaType)
         quickplay.video({
