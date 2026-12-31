@@ -30,12 +30,14 @@ sub setConstants()
 end sub
 
 function betterfinDisplayVersion() as string
-    label = "0.9.0 (39)"
+    label = "0.9.0 (40)"
     stampPath = "pkg:/source/static/buildStamp.json"
     fs = CreateObject("roFileSystem")
-    if not fs.Exists(stampPath) then return label
+    if isValid(fs) and not fs.Exists(stampPath) then return label
 
-    parsed = ParseJson(ReadAsciiFile(stampPath))
+    raw = ReadAsciiFile(stampPath)
+    if not isValid(raw) then return label
+    parsed = ParseJson(raw)
     if not isValid(parsed) or not isValidAndNotEmpty(parsed.label) then return label
     return label + " - Built " + parsed.label
 end function

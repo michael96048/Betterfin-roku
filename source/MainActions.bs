@@ -166,6 +166,7 @@ namespace MainAction
     sub onParentsGuideButtonClicked(activeScene as object)
         itemJson = chainLookup(activeScene, "itemContent.json")
         group = CreateObject("roSGNode", "ParentsGuideScreen")
+        if not isValid(group) then return
         group.itemJson = itemJson
         m.global.sceneManager.callFunc("pushScene", group)
     end sub

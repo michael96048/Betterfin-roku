@@ -19,9 +19,11 @@ sub init()
     m.nextWatch = m.top.findNode("nextWatch")
     m.titleGlow = m.top.findNode("titleGlow")
     watchFont = CreateObject("roSGNode", "Font")
-    watchFont.uri = "font:SystemFontFile"
-    watchFont.size = 22
-    m.nextWatch.font = watchFont
+    if isValid(watchFont)
+        watchFont.uri = "font:SystemFontFile"
+        watchFont.size = 22
+        m.nextWatch.font = watchFont
+    end if
     m.loopAnimation = m.top.findNode("loopAnimation")
     m.loopInterp = m.top.findNode("loopInterp")
     m.widthInterp = m.top.findNode("widthInterp")
@@ -50,12 +52,14 @@ sub buildPools()
     titleLayer = m.top.findNode("titleLayer")
     for i = 0 to 11
         label = CreateObject("roSGNode", "Label")
+        if not isValid(label) then continue for
         label.color = "0x8AA4B8FF"
         label.visible = false
         titleLayer.appendChild(label)
         m.titlePool.push(label)
 
         reflection = CreateObject("roSGNode", "Poster")
+        if not isValid(reflection) then continue for
         reflection.uri = "pkg:/images/screensaver/title-smudge.png"
         reflection.visible = false
         titleLayer.appendChild(reflection)
@@ -65,6 +69,7 @@ sub buildPools()
     wakeLayer = m.top.findNode("wakeLayer")
     for i = 0 to 9
         wake = CreateObject("roSGNode", "Poster")
+        if not isValid(wake) then continue for
         wake.uri = "pkg:/images/screensaver/wake.png"
         wake.visible = false
         wakeLayer.appendChild(wake)
@@ -74,6 +79,7 @@ sub buildPools()
     ringLayer = m.top.findNode("ringLayer")
     for i = 0 to 2
         ring = CreateObject("roSGNode", "Poster")
+        if not isValid(ring) then continue for
         ring.uri = "pkg:/images/screensaver/ring.png"
         ring.visible = false
         ringLayer.appendChild(ring)
@@ -83,6 +89,7 @@ sub buildPools()
     glowLayer = m.top.findNode("glowLayer")
     for i = 0 to 7
         glow = CreateObject("roSGNode", "Label")
+        if not isValid(glow) then continue for
         glow.color = "0x2AA0FFFF"
         glow.visible = false
         glowLayer.appendChild(glow)
@@ -305,7 +312,7 @@ sub playLoop()
     if rate <= 0 then rate = 0.75
     m.loopAnimation.duration = (m.layout.durationMs / 1000.0) / rate
     m.loopStartedAt = CreateObject("roTimespan")
-    m.loopStartedAt.Mark()
+    if isValid(m.loopStartedAt) then m.loopStartedAt.Mark()
     m.fin.visible = true
     m.finReflection.visible = true
     m.finRipple.visible = true
@@ -443,9 +450,11 @@ sub renderTitles()
             label.color = titleColor(title.cy)
             label.visible = true
             titleFont = CreateObject("roSGNode", "Font")
-            titleFont.uri = "font:SystemFontFile"
-            titleFont.size = title.size
-            label.font = titleFont
+            if isValid(titleFont)
+                titleFont.uri = "font:SystemFontFile"
+                titleFont.size = title.size
+                label.font = titleFont
+            end if
             reflection.width = title.width * 0.85
             reflection.height = 16
             reflection.translation = [title.cx - reflection.width / 2, title.y + title.height + 1]
@@ -565,9 +574,11 @@ sub renderHighlight()
                 m.titlePool[i].opacity = titleOpacity(slot.y)
                 m.titlePool[i].color = titleColor(slot.y)
                 titleFont = CreateObject("roSGNode", "Font")
-                titleFont.uri = "font:SystemFontFile"
-                titleFont.size = slot.fontSize
-                m.titlePool[i].font = titleFont
+                if isValid(titleFont)
+                    titleFont.uri = "font:SystemFontFile"
+                    titleFont.size = slot.fontSize
+                    m.titlePool[i].font = titleFont
+                end if
             end if
         end for
         return
@@ -582,9 +593,11 @@ sub renderHighlight()
             m.titlePool[i].opacity = 1
             m.titlePool[i].color = "0xFFFFFFFF"
             titleFont = CreateObject("roSGNode", "Font")
-            titleFont.uri = "font:SystemFontFile"
-            titleFont.size = grown
-            m.titlePool[i].font = titleFont
+            if isValid(titleFont)
+                titleFont.uri = "font:SystemFontFile"
+                titleFont.size = grown
+                m.titlePool[i].font = titleFont
+            end if
             m.titlePool[i].translation = [grownX, grownY]
         else if m.titlePool[i].visible
             slot = m.layout.slots[i]
@@ -595,12 +608,14 @@ sub renderHighlight()
 
     offsets = [[-2, 0], [2, 0], [0, -2], [0, 2], [-2, -2], [2, -2], [-2, 2], [2, 2]]
     glowFont = CreateObject("roSGNode", "Font")
-    glowFont.uri = "font:SystemFontFile"
-    glowFont.size = grown
+    if isValid(glowFont)
+        glowFont.uri = "font:SystemFontFile"
+        glowFont.size = grown
+    end if
     for i = 0 to m.glowPool.count() - 1
         glow = m.glowPool[i]
         glow.text = title.text
-        glow.font = glowFont
+        if isValid(glowFont) then glow.font = glowFont
         glow.opacity = 0.16
         glow.translation = [grownX + offsets[i][0], grownY + offsets[i][1]]
         glow.visible = true

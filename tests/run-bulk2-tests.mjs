@@ -497,8 +497,8 @@ assert(!seriesDetailsSource.includes("watchState."), "Series details route watch
 
 assert(read("manifest").includes("major_version=0"), "manifest major version is 0");
 assert(read("manifest").includes("minor_version=9"), "manifest minor version is 9");
-assert(read("manifest").includes("build_version=39"), "manifest build version is 39");
-assert(read("source/utils/globals.bs").includes('0.9.0 (39)'), "About screen displays 0.9.0 build 39");
+assert(read("manifest").includes("build_version=40"), "manifest build version is 40");
+assert(read("source/utils/globals.bs").includes('0.9.0 (40)'), "About screen displays 0.9.0 build 40");
 assert(!read("source/utils/globals.bs").includes("beta"), "About screen no longer shows a beta version");
 assert(read("settings/settings.json").includes(`"settingName": "playback.autoQuality",
             "type": "bool",
@@ -1431,7 +1431,12 @@ assert(!read("source/api/Items.bs").includes("m.top.requestId"), "search cancell
 assert(read("components/search/SearchResults.bs").includes("results.requestId <> m.searchRequestId"), "search ignores stale results from an older query");
 assert(read("source/utils/searchIndex.bs").includes("cachefs:/"), "title cache prefers cachefs");
 assert(read("source/utils/searchIndex.bs").includes('return "tmp:/"'), "title cache falls back to tmp");
-assert(!read("source/utils/searchIndex.bs").includes('CreateObject("roFileSystem")'), "title cache does not create roFileSystem");
+assert(read("source/utils/searchIndex.bs").includes("if not isValid(fs) then return \"\""), "title cache skips a file read when roFileSystem is unavailable");
+assert(read("source/utils/searchIndex.bs").includes("if not fs.Exists(path) then return \"\""), "title cache checks that the cache file exists before reading");
+assert(read("source/utils/searchIndex.bs").includes("function loadFromDisk()"), "search tasks load the title cache from disk");
+assert(!read("source/Main.bs").includes('CreateObject(universalControlName)'), "Main does not create the universal control event type");
+assert(!read("source/Main.bs").includes("m.universalControl"), "Main does not keep a universal control object");
+assert(read("components/BaseScene.bs").includes("if press then noteSharkFinActivity()"), "scene key events reset the idle overlay timer");
 assert(read("components/home/Home.bs").includes("Search cache sync skipped"), "Home keeps running if the search cache fails");
 assert(!read("source/utils/searchIndex.bs").includes("registry_write"), "title cache is not stored in the registry");
 assert(read("source/utils/searchIndex.bs").includes("PAGE_SIZE = 1500"), "full title sync uses large pages");
@@ -1484,7 +1489,7 @@ assert(hideShuffleContinueWatching({ Id: "ep-2", SeriesId: "s1", UserData: { Pla
 assert(!hideShuffleContinueWatching({ Id: "ep-3", SeriesId: "s2", UserData: { PlaybackPositionTicks: 800 } }, new Set(["ep-1"]), new Set(["s1"])), "a normally played episode stays in Continue Watching");
 
 assert(read("source/utils/searchIndex.bs").includes("entryId = item.LookupCI"), "title cache does not reuse the itemId function name for a local value");
-assert(read("source/utils/searchIndex.bs").includes("ReadAsciiFile(path)"), "title cache reads the cache file without roFileSystem");
+assert(read("source/utils/searchIndex.bs").includes("ReadAsciiFile(path)"), "title cache reads the cache file after the existence check");
 assert(read("source/utils/searchIndex.bs").includes('return StrI(stamp.GetYear())'), "incremental sync builds a UTC timestamp ending in Z");
 assert(read("source/utils/searchMatch.bs").includes("function searchOneEditMatch("), "search accepts one wrong, missing, or swapped letter");
 assert(read("components/WhatsNewDialog.bs").includes("m.global.app.displayVersion"), "What's New shows the build stamp");
@@ -1493,6 +1498,7 @@ assert(read("source/static/whatsNew/0.1.32.json").includes("0.1.0-beta.17"), "Wh
 assert(read("source/static/whatsNew/0.9.38.json").includes("0.9.0 (release candidate 1)"), "What's New includes the 0.9.0 release candidate notes");
 assert(read("source/static/whatsNew/0.9.38.json").includes("Detailed guide not available"), "What's New explains the Parents Guide fallback");
 assert(read("source/static/whatsNew/0.9.39.json").includes("build 39"), "What's New includes the build 39 Home crash fix");
+assert(read("source/static/whatsNew/0.9.40.json").includes("build 40"), "What's New includes the build 40 startup fix");
 
 function searchOneEditMatch(query, title) {
   const compact = (value) => String(value ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "");

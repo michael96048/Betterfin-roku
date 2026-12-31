@@ -223,7 +223,11 @@ namespace searchIndex
     function readTextIfExists(path as string) as string
         if path = "" then return ""
         if Left(path, 5) <> "tmp:/" and Left(path, 9) <> "cachefs:/" then return ""
-        ' ReadAsciiFile does not need roFileSystem, which is unavailable on the render thread.
+        ' Disk reads run on a Task thread. roFileSystem is invalid on the render thread,
+        ' and a missing cache file must not call ReadAsciiFile.
+        fs = CreateObject("roFileSystem")
+        if not isValid(fs) then return ""
+        if not fs.Exists(path) then return ""
         raw = ReadAsciiFile(path)
         if not isValid(raw) then return ""
         return raw
@@ -319,6 +323,19 @@ namespace searchIndex
         if isValid(m.global)
             cached = m.global.searchIndex
             if isValid(cached) and cached.scope = scope and isValid(cached.ids)
+                return cached
+            end if
+        end if
+        ' Render-thread callers only see the in-memory index. Task threads load the file.
+        return emptyIndex()
+    end function
+
+    function loadFromDisk() as object
+        scope = scopeKey()
+        if scope = "" then return emptyIndex()
+        if isValid(m.global)
+            cached = m.global.searchIndex
+            if isValid(cached) and cached.scope = scope and isValid(cached.ids) and cached.ids.count() > 0
                 return cached
             end if
         end if
@@ -457,7 +474,7 @@ namespace searchIndex
     function localMatches(query as string) as object
         matches = []
         if Len(query.Trim()) < MIN_QUERY_LENGTH then return matches
-        index = current()
+        index = loadFromDisk()
         if not isValid(index) or not isValid(index.ids) then return matches
 
         scored = []
@@ -642,7 +659,7 @@ namespace searchIndex
         if syncCancelled(generation) then return false
 
         existing = readFileIndex(scope)
-        memory = current()
+        memory = loadFromDisk()
         if isValid(memory) and memory.scope = scope and memory.ids.count() > existing.ids.count()
             existing = memory
         end if
@@ -742,11 +759,13 @@ namespace searchIndex
             lastCheck = m.global.searchIndexLastCheck
         end if
         index = current()
-        needsFull = index.lastSyncSeconds <= 0 or index.ids.count() = 0
+        needsFull = not isValid(index) or not isValid(index.ids) or index.ids.count() = 0
         if reason = "home" and not needsFull and lastCheck > 0 and (nowSeconds - lastCheck) < HOME_SYNC_SECONDS
             return
         end if
-        startSync(needsFull)
+        ' The task reads the cache file and chooses a full or incremental sync.
+        ' Do not force a full sync here: the render thread has not loaded the file.
+        startSync(false)
     end sub
 
     sub rebuild()

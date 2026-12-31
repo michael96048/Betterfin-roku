@@ -1699,9 +1699,11 @@ sub onState(msg)
                 end if
                 showShuffleWatch.recordStarted(m.top.id, m.top.showID)
                 m.showShuffleSnapshotTask = CreateObject("roSGNode", "ShowShuffleStopTask")
-                m.showShuffleSnapshotTask.action = "snapshot"
-                m.showShuffleSnapshotTask.itemId = m.top.id
-                m.showShuffleSnapshotTask.control = "RUN"
+                if isValid(m.showShuffleSnapshotTask)
+                    m.showShuffleSnapshotTask.action = "snapshot"
+                    m.showShuffleSnapshotTask.itemId = m.top.id
+                    m.showShuffleSnapshotTask.control = "RUN"
+                end if
             end if
             ReportPlayback("start")
             m.playReported = true
@@ -2032,11 +2034,13 @@ sub reportShowShuffleStop()
 
     ' Never leave a server resume position from Show-Shuffle playback.
     m.showShuffleStopTask = CreateObject("roSGNode", "ShowShuffleStopTask")
-    m.showShuffleStopTask.action = "stop"
-    m.showShuffleStopTask.itemId = m.top.id
-    m.showShuffleStopTask.seriesId = m.top.showID
-    m.showShuffleStopTask.markPlayed = finished
-    m.showShuffleStopTask.control = "RUN"
+    if isValid(m.showShuffleStopTask)
+        m.showShuffleStopTask.action = "stop"
+        m.showShuffleStopTask.itemId = m.top.id
+        m.showShuffleStopTask.seriesId = m.top.showID
+        m.showShuffleStopTask.markPlayed = finished
+        m.showShuffleStopTask.control = "RUN"
+    end if
 end sub
 
 sub ReportPlayback(state = "update" as string)

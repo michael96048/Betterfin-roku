@@ -416,6 +416,7 @@ namespace showPlaylists
         lastPlayed = chainLookupReturn(episode, "UserData.LastPlayedDate", "")
         if not isValidAndNotEmpty(lastPlayed) then return 0
         playedAt = CreateObject("roDateTime")
+        if not isValid(playedAt) then return 0
         playedAt.FromISO8601String(lastPlayed)
         playedSeconds = playedAt.AsSeconds()
         if playedSeconds > 0 then return playedSeconds

@@ -58,6 +58,7 @@ sub renderGuide()
     y = 0
     for each category in categories
         row = CreateObject("roSGNode", "Group")
+        if not isValid(row) then continue for
         background = row.CreateChild("Rectangle")
         background.width = 1200
         background.height = 112
