@@ -190,9 +190,9 @@ assert(read("components/screensaver/SharkFinOverlay.bs").includes('m.timer.contr
 assert(!overlay.includes("lunge"), "eating motion is removed");
 assert(!read("manifest").toLowerCase().includes("screensaver"), "manifest does not declare a system screensaver");
 assert(overlay.includes("return true"), "the dismiss key does not fall through");
-assert(read("source/static/whatsNew/0.1.37.json").includes("fin"), "What's New mentions the fin overlay");
-assert(read("source/utils/globals.bs").includes("v0.1.0-beta.17 (37)"), "About screen displays build 37");
-assert(read("manifest").includes("build_version=37"), "manifest build version is 37");
+assert(read("source/static/whatsNew/0.9.38.json").includes("Parents Guide"), "What's New mentions the Parents Guide screen");
+assert(read("source/utils/globals.bs").includes("0.9.0 (38)"), "About screen displays build 38");
+assert(read("manifest").includes("build_version=38"), "manifest build version is 38");
 assert(read("components/screensaver/SharkFinOverlay.bs").includes("drawHeight * fin.width / fin.height * narrow"), "narrowing changes fin width and leaves height to depth");
 assert(read("components/screensaver/SharkFinOverlay.bs").includes("prevFacing"), "the fin holds one mirror until the narrowest turn sample");
 assert(read("components/screensaver/SharkFinOverlay.xml").includes("finCenterInterp"), "mirroring stays centered on the single fin sprite");

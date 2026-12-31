@@ -495,8 +495,11 @@ const seriesDetailsSource = read("components/tvshows/TVSeriesDetails.bs");
 assert(!movieDetailsSource.includes("watchState."), "Movie details route watch-state actions through Main");
 assert(!seriesDetailsSource.includes("watchState."), "Series details route watch-state actions through Main");
 
-assert(read("manifest").includes("build_version=37"), "manifest build version is 37");
-assert(read("source/utils/globals.bs").includes('v0.1.0-beta.17 (37)'), "About screen displays v0.1.0-beta.17 build 37");
+assert(read("manifest").includes("major_version=0"), "manifest major version is 0");
+assert(read("manifest").includes("minor_version=9"), "manifest minor version is 9");
+assert(read("manifest").includes("build_version=38"), "manifest build version is 38");
+assert(read("source/utils/globals.bs").includes('0.9.0 (38)'), "About screen displays 0.9.0 build 38");
+assert(!read("source/utils/globals.bs").includes("beta"), "About screen no longer shows a beta version");
 assert(read("settings/settings.json").includes(`"settingName": "playback.autoQuality",
             "type": "bool",
             "default": "true"`), "Auto Quality defaults to enabled");
@@ -830,7 +833,9 @@ for (let i = 0; i < 5000; i += 1) {
 assert(Object.values(firstPickCounts).every((count) => count > 700), "each of 5 shows, including recently played ones, keeps roughly equal first-slot odds");
 assert(read("source/utils/showPlaylists.bs").includes("[ShowShuffle] eligible pools:"), "Shuffle Shows logs eligible pool sizes and the first pick");
 assert(read("source/utils/showPlaylists.bs").includes("UserData.Played"), "played episodes with a missing LastPlayedDate still enter the cooldown fallback");
-assert(read("package.json").includes("zip -9 -r ../../betterfin-roku.zip . -x '*.map'"), "sideload packaging uses max compression and omits source maps");
+assert(read("scripts/package-channel.mjs").includes("betterfin-${major}.${minor}.0-roku-${build}.zip"), "sideload zip name starts with the version");
+assert(read("scripts/package-channel.mjs").includes('"-9"'), "sideload packaging uses max compression");
+assert(read("scripts/package-channel.mjs").includes("*.map"), "sideload packaging omits source maps");
 assert(read("source/static/whatsNew/0.1.10.json").includes("0.1.0-beta.1"), "What's New includes the beta.1 notes");
 assert(read("source/static/whatsNew/0.1.11.json").includes("0.1.0-beta.2"), "What's New includes the beta.2 notes");
 assert(read("source/static/whatsNew/0.1.12.json").includes("0.1.0-beta.3"), "What's New includes the beta.3 notes");
@@ -855,6 +860,21 @@ assert(read("source/utils/parentsGuide.bs").includes("imdb.com/title/"), "Parent
 assert(read("source/utils/parentsGuide.bs").includes("/parentalguide"), "Parents Guide links to the IMDb parentalguide page");
 assert(!read("source/utils/parentsGuide.bs").toLowerCase().includes("http://") && !read("source/MainActions.bs").includes("parentalguide.com"), "Parents Guide does not scrape IMDb or call a third-party guide API");
 assert(read("source/MainActions.bs").includes("onParentsGuideButtonClicked"), "Parents Guide opens from the details button");
+assert(read("source/MainActions.bs").includes('CreateObject("roSGNode", "ParentsGuideScreen")'), "Parents Guide opens a full in-app screen");
+assert(read("components/movies/ParentsGuideScreen.bs").includes("KeyCode.BACK"), "Parents Guide closes with Back");
+assert(read("components/movies/ParentsGuideScreen.xml").includes("clippingRect"), "Parents Guide content can scroll");
+assert(read("source/utils/parentsGuide.bs").includes("Sex & Nudity"), "Parents Guide includes Sex and Nudity");
+assert(read("source/utils/parentsGuide.bs").includes("Violence & Gore"), "Parents Guide includes Violence and Gore");
+assert(read("source/utils/parentsGuide.bs").includes("Alcohol/Drugs/Smoking"), "Parents Guide includes Alcohol, Drugs, and Smoking");
+assert(read("source/utils/parentsGuide.bs").includes("Frightening & Intense Scenes"), "Parents Guide includes Frightening and Intense Scenes");
+assert(read("source/utils/parentsGuide.bs").includes("Detailed guide not available"), "Parents Guide shows a missing-details state");
+assert(read("components/movies/ParentsGuideScreen.xml").includes("Scan for the full Parents Guide on your phone"), "Parents Guide labels the phone QR code");
+assert(read("components/movies/ParentsGuideScreen.bs").includes("qrEncodeUrl"), "Parents Guide draws the QR code in the app");
+assert(read("source/utils/qrCode.bs").includes("qrEncodeUrl"), "the QR encoder stays on the device");
+assert(!read("source/utils/qrCode.bs").includes("qrserver") && !read("source/utils/qrCode.bs").includes("chart.googleapis"), "the QR encoder does not call a QR image service");
+assert(read("components/movies/ParentsGuideScreen.xml").includes('width="410"'), "the Parents Guide QR code is at least 300 px with a quiet zone");
+assert(read("components/movies/ParentsGuideScreen.bs").includes("m.qrPanel.visible = false"), "Parents Guide hides the QR code when there is no IMDb id");
+assert(!read("source/utils/parentsGuide.bs").toLowerCase().includes("parentalguide.com"), "Parents Guide does not call a third-party guide site");
 assert(read("components/movies/MovieDetails.bs").includes("criticRatingPercentText"), "Movie details shows CriticRating with a percent suffix");
 assert(read("components/tvshows/TVSeriesDetails.bs").includes("criticRatingPercentText"), "TV Show details shows CriticRating with a percent suffix");
 assert(read("components/tvshows/TVSeriesDetails.xml").includes('id="criticRatingContainer"'), "TV Show details metadata row includes the Rotten Tomatoes score");
@@ -907,10 +927,12 @@ assert(read("source/utils/parentsGuide.bs").includes("PG-13 — Parents strongly
 assert(read("source/utils/parentsGuide.bs").includes("MA15+ — Not suitable for people under 15."), "Parents Guide explains MA15+");
 function imdbParentalGuideUrl(imdbId) {
   if (!imdbId) return "";
-  return `imdb.com/title/${String(imdbId).trim()}/parentalguide`;
+  return `https://www.imdb.com/title/${String(imdbId).trim()}/parentalguide`;
 }
-assert(imdbParentalGuideUrl("tt1234567") === "imdb.com/title/tt1234567/parentalguide", "Parents Guide builds the IMDb parentalguide URL");
-assert(read("source/utils/betterfinTrial.bs").includes('appVersion: "v0.1.0-beta.17"'), "trial status reports v0.1.0-beta.17");
+assert(imdbParentalGuideUrl("tt1234567") === "https://www.imdb.com/title/tt1234567/parentalguide", "Parents Guide builds the IMDb parentalguide URL");
+assert(read("source/utils/parentsGuide.bs").includes("https://www.imdb.com/title/"), "Parents Guide QR uses the full IMDb parentalguide address");
+assert(read("source/utils/parentsGuide.bs").includes("imdbParentalGuideShortUrl"), "Parents Guide shows the short IMDb address under the QR code");
+assert(read("source/utils/betterfinTrial.bs").includes('appVersion: "0.9.0"'), "trial status reports 0.9.0");
 assert(read("components/SearchBox.xml").includes("VoiceTextEditBox"), "Search uses a native VoiceTextEditBox");
 assert(read("components/SearchBox.xml").includes('voiceEnabled="true"'), "Search VoiceTextEditBox is voice enabled");
 assert(read("components/search/SearchResults.bs").includes("focusVoiceSearch"), "Search focuses the voice text box on launch");
@@ -1132,9 +1154,9 @@ const playedUpgrade = applyFetchedMovies(
   [{ Id: "cam-1", Type: "Movie", Path: "/movies/Upgraded/Upgraded.1080p.mkv", UserData: { Played: true, LastPlayedDate: "2026-02-01" } }]
 );
 assert(playedUpgrade.pinned.length === 0 && playedUpgrade.remaining.length === 0, "a newly played upgraded movie is removed from the watch list");
-assert(read("README.md").includes("v0.1.0-beta.17"), "README displays v0.1.0-beta.17");
-assert(read("package.json").includes('"version": "0.1.0-beta.17"'), "package version is 0.1.0-beta.17");
-assert(read("CHANGELOG.md").includes("v0.1.0-beta.17"), "CHANGELOG includes beta.17");
+assert(read("README.md").includes("0.9.0"), "README displays 0.9.0");
+assert(read("package.json").includes('"version": "0.9.0"'), "package version is 0.9.0");
+assert(read("CHANGELOG.md").includes("0.9.0 (release candidate 1)"), "CHANGELOG includes 0.9.0 release candidate 1");
 assert(read("source/static/whatsNew/0.1.24.json").includes("0.1.0-beta.15"), "What's New includes the beta.15 notes");
 assert(read("source/static/whatsNew/0.1.25.json").includes("0.1.0-beta.15"), "What's New includes the 0.1.25 Home crash fix notes");
 assert(read("source/static/whatsNew/0.1.26.json").includes("0.1.0-beta.15"), "What's New includes the 0.1.26 error-report default notes");
@@ -1466,6 +1488,8 @@ assert(read("source/utils/searchMatch.bs").includes("function searchOneEditMatch
 assert(read("components/WhatsNewDialog.bs").includes("m.global.app.displayVersion"), "What's New shows the build stamp");
 assert(read("scripts/write-build-stamp.mjs").includes("America/Chicago"), "build stamp uses Central time");
 assert(read("source/static/whatsNew/0.1.32.json").includes("0.1.0-beta.17"), "What's New includes the beta.17 notes");
+assert(read("source/static/whatsNew/0.9.38.json").includes("0.9.0 (release candidate 1)"), "What's New includes the 0.9.0 release candidate notes");
+assert(read("source/static/whatsNew/0.9.38.json").includes("Detailed guide not available"), "What's New explains the Parents Guide fallback");
 
 function searchOneEditMatch(query, title) {
   const compact = (value) => String(value ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "");

@@ -1,0 +1,10 @@
+[
+  {
+    "description": "Betterfin 0.9.0 (release candidate 1) opens Parents Guide as a full screen with rating guidance and the categories Sex & Nudity, Violence & Gore, Profanity, Alcohol/Drugs/Smoking, and Frightening & Intense Scenes.",
+    "author": "Betterfin"
+  },
+  {
+    "description": "Parents Guide uses the rating, content descriptors, tags, and genres stored on your server. A category with no matching details shows Detailed guide not available. When the title has an IMDb id, a QR code opens the IMDb Parents Guide on your phone. Betterfin draws that code on the device and does not copy IMDb guide text.",
+    "author": "Betterfin"
+  }
+]

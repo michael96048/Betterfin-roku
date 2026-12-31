@@ -28,7 +28,7 @@ Who's watching profiles are stored only on this Roku. Betterfin does not upload 
 
 ## Automatic error reports
 
-During beta, **Automatically Send Error Reports** is on by default. You can turn it off anytime in Betterfin Settings.
+**Automatically Send Error Reports** is on by default. You can turn it off anytime in Betterfin Settings.
 
 When it is on, Betterfin sends sanitized crash and error reports to the Betterfin API. Those reports do not include server addresses, usernames, passwords or tokens, IP addresses, or watch history.
 

@@ -30,7 +30,7 @@ sub setConstants()
 end sub
 
 function betterfinDisplayVersion() as string
-    label = "v0.1.0-beta.17 (37)"
+    label = "0.9.0 (38)"
     stampPath = "pkg:/source/static/buildStamp.json"
     fs = CreateObject("roFileSystem")
     if not fs.Exists(stampPath) then return label

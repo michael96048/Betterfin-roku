@@ -165,11 +165,9 @@ namespace MainAction
 
     sub onParentsGuideButtonClicked(activeScene as object)
         itemJson = chainLookup(activeScene, "itemContent.json")
-        lines = parentsGuideDialogLines(itemJson)
-        m.global.sceneManager.callFunc("standardDialog", tr("Parents Guide"), {
-            data: lines
-        })
-        restoreTrailerButtonFocus(activeScene)
+        group = CreateObject("roSGNode", "ParentsGuideScreen")
+        group.itemJson = itemJson
+        m.global.sceneManager.callFunc("pushScene", group)
     end sub
 
     sub onWatchedButtonClicked(activeScene as object)

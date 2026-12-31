@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.0 (release candidate 1)
+
+- Betterfin is now version 0.9.0. About and What's New show 0.9.0, the build number, and the build date and time.
+- Parents Guide is a full in-app screen. It shows the server rating and five content categories, and it says Detailed guide not available when the server metadata has no details for that category.
+- When a title has an IMDb id, Parents Guide shows a QR code labeled Scan for the full Parents Guide on your phone, with the short page address under it. The code is drawn on the Roku. Betterfin does not copy IMDb guide text.
+
 ## v0.1.0-beta.17
 
 - The idle fin overlay follows the shared night-water routes, lights each circled title once, and changes layouts with a slow fade. It does not replace the Roku system screensaver.

@@ -2,7 +2,7 @@
 
 <h1 align="center">Betterfin for Roku</h1>
 <p align="center">A polished, independent Roku streaming app for self-hosted media servers compatible with Jellyfin.</p>
-<p align="center">Current version: <strong>v0.1.0-beta.17</strong></p>
+<p align="center">Current version: <strong>0.9.0</strong> (release candidate 1)</p>
 
 Betterfin for Roku is a living-room client for libraries you already host. Connect the app to your own media server, browse movies and TV, and play them on Roku with Betterfin’s watch-state, playlist, and home-screen tools.
 
@@ -17,15 +17,15 @@ Betterfin for Roku is a living-room client for libraries you already host. Conne
 - **Separate Anime and Animation genre filters:** Anime is its own filter. Animation excludes Anime titles unless Anime is also selected.
 - **Skip Intro and Skip Credits:** playback uses the server Media Segments API to offer Skip Intro, Skip Recap, and Skip Credits.
 - **Session-only Auto Quality:** steps the current playback session down the bandwidth ladder when the connection stalls, shows an on-screen notice, and can be toggled without changing the saved bitrate.
-- **Movie and TV details:** Play Trailer, Parents Guide, Rotten Tomatoes critic scores, and CAM/low-quality warnings with **Remind When Upgraded to Full Quality**.
-- **In-app Feedback and Crash Reports:** send a problem report or feature idea with **Report a Problem / Suggest a Feature**. During beta, **Automatically Send Error Reports** is on by default and can be turned off in Settings. Reports are sanitized and do not include server addresses, usernames, passwords or tokens, IP addresses, or watch history.
+- **Movie and TV details:** Play Trailer, Parents Guide, Rotten Tomatoes critic scores, and CAM/low-quality warnings with **Remind When Upgraded to Full Quality**. Parents Guide is an in-app screen built from the rating, content descriptors, tags, and genres on your server. Categories without matching details say Detailed guide not available. When the title has an IMDb id, a QR code opens the IMDb Parents Guide on a phone. The code is generated on the Roku.
+- **In-app Feedback and Crash Reports:** send a problem report or feature idea with **Report a Problem / Suggest a Feature**. **Automatically Send Error Reports** is on by default and can be turned off in Settings. Reports are sanitized and do not include server addresses, usernames, passwords or tokens, IP addresses, or watch history.
 - **7-day free trial:** Friends and Family unlock codes can unlock Betterfin after the trial.
 
 Show-Shuffle playlist design is documented in [docs/SHOW_SHUFFLE_PLAYLISTS.md](docs/SHOW_SHUFFLE_PLAYLISTS.md).
 
 ## Privacy and Terms
 
-Betterfin has no advertising and no third-party tracking. During beta, automatic error reports are on by default and can be turned off in Betterfin Settings under **Automatically Send Error Reports**. Those reports, and optional reports from **Report a Problem / Suggest a Feature**, are sanitized: no server addresses, usernames, passwords or tokens, IP addresses, or watch history. They are sent to the Betterfin API, a Cloudflare Worker. Betterfin otherwise talks only to your own Jellyfin server. An on-device Movies and TV title cache stays on the Roku for faster search and is cleared on sign-out. Anonymous trial or unlock checks are also described in [PRIVACY.md](PRIVACY.md). Usage terms are in [TERMS.md](TERMS.md).
+Betterfin has no advertising and no third-party tracking. Automatic error reports are on by default and can be turned off in Betterfin Settings under **Automatically Send Error Reports**. Those reports, and optional reports from **Report a Problem / Suggest a Feature**, are sanitized: no server addresses, usernames, passwords or tokens, IP addresses, or watch history. They are sent to the Betterfin API, a Cloudflare Worker. Betterfin otherwise talks only to your own Jellyfin server. An on-device Movies and TV title cache stays on the Roku for faster search and is cleared on sign-out. Anonymous trial or unlock checks are also described in [PRIVACY.md](PRIVACY.md). Usage terms are in [TERMS.md](TERMS.md).
 
 ## Development
 
