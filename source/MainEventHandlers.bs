@@ -642,7 +642,7 @@ sub onRefreshSeasonDetailsDataEvent()
     if currentScene.isSubType("TVSeriesDetails")
         seriesID = chainLookup(currentScene, "itemContent.id")
         if isValid(seriesID)
-            currentScene.displayResumeButton = hasResummableEpisode(seriesID)
+            currentScene.displayResumeButton = hasNextUpEpisode(seriesID)
 
             currentScene.itemContent = ItemMetaData(seriesID)
 
@@ -667,12 +667,6 @@ sub onRefreshSeasonDetailsDataEvent()
         seasonID = chainLookupReturn(currentScene, "seasonData.id", invalid)
         if isAllValid([seasonID, seriesID])
             ' Determine if the resume button needs to be shown
-            displayResumeButton = hasResummableEpisode(seasonID)
-            if not displayResumeButton
-                displayResumeButton = hasUnplayedEpisode(seasonID)
-            end if
-            currentScene.displayResumeButton = displayResumeButton
-
             episodeList = currentScene.findNode("picker")
             focusedItem = 0
             if isValid(episodeList)
@@ -680,6 +674,7 @@ sub onRefreshSeasonDetailsDataEvent()
             end if
             currentScene.objects = TVEpisodes(seriesID, seasonID)
             currentScene.episodeObjects = currentScene.objects
+            currentScene.displayResumeButton = seasonEpisodesNeedResume(currentScene.objects)
             if isValid(episodeList)
                 episodeList.jumpToItem = focusedItem
             end if

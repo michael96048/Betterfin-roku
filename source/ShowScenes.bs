@@ -717,6 +717,7 @@ function CreateMovieDetailsGroup(movie as object) as dynamic
     if not isValid(movie) or not isValid(movie.id) then return invalid
 
     startLoadingSpinner()
+    openClock = CreateObject("roTimespan")
     ' get movie meta data
     movieMetaData = ItemMetaData(movie.id)
     ' validate movie meta data
@@ -729,7 +730,14 @@ function CreateMovieDetailsGroup(movie as object) as dynamic
     group.observeField("quickPlayNode", m.port)
     group.overhangTitle = movie.title
     group.optionsAvailable = false
-    ' Fetch dynamic button data before showing screen
+    m.global.sceneManager.callFunc("pushScene", group)
+    group.itemContent = movieMetaData
+    group.observeField("refreshMovieDetailsData", m.port)
+    group.observeField("promptCamQuality", m.port)
+    stopLoadingSpinner()
+    logScreenOpen("movie", openClock)
+
+    ' Fetch dynamic button data after the page is visible
     soundtrackData = api.items.Get({
         userId: m.global.session.user.id,
         includeItemTypes: ItemType.MUSICALBUM,
@@ -741,10 +749,6 @@ function CreateMovieDetailsGroup(movie as object) as dynamic
 
     trailerData = loadLocalTrailers(movie.id)
     partsData = api.videos.GetAdditionalParts(movie.id)
-    m.global.sceneManager.callFunc("pushScene", group)
-    group.itemContent = movieMetaData
-    group.observeField("refreshMovieDetailsData", m.port)
-    group.observeField("promptCamQuality", m.port)
     group.trailerAvailable = movieHasTrailer(movie.id, movieMetaData.json) or isValidAndNotEmpty(trailerData)
     soundtrackAlbumData = chainLookup(soundtrackData, "Items")
     group.soundtrackAvailable = isValidAndNotEmpty(soundtrackAlbumData)
@@ -769,48 +773,17 @@ function CreateMovieDetailsGroup(movie as object) as dynamic
     extras = group.findNode("extrasGrid")
     extras.observeFieldScoped("selectedItem", m.port)
     extras.callFunc("loadParts", movieMetaData.json)
-    ' done building MovieDetails view
-    stopLoadingSpinner()
     return group
 end function
 
-function hasResummableEpisode(parentID as string) as boolean
-    if not isValidAndNotEmpty(parentID) then return false
-
-    ' Check if there is at least 1 resummable item
-    data = api.useritems.GetResumeItems({
-        parentId: parentID,
-        userid: m.global.session.user.id,
-        SortBy: "SortName",
-        recursive: true,
-        SortOrder: "Ascending",
-        Filters: "IsResumable",
-        limit: 1,
-        EnableTotalRecordCount: false
-    })
-
-    if isValid(data) and isValidAndNotEmpty(data.Items) then return true
-
-    return false
-end function
-
-function hasUnplayedEpisode(parentID as string) as boolean
-    if not isValidAndNotEmpty(parentID) then return false
-
-    ' Check if there is at least 1 unplayed item
-    data = api.items.Get({
-        parentId: parentID,
-        userid: m.global.session.user.id,
-        SortBy: "SortName",
-        recursive: true,
-        SortOrder: "Ascending",
-        Filters: "IsUnplayed",
-        limit: 1,
-        EnableTotalRecordCount: false
-    })
-
-    if isValid(data) and isValidAndNotEmpty(data.Items) then return true
-
+function seasonEpisodesNeedResume(episodeData as object) as boolean
+    if not isChainValid(episodeData, "Items") then return false
+    for each episode in episodeData.Items
+        ticks = chainLookupReturn(episode, "json.UserData.PlaybackPositionTicks", 0)
+        if isNumber(ticks) and ticks > 0 then return true
+        played = chainLookupReturn(episode, "json.UserData.Played", true)
+        if played = false then return true
+    end for
     return false
 end function
 
@@ -842,6 +815,7 @@ function CreateSeriesDetailsGroup(seriesID as string) as dynamic
     if not isValidAndNotEmpty(seriesID) then return invalid
 
     startLoadingSpinner()
+    openClock = CreateObject("roTimespan")
 
     ' Get season data early in the function so we can check number of seasons.
     apiSeasonData = api.shows.GetSeasons(seriesID, {
@@ -893,11 +867,7 @@ function CreateSeriesDetailsGroup(seriesID as string) as dynamic
     ' start building SeriesDetails view
     group = CreateObject("roSGNode", "TVSeriesDetails")
 
-    displayResumeButton = hasResummableEpisode(seriesID)
-    if not displayResumeButton
-        displayResumeButton = hasNextUpEpisode(seriesID)
-    end if
-    group.displayResumeButton = displayResumeButton
+    group.displayResumeButton = false
 
     group.optionsAvailable = false
 
@@ -922,10 +892,10 @@ function CreateSeriesDetailsGroup(seriesID as string) as dynamic
     ' setup and load series extras
     extras = group.findNode("extrasGrid")
     extras.observeFieldScoped("selectedItem", m.port)
-    extras.callFunc("loadParts", seriesData.json)
-
     ' done building SeriesDetails view
     stopLoadingSpinner()
+    logScreenOpen("series", openClock)
+    extras.callFunc("loadParts", seriesData.json)
 
     return group
 end function
@@ -1092,6 +1062,7 @@ function CreateSeasonDetailsGroup(series as object, season as object) as dynamic
     ' validate season node
     if not isValid(season) or not isValid(season.id) then return invalid
     startLoadingSpinner()
+    openClock = CreateObject("roTimespan")
     ' get season meta data
     seasonMetaData = ItemMetaData(season.id)
     ' validate season meta data
@@ -1102,17 +1073,14 @@ function CreateSeasonDetailsGroup(series as object, season as object) as dynamic
     ' start building SeasonDetails view
     group = CreateObject("roSGNode", "TVSeasonDetails")
 
-    displayResumeButton = hasResummableEpisode(season.id)
-    if not displayResumeButton
-        displayResumeButton = hasUnplayedEpisode(season.id)
-    end if
-    group.displayResumeButton = displayResumeButton
+    group.displayResumeButton = false
     group.optionsAvailable = false
     ' push scene asap (to prevent extra button presses when retriving series/movie info)
     m.global.sceneManager.callFunc("pushScene", group)
     group.seasonData = seasonMetaData
     group.objects = TVEpisodes(series.id, season.id)
     group.episodeObjects = group.objects
+    group.displayResumeButton = seasonEpisodesNeedResume(group.objects)
 
     group.observeField("refreshSeasonDetailsData", m.port)
     group.observeField("playSeasonFromStart", m.port)
@@ -1122,6 +1090,7 @@ function CreateSeasonDetailsGroup(series as object, season as object) as dynamic
     group.observeField("quickPlayNode", m.port)
     ' finished building SeasonDetails view
     stopLoadingSpinner()
+    logScreenOpen("season", openClock)
     return group
 end function
 
@@ -1130,6 +1099,7 @@ function CreateSeasonDetailsGroupByID(seriesID as string, seasonID as string) as
     if seriesID = "" or seasonID = "" then return invalid
 
     startLoadingSpinner()
+    openClock = CreateObject("roTimespan")
     ' get season meta data
     seasonMetaData = ItemMetaData(seasonID)
     ' validate season meta data
@@ -1140,17 +1110,14 @@ function CreateSeasonDetailsGroupByID(seriesID as string, seasonID as string) as
     ' start building SeasonDetails view
     group = CreateObject("roSGNode", "TVSeasonDetails")
 
-    displayResumeButton = hasResummableEpisode(seasonID)
-    if not displayResumeButton
-        displayResumeButton = hasUnplayedEpisode(seasonID)
-    end if
-    group.displayResumeButton = displayResumeButton
+    group.displayResumeButton = false
 
     group.optionsAvailable = false
     ' push scene asap (to prevent extra button presses when retriving series/movie info)
     group.seasonData = seasonMetaData
     group.objects = TVEpisodes(seriesID, seasonID)
     group.episodeObjects = group.objects
+    group.displayResumeButton = seasonEpisodesNeedResume(group.objects)
 
     group.observeField("refreshSeasonDetailsData", m.port)
     group.observeField("playSeasonFromStart", m.port)
@@ -1161,6 +1128,7 @@ function CreateSeasonDetailsGroupByID(seriesID as string, seasonID as string) as
     ' don't wait for the extras button
     stopLoadingSpinner()
     m.global.sceneManager.callFunc("pushScene", group)
+    logScreenOpen("season", openClock)
 
     ' finished building SeasonDetails view
     return group

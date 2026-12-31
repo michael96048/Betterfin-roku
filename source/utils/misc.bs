@@ -2,6 +2,14 @@ import "pkg:/source/enums/MediaPlaybackState.bs"
 import "pkg:/source/utils/config.bs"
 import "pkg:/source/utils/parsedUrl.bs"
 
+sub logScreenOpen(screenName as string, clock as object)
+#if printReg
+    if isValid(clock)
+        print "screen open "; screenName; " "; clock.TotalMilliseconds(); "ms"
+    end if
+#end if
+end sub
+
 function isNodeEvent(msg, field as string) as boolean
     return type(msg) = "roSGNodeEvent" and msg.getField() = field
 end function

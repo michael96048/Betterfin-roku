@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.5
+
+- Build 49 is version 0.9.5. Series pages open without waiting on the slow resume lookup.
+
 ## 0.9.4
 
 - Build 48 is version 0.9.4. A redeemed unlock stays in place after a Roku Pay check, and a channel without the unlock product does not show the paywall.

@@ -777,7 +777,7 @@ function TVEpisodes(showId as string, seasonId as string) as dynamic
             "UserId": m.global.session.user.id,
             ' Add overview to get episode overview without making additional calls
             ' to ItemMetaData, which is very expensive when done for each episode in a season
-            "fields": "MediaStreams,MediaSources,Overview"
+            "fields": "MediaStreams,MediaSources,Overview,UserData"
         })
 
     if data = invalid or data.Items = invalid then return invalid

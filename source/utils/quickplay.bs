@@ -188,13 +188,16 @@ namespace quickplay
         quickplayFromResume = chainLookupReturn(itemNode, "quickplayFromResume", false)
 
         if quickplayFromResume
-            data = api.useritems.GetResumeItems({
-                "parentId": itemNode.id,
-                "userid": m.global.session.user.id,
-                "SortBy": "SortName",
+            data = api.shows.GetNextUp({
+                "seriesId": itemNode.id,
                 "recursive": true,
-                "SortOrder": "Ascending",
-                "Filters": "IsResumable",
+                "SortBy": "DatePlayed",
+                "SortOrder": "Descending",
+                "ImageTypeLimit": 1,
+                "UserId": m.global.session.user.id,
+                "EnableRewatching": m.global.session.user.settings["ui.details.enablerewatchingnextup"],
+                "enableResumable": true,
+                "DisableFirstEpisode": false,
                 "EnableTotalRecordCount": false
             })
 
@@ -259,13 +262,16 @@ namespace quickplay
         else
             ' next up check was empty
             ' check for a resumable episode
-            data = api.useritems.GetResumeItems({
-                "parentId": itemNode.id,
-                "userid": m.global.session.user.id,
-                "SortBy": "DatePlayed",
+            data = api.shows.GetNextUp({
+                "seriesId": itemNode.id,
                 "recursive": true,
+                "SortBy": "DatePlayed",
                 "SortOrder": "Descending",
-                "Filters": "IsResumable",
+                "ImageTypeLimit": 1,
+                "UserId": m.global.session.user.id,
+                "EnableRewatching": m.global.session.user.settings["ui.details.enablerewatchingnextup"],
+                "enableResumable": true,
+                "DisableFirstEpisode": false,
                 "EnableTotalRecordCount": false
             })
 
@@ -415,7 +421,9 @@ namespace quickplay
             "userid": m.global.session.user.id,
             "limit": 2000,
             "EnableTotalRecordCount": false,
-            "isMissing": false
+            "isMissing": false,
+            "enableUserData": true,
+            "fields": "UserData"
         })
 
         if isValid(unwatchedData) and isValidAndNotEmpty(unwatchedData.Items)
@@ -443,24 +451,20 @@ namespace quickplay
                 end for
             else
                 ' try to find a "continue watching" episode
-                continueData = api.useritems.GetResumeItems({
-                    "parentId": itemNode.id,
-                    "userid": m.global.session.user.id,
-                    "SortBy": "DatePlayed",
-                    "recursive": true,
-                    "SortOrder": "Descending",
-                    "Filters": "IsResumable",
-                    "EnableTotalRecordCount": false
-                })
-
-                if isValid(continueData) and isValidAndNotEmpty(continueData.Items)
-                    ' play the resumable episode
-                    for each item in continueData.Items
-                        if isValid(item.UserData) and isValid(item.UserData.PlaybackPositionTicks)
-                            item.startingPoint = item.userdata.PlaybackPositionTicks
+                resumeEpisode = invalid
+                if isValid(unwatchedData) and isValidAndNotEmpty(unwatchedData.Items)
+                    for each item in unwatchedData.Items
+                        ticks = chainLookupReturn(item, "UserData.PlaybackPositionTicks", 0)
+                        if isNumber(ticks) and ticks > 0
+                            item.startingPoint = ticks
+                            resumeEpisode = item
+                            exit for
                         end if
-                        m.global.queueManager.callFunc("push", item)
                     end for
+                end if
+
+                if isValid(resumeEpisode)
+                    m.global.queueManager.callFunc("push", resumeEpisode)
                 else
                     ' play the whole season in order
                     if isValid(unwatchedData) and isValidAndNotEmpty(unwatchedData.Items)

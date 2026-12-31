@@ -75,6 +75,25 @@ sub init()
     setFontSizes()
 end sub
 
+sub startSeriesResumeLookup(seriesId as string)
+    if not isValidAndNotEmpty(seriesId) then return
+    if isValid(m.seriesResumeTask)
+        m.seriesResumeTask.unobserveField("done")
+        m.seriesResumeTask.control = "STOP"
+    end if
+    m.seriesResumeTask = CreateObject("roSGNode", "SeriesResumeTask")
+    m.seriesResumeTask.seriesId = seriesId
+    m.seriesResumeTask.observeField("done", "onSeriesResumeDone")
+    m.seriesResumeTask.control = "RUN"
+end sub
+
+sub onSeriesResumeDone()
+    if not isValid(m.seriesResumeTask) then return
+    currentId = chainLookupReturn(m.top.itemContent, "id", "")
+    if m.seriesResumeTask.seriesId <> currentId then return
+    m.top.displayResumeButton = m.seriesResumeTask.hasResume = true
+end sub
+
 sub onDisplayResumeButtonChange()
     ' Remove the resume button
     if not m.top.displayResumeButton
@@ -204,6 +223,7 @@ sub itemContentChanged()
         played: chainLookupReturn(item, "json.UserData.Played", false),
         unplayedCount: chainLookupReturn(item, "json.UserData.UnplayedItemCount", 0)
     }
+    startSeriesResumeLookup(chainLookupReturn(item, "id", ""))
 
     setFieldText("title", itemData.name)
 

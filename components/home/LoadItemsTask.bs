@@ -196,6 +196,25 @@ function fillNextUpLastPlayed(nextUpItems as object) as object
     return filled
 end function
 
+function getResumeItemsTimed(params as object, timeoutMs as integer) as object
+    req = APIRequest("/useritems/resume", params)
+    if not isValid(req) then return invalid
+    port = CreateObject("roMessagePort")
+    if not isValid(port) then return invalid
+    req.SetMessagePort(port)
+    if not req.AsyncGetToString() then return invalid
+    msg = wait(timeoutMs, port)
+    if type(msg) <> "roUrlEvent"
+        req.AsyncCancel()
+        return invalid
+    end if
+    code = msg.GetResponseCode()
+    if code < 200 or code > 299 then return invalid
+    raw = msg.GetString()
+    if not isValid(raw) or raw = "" then return invalid
+    return ParseJson(raw)
+end function
+
 function loadContinueWatching() as object
     results = []
 
@@ -209,7 +228,7 @@ function loadContinueWatching() as object
         EnableTotalRecordCount: false
     }
     m.top.loadFailed = false
-    resumeData = api.useritems.GetResumeItems(params)
+    resumeData = getResumeItemsTimed(params, 3000)
     resumeItems = []
     resumeOk = isValid(resumeData)
     if isChainValid(resumeData, "Items") then resumeItems = resumeData.Items
