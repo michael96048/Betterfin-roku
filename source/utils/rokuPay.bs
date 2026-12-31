@@ -69,17 +69,26 @@ function rokuPayRestore() as object
     return result
 end function
 
-function rokuPayCatalogPrice() as string
+function rokuPayCatalogCheck() as object
+    result = { checked: false, productAvailable: false, price: "" }
     store = rokuPayStore()
-    if not isValid(store) then return ""
+    if not isValid(store) then return result
     catalog = rokuPayWait(store, "catalog", "getCatalog", 4000)
-    if not isValid(catalog) or catalog.status <> 1 then return ""
+    if not isValid(catalog) or catalog.status <> 1 then return result
+
+    result.checked = true
     for each item in catalog.getChildren(-1, 0)
         if isValid(item) and item.code = rokuPayProductCode()
-            return item.cost ?? ""
+            result.productAvailable = true
+            result.price = item.cost ?? ""
+            exit for
         end if
     end for
-    return ""
+    return result
+end function
+
+function rokuPayCatalogPrice() as string
+    return rokuPayCatalogCheck().price
 end function
 
 function rokuPayBuy() as object

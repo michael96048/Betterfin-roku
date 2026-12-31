@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.4
+
+- Build 48 is version 0.9.4. A redeemed unlock stays in place after a Roku Pay check, and a channel without the unlock product does not show the paywall.
+
 ## 0.9.3
 
 - Build 47 is version 0.9.3. The in-app screensaver is removed, the free trial is followed by a one-time unlock, and sign-in stays on the device.

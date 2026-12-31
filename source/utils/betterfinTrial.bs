@@ -5,6 +5,9 @@ import "pkg:/source/utils/rokuPay.bs"
 
 namespace betterfinTrial
     const KEY_UNLOCKED = "betterfin.unlocked"
+    const KEY_LEGACY = "betterfin.legacyUnlocked"
+    const KEY_PURCHASED = "betterfin.purchased"
+    const KEY_LEGACY_MIGRATED = "betterfin.legacyUnlockMigrated"
     const TRIAL_DAYS = 7
 
     function trialKey() as string
@@ -13,16 +16,33 @@ namespace betterfinTrial
         return "betterfin.trialFirstLaunch." + clientId
     end function
 
-    function isLocallyUnlocked() as boolean
-        return toBool(get_setting(KEY_UNLOCKED, "false"), false)
-    end function
-
-    sub persistUnlocked()
-        set_setting(KEY_UNLOCKED, "true")
+    sub migrateLegacyUnlock()
+        if toBool(get_setting(KEY_LEGACY_MIGRATED, "false"), false) then return
+        if toBool(get_setting(KEY_UNLOCKED, "false"), false)
+            set_setting(KEY_LEGACY, "true")
+        end if
+        set_setting(KEY_LEGACY_MIGRATED, "true")
     end sub
 
-    sub clearUnlocked()
-        set_setting(KEY_UNLOCKED, "false")
+    function isLegacyUnlocked() as boolean
+        migrateLegacyUnlock()
+        return toBool(get_setting(KEY_LEGACY, "false"), false)
+    end function
+
+    function isPurchased() as boolean
+        return toBool(get_setting(KEY_PURCHASED, "false"), false)
+    end function
+
+    function isLocallyUnlocked() as boolean
+        return isLegacyUnlocked() or isPurchased()
+    end function
+
+    sub persistPurchased()
+        set_setting(KEY_PURCHASED, "true")
+    end sub
+
+    sub clearPurchased()
+        set_setting(KEY_PURCHASED, "false")
     end sub
 
     function firstLaunchSeconds() as integer
@@ -55,7 +75,7 @@ namespace betterfinTrial
             deviceHash: betterfinDeviceHash(),
             channelClientId: betterfinChannelClientId(),
             platform: "roku",
-            appVersion: "0.9.3"
+            appVersion: "0.9.4"
         }, 3000)
     end function
 
@@ -74,42 +94,52 @@ namespace betterfinTrial
 
     function confirmPurchase(purchaseId as string) as boolean
         if not rokuPayValidateOnServer(purchaseId) then return false
-        persistUnlocked()
+        persistPurchased()
         return true
     end function
 
     function restoreEntitlement() as boolean
+        migrateLegacyUnlock()
         restored = rokuPayRestore()
         if restored.owned and confirmPurchase(restored.purchaseId)
             return true
         end if
         if restored.checked and not restored.owned
-            clearUnlocked()
+            clearPurchased()
         end if
-        return isLocallyUnlocked()
+        return isLegacyUnlocked() or isPurchased()
+    end function
+
+    function paywallAllowed() as boolean
+        catalog = rokuPayCatalogCheck()
+        if catalog.checked and not catalog.productAvailable
+            print "betterfin_lifetime is not in the catalog for this channel"
+            return false
+        end if
+        return true
     end function
 
     function ensureAccess() as boolean
         firstLaunchSeconds()
+        migrateLegacyUnlock()
 
+        if isLegacyUnlocked() then return true
         if restoreEntitlement() then return true
 
         statusResponse = fetchStatus()
+        remoteStatus = ""
         if statusResponse.ok and isValid(statusResponse.body)
             remoteStatus = LCase(statusResponse.body.LookupCI("status") ?? "")
-            if remoteStatus = "unlocked"
-                persistUnlocked()
-                return true
-            end if
-            if remoteStatus = "trial_active"
-                return true
-            end if
+            if remoteStatus = "unlocked" then return true
+            if remoteStatus = "trial_active" then return true
             if remoteStatus = "trial_expired"
+                if not paywallAllowed() then return true
                 return showUnlockGate()
             end if
         end if
 
         if localTrialActive() then return true
+        if not paywallAllowed() then return true
         return showUnlockGate()
     end function
 
@@ -124,7 +154,7 @@ namespace betterfinTrial
             msg = wait(0, port)
             if type(msg) = "roSGNodeEvent"
                 if msg.getField() = "unlocked" and group.unlocked = true
-                    persistUnlocked()
+                    persistPurchased()
                     m.global.sceneManager.callFunc("popScene")
                     return true
                 end if
