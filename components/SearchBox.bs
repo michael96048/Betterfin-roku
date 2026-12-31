@@ -49,5 +49,8 @@ function onKeyEvent(key as string, press as boolean) as boolean
         m.global.sceneManager.callFunc("popScene")
         return true
     end if
+    if press and key = "options"
+        return true
+    end if
     return false
 end function

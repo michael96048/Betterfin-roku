@@ -497,8 +497,8 @@ assert(!seriesDetailsSource.includes("watchState."), "Series details route watch
 
 assert(read("manifest").includes("major_version=0"), "manifest major version is 0");
 assert(read("manifest").includes("minor_version=9"), "manifest minor version is 9");
-assert(read("manifest").includes("build_version=61"), "manifest build version is 61");
-assert(read("source/utils/globals.bs").includes('0.9.17 (61)'), "About screen displays 0.9.17 build 61");
+assert(read("manifest").includes("build_version=62"), "manifest build version is 62");
+assert(read("source/utils/globals.bs").includes('0.9.18 (62)'), "About screen displays 0.9.18 build 62");
 assert(!read("source/utils/globals.bs").includes("beta"), "About screen no longer shows a beta version");
 assert(read("settings/settings.json").includes(`"settingName": "playback.autoQuality",
             "type": "bool",
@@ -936,7 +936,7 @@ function imdbParentalGuideUrl(imdbId) {
 assert(imdbParentalGuideUrl("tt1234567") === "https://www.imdb.com/title/tt1234567/parentalguide", "Parents Guide builds the IMDb parentalguide URL");
 assert(read("source/utils/parentsGuide.bs").includes("https://www.imdb.com/title/"), "Parents Guide QR uses the full IMDb parentalguide address");
 assert(read("source/utils/parentsGuide.bs").includes("imdbParentalGuideShortUrl"), "Parents Guide shows the short IMDb address under the QR code");
-assert(read("source/utils/betterfinTrial.bs").includes('appVersion: "0.9.17"'), "trial status reports 0.9.17");
+assert(read("source/utils/betterfinTrial.bs").includes('appVersion: "0.9.18"'), "trial status reports 0.9.18");
 assert(!read("components/SearchBox.xml").includes("VoiceTextEditBox"), "Search shows the typed query in one field");
 assert(read("components/SearchBox.xml").includes("DynamicMiniKeyboard"), "Search keeps the existing mini keyboard");
 assert(read("components/SearchBox.bs").includes("textEditBox.voiceEnabled = true"), "Search keyboard text field stays voice enabled");
@@ -981,12 +981,18 @@ assert(read("components/UserAvatar.xml").includes("avatarFocusRing"), "the Home 
 assert(!read("components/JFOverhang.xml").includes("overlayCurrentUserGlow"), "the Home badge no longer uses a separate focus rectangle");
 assert(!read("source/MainEventHandlers.bs").includes("m.top"), "main-thread event handlers do not call component-only m.top");
 assert(read("source/MainEventHandlers.bs").includes('m.scene.findNode("overhang")'), "profile picture changes update the Home badge through the main scene");
-assert(read("source/MainEventHandlers.bs").includes('overhang.currentUserProfileImage = ""'), "clearing a profile picture restores the initials badge");
+assert(read("source/MainEventHandlers.bs").includes("refreshUserBadge"), "clearing a profile picture refreshes the Home badge");
 assert(read("components/profiles/ProfilePicturePicker.bs").includes('observeField("itemSelected", "onPictureSelected")'), "the picture picker selects a picture when the grid reports OK");
 assert(read("components/profiles/ProfilePicturePicker.bs").includes('m.pictureIds.push("")'), "the picture picker can clear the device-local picture");
 assert(read("source/ShowScenes.bs").includes("m.forceManualLogin = true"), "Add User starts manual username and password sign-in");
 assert(read("source/ShowScenes.bs").includes("CreateSigninGroup(userSelected"), "manual sign-in still opens the username and password screen");
 assert(read("components/search/SearchResults.bs").includes("popScene"), "Search Back returns to the previous Betterfin screen");
+assert(read("components/SearchBox.bs").includes("popScene"), "Search keyboard Back returns to the previous Betterfin screen");
+assert(read("components/search/SearchResults.bs").includes('optionDialog", "libraryitem"'), "Search result options open the item options menu");
+assert(!read("components/search/SearchResults.bs").includes("Press Back to return to Home."), "Search keyboard options do not show a Back hint dialog");
+assert(!read("source/ShowScenes.bs").includes("user.ImageURL = UserImageURL(user.id)\n"), "saved users without a server picture do not get a blank image URL");
+assert(read("source/utils/profilePictures.bs").includes("function badgeImageUri("), "user badges share one profile picture helper");
+assert(read("components/JFOverhang.bs").includes("refreshUserBadge"), "the overhang badge uses the shared profile picture helper");
 assert(read("NOTICE.md").includes("Copyright (c) Microsoft Corporation."), "third-party notices include the Fluent Emoji copyright");
 assert(read("source/utils/homeRowsConfig.bs").includes("betterfin.homeRows"), "Home row customization is persisted per user");
 assert(read("components/settings/FeedbackScreen.xml").includes("No personal information, server details, or watch history will ever be transmitted."), "feedback screen shows the required privacy notice");
@@ -1198,9 +1204,9 @@ const playedUpgrade = applyFetchedMovies(
   [{ Id: "cam-1", Type: "Movie", Path: "/movies/Upgraded/Upgraded.1080p.mkv", UserData: { Played: true, LastPlayedDate: "2026-02-01" } }]
 );
 assert(playedUpgrade.pinned.length === 0 && playedUpgrade.remaining.length === 0, "a newly played upgraded movie is removed from the watch list");
-assert(read("README.md").includes("0.9.17"), "README displays 0.9.17");
-assert(read("package.json").includes('"version": "0.9.17"'), "package version is 0.9.17");
-assert(read("CHANGELOG.md").includes("## 0.9.17"), "CHANGELOG includes 0.9.17");
+assert(read("README.md").includes("0.9.18"), "README displays 0.9.18");
+assert(read("package.json").includes('"version": "0.9.18"'), "package version is 0.9.18");
+assert(read("CHANGELOG.md").includes("## 0.9.18"), "CHANGELOG includes 0.9.18");
 assert(read("settings/settings.json").includes("See your free trial status or unlock Betterfin."), "trial settings describe the trial and unlock");
 assert(!read("settings/settings.json").includes("redeem a single-use unlock code"), "trial settings no longer mention unlock codes");
 assert(read("components/ItemGrid/LoadVideoContentTask.bs").includes('intent = "beginning"') || read("source/utils/playbackStart.bs").includes('intent = "beginning"'), "playback start honors an explicit start-from-beginning request");

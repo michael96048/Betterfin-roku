@@ -2,6 +2,7 @@
 import "pkg:/source/utils/config.bs"
 import "pkg:/source/utils/misc.bs"
 import "pkg:/source/utils/avatarCatalog.bs"
+import "pkg:/source/api/Image.bs"
 
 namespace profilePictures
     function registryKey(userId as string) as string
@@ -23,6 +24,15 @@ namespace profilePictures
     function packagedUri(pictureId as string) as string
         if not isValidAndNotEmpty(pictureId) then return ""
         return "pkg:/images/avatars/" + pictureId + ".png"
+    end function
+
+    function badgeImageUri(userId as string, imageTag as dynamic) as string
+        if isValidAndNotEmpty(userId) and isValidAndNotEmpty(imageTag)
+            return UserImageURL(userId, { "tag": imageTag })
+        end if
+        chosen = chosenId(userId)
+        if isValidAndNotEmpty(chosen) then return packagedUri(chosen)
+        return ""
     end function
 
     function catalog() as object

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.18
+
+- Build 62 is version 0.9.18. Search options open from a result, user pictures fall back to the chosen avatar or initials, and Back from Search returns to Home.
+
 ## 0.9.17
 
 - Build 61 is version 0.9.17. Choosing or clearing a profile picture updates the Home badge without crashing.

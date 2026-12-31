@@ -11,6 +11,9 @@ import "pkg:/source/utils/searchIndex.bs"
 sub init()
     m.top.imageDisplayMode = "scaleToZoom"
     m.loadItemsTask1 = createObject("roSGNode", "LoadItemsTask")
+    m.myListTask = createObject("roSGNode", "LoadItemsTask")
+    m.myListTask.itemsToLoad = "isInMyList"
+    m.myListTask.observeField("content", "onSearchOptionsReady")
     m.top.optionsAvailable = true
     m.searchRow = m.top.findnode("searchRow")
     m.searchRequestId = 0
@@ -200,9 +203,9 @@ function onKeyEvent(key as string, press as boolean) as boolean
     if key = "options"
         focusedItem = getItemFocused()
         if isValid(focusedItem)
-            m.top.selectedItem = focusedItem
-        else
-            m.global.sceneManager.callFunc("optionDialog", "searchOptions", tr("Search"), [tr("Press Back to return to Home.")], [tr("OK")], {})
+            m.optionsItem = focusedItem
+            m.myListTask.itemId = focusedItem.LookupCI("id")
+            m.myListTask.control = TaskControl.RUN
         end if
         return true
     end if
@@ -229,6 +232,41 @@ function onKeyEvent(key as string, press as boolean) as boolean
     end if
     return false
 end function
+
+sub onSearchOptionsReady()
+    isInMyListData = m.myListTask.content
+    m.myListTask.content = []
+    focusedItem = m.optionsItem
+    if not isValid(focusedItem) then return
+
+    dialogData = [tr("Play")]
+    if isValidAndNotEmpty(isInMyListData) and isInMyListData[0]
+        dialogData.push(tr("Remove from Watch Later"))
+    else
+        dialogData.push(tr("Save to Watch Later"))
+    end if
+    if isStringEqual(focusedItem.LookupCI("type"), ItemType.SERIES)
+        dialogData.push(tr("Add Show To Playlist"))
+    else
+        dialogData.push(tr("Add To Playlist"))
+    end if
+    if focusedItem.LookupCI("isWatched") = true
+        dialogData.push(tr("Mark as Unwatched"))
+    else
+        dialogData.push(tr("Mark as Watched"))
+    end if
+    paramData = {
+        id: focusedItem.LookupCI("id"),
+        type: focusedItem.LookupCI("type")
+    }
+    if inArray([ItemType.EPISODE, ItemType.SEASON], focusedItem.LookupCI("type"))
+        dialogData.push(tr("Go To Series"))
+        dialogData.push(tr("Go To Season"))
+        paramData.SeasonId = chainLookupReturn(focusedItem, "json.SeasonId", "")
+        paramData.SeriesId = chainLookupReturn(focusedItem, "json.SeriesId", "")
+    end if
+    m.global.sceneManager.callFunc("optionDialog", "libraryitem", focusedItem.LookupCI("title") ?? tr("Options"), [], dialogData, paramData)
+end sub
 
 function getItemFocused() as object
     if not m.searchRow.isinFocusChain() then return invalid

@@ -237,6 +237,7 @@ sub registerOverhangData(group)
 
         if group.overhangVisible
             m.overhang.visible = true
+            m.overhang.callFunc("refreshUserBadge")
         else
             m.overhang.visible = false
         end if

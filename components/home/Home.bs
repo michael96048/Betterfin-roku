@@ -9,7 +9,6 @@ import "pkg:/source/enums/TaskControl.bs"
 import "pkg:/source/utils/config.bs"
 import "pkg:/source/utils/deviceCapabilities.bs"
 import "pkg:/source/utils/misc.bs"
-import "pkg:/source/utils/profilePictures.bs"
 import "pkg:/source/utils/showPlaylists.bs"
 import "pkg:/source/utils/searchIndex.bs"
 
@@ -73,18 +72,7 @@ sub OnScreenShown()
         overhang.visible = true
         overhang.title = ""
         ' Users without a profile picture get the placeholder
-        userImageTag = chainLookup(m.global.session, "user.PrimaryImageTag")
-        if isValidAndNotEmpty(userImageTag)
-            overhang.currentUserProfileImage = UserImageURL(m.global.session.user.id, { "tag": userImageTag })
-        else
-            chosenPicture = profilePictures.chosenId(m.global.session.user.id)
-            if isValidAndNotEmpty(chosenPicture)
-                overhang.currentUserProfileImage = profilePictures.packagedUri(chosenPicture)
-            else
-                overhang.currentUserProfileImage = ""
-            end if
-        end if
-        overhang.currentUser = m.global.session.user.name
+        overhang.callFunc("refreshUserBadge")
     end if
 
     if isValid(m.top.lastFocus)

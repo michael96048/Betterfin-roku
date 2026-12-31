@@ -1810,16 +1810,7 @@ sub onDataReturnedEvent(msg)
         if isStringEqual(selectedPopupButton, tr("Change picture"))
             openProfilePicturePicker(chainLookupReturn(m.global, "session.user.id", ""))
             overhang = m.scene.findNode("overhang")
-            if isValid(overhang)
-                if not isValidAndNotEmpty(chainLookup(m.global.session, "user.PrimaryImageTag"))
-                    chosen = profilePictures.chosenId(chainLookupReturn(m.global, "session.user.id", ""))
-                    if isValidAndNotEmpty(chosen)
-                        overhang.currentUserProfileImage = profilePictures.packagedUri(chosen)
-                    else
-                        overhang.currentUserProfileImage = ""
-                    end if
-                end if
-            end if
+            if isValid(overhang) then overhang.callFunc("refreshUserBadge")
         else if isStringEqual(selectedPopupButton, tr("Switch User"))
             m.global.switchUserRequested = true
         end if
@@ -2205,6 +2196,24 @@ sub updateAlbumTrackFavoriteState(itemID as string, isFavorite as boolean)
 end sub
 
 sub processLibraryItemPopup(selectedPopupButton as string, itemID as string, params as object)
+    if isStringEqual(selectedPopupButton, tr("Play"))
+        itemNode = CreateObject("roSGNode", "ContentNode")
+        itemNode.id = itemID
+        itemNode.addField("type", "string", false)
+        itemNode.type = chainLookupReturn(params, "type", "")
+        selectedItemType = itemNode.type
+        if inArray([ItemType.EPISODE, ItemType.RECORDING, ItemType.MOVIE, ItemType.VIDEO], selectedItemType)
+            quickplay.video(itemNode)
+        else if isStringEqual(selectedItemType, ItemType.SERIES)
+            quickplay.series(itemNode)
+        else if isStringEqual(selectedItemType, ItemType.SEASON)
+            quickplay.season(itemNode)
+        else if isStringEqual(selectedItemType, ItemType.BOXSET)
+            quickplay.boxset(itemNode)
+        end if
+        return
+    end if
+
     if isStringEqual(selectedPopupButton, tr("Play Track"))
         quickplay.audio({
             id: itemID,

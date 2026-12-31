@@ -3,6 +3,7 @@ import "pkg:/source/enums/KeyCode.bs"
 import "pkg:/source/enums/PosterLoadStatus.bs"
 import "pkg:/source/utils/config.bs"
 import "pkg:/source/utils/misc.bs"
+import "pkg:/source/utils/profilePictures.bs"
 
 sub init()
     m.top.id = "overhang"
@@ -71,6 +72,14 @@ end sub
 
 sub updateTitle()
     m.title.text = m.top.title
+end sub
+
+sub refreshUserBadge()
+    userId = chainLookupReturn(m.global, "session.user.id", "")
+    userName = chainLookupReturn(m.global, "session.user.name", "")
+    imageTag = chainLookup(m.global.session, "user.PrimaryImageTag")
+    m.top.currentUser = userName
+    m.top.currentUserProfileImage = profilePictures.badgeImageUri(userId, imageTag)
 end sub
 
 sub updateUser()
