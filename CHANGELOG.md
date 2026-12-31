@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.2
+
+- Build 46 is version 0.9.2. The idle fin swims tip-trailing in the direction it moves.
+
 ## 0.9.1
 
 - Build 45 is version 0.9.1. About and What's New show 0.9.1, the build number, and the build date and time.

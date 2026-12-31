@@ -41,15 +41,16 @@ const overlay = read("components/screensaver/SharkFinOverlay.bs");
 const overlayXml = read("components/screensaver/SharkFinOverlay.xml");
 
 assert(existsSync(join(root, "images/screensaver/app-icon.png")), "the screensaver uses the resized chrome horizon fin icon");
-assert(existsSync(join(root, "images/screensaver/app-icon-left.png")), "the screensaver ships a mirrored copy of the same icon");
-assert(overlayXml.includes('uri="pkg:/images/screensaver/app-icon.png"'), "the overlay poster starts on the right-facing app icon");
+assert(existsSync(join(root, "images/screensaver/app-icon-mirrored.png")), "the screensaver ships a mirrored copy of the same icon");
+assert(!existsSync(join(root, "images/screensaver/app-icon-left.png")), "the old left-named icon file is renamed");
+assert(overlayXml.includes('uri="pkg:/images/screensaver/app-icon-mirrored.png"'), "the overlay starts on the mirrored icon because the first glide is to the right");
 assert((overlayXml.match(/<Poster /g) || []).length === 1, "the screensaver draws one poster");
 assert(overlayXml.includes('<Timer id="motionTimer"'), "motion is driven by one timer");
 assert(!overlay.includes("assignTitles"), "the screensaver does not assign titles");
 assert(!overlay.includes("sharkFinTitles"), "the screensaver does not read the title cache");
 assert(!overlay.includes("scale = [-1, 1]"), "the overlay does not flip the icon with a negative scale");
-assert(overlay.includes('m.icon.uri = "pkg:/images/screensaver/app-icon-left.png"'), "a leftward glide swaps the poster to the mirrored icon uri");
-assert(overlay.includes('m.icon.uri = "pkg:/images/screensaver/app-icon.png"'), "a rightward glide swaps the poster back to the right-facing icon uri");
+assert(overlay.includes('m.icon.uri = "pkg:/images/screensaver/app-icon.png"'), "a leftward glide uses the unmirrored icon, whose leading edge is on the left");
+assert(overlay.includes('m.icon.uri = "pkg:/images/screensaver/app-icon-mirrored.png"'), "a rightward glide uses the mirrored icon");
 function readRgbPng(rel) {
   const data = readFileSync(join(root, rel));
   if (data.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a") throw new Error(`${rel} is not a PNG`);
@@ -105,7 +106,7 @@ function readRgbPng(rel) {
 }
 
 const rightIcon = readRgbPng("images/screensaver/app-icon.png");
-const leftIcon = readRgbPng("images/screensaver/app-icon-left.png");
+const leftIcon = readRgbPng("images/screensaver/app-icon-mirrored.png");
 let flipped = rightIcon.width === leftIcon.width && rightIcon.height === leftIcon.height;
 if (flipped) {
   for (let y = 0; y < rightIcon.height && flipped; y++) {
