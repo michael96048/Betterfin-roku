@@ -108,7 +108,7 @@ namespace betterfinTrial
         body = {
             deviceHash: betterfinDeviceHash(),
             platform: "roku",
-            appVersion: "1.0.0"
+            appVersion: "1.0.1"
         }
         localStart = savedTrialStartSeconds()
         if localStart > 0
@@ -175,6 +175,43 @@ namespace betterfinTrial
         end if
         return true
     end function
+
+    sub applyDevLaunchHooks(args as dynamic)
+#if betterfinDevHooks
+        appInfo = CreateObject("roAppInfo")
+        if not isValid(appInfo) or appInfo.IsDev() <> true then return
+        if not isValid(args) then return
+
+        if isValidAndNotEmpty(args.betterfinTrialHooks) and LCase(args.betterfinTrialHooks) = "reset"
+            set_setting("betterfin.dev.trialOffline", "false")
+            print "[bf-dev] trial hooks reset"
+        end if
+
+        if isValidAndNotEmpty(args.betterfinClearLocalTrial)
+            registry_delete(trialKey(), "Jellyfin")
+            print "[bf-dev] local trial date cleared"
+        end if
+
+        if isValidAndNotEmpty(args.betterfinTrialDaysAgo)
+            daysAgo = Int(Val(args.betterfinTrialDaysAgo))
+            if daysAgo >= 0
+                started = CreateObject("roDateTime").AsSeconds() - (daysAgo * 86400)
+                saveTrialStartSeconds(started)
+                print "[bf-dev] local trial start set "; daysAgo; " days ago"
+            end if
+        end if
+
+        if isValidAndNotEmpty(args.betterfinTrialOffline)
+            offline = LCase(args.betterfinTrialOffline)
+            if offline = "1" or offline = "true"
+                set_setting("betterfin.dev.trialOffline", "true")
+                print "[bf-dev] trial backend pointed at an unreachable URL"
+            else
+                set_setting("betterfin.dev.trialOffline", "false")
+            end if
+        end if
+#end if
+    end sub
 
     function ensureAccess() as boolean
         migrateLegacyUnlock()

@@ -12,12 +12,7 @@ sub init()
     m.buttons = m.top.findNode("buttons")
     m.busy = false
 
-    content = CreateObject("roSGNode", "ContentNode")
-    buy = content.createChild("ContentNode")
-    buy.title = tr("Buy")
-    restore = content.createChild("ContentNode")
-    restore.title = tr("Restore purchases")
-    m.buttons.content = content
+    m.buttons.buttons = [tr("Buy"), tr("Restore purchases")]
     m.buttons.observeField("buttonSelected", "onUnlockButton")
     m.buttons.setFocus(true)
 
@@ -30,9 +25,10 @@ sub init()
 end sub
 
 sub onUnlockButton()
-    if m.buttons.buttonSelected = 0
+    selected = m.buttons.buttonSelected
+    if selected = 0
         buyUnlock()
-    else
+    else if selected = 1
         restoreUnlock()
     end if
 end sub
@@ -45,10 +41,12 @@ sub buyUnlock()
     m.busy = false
     if result.cancelled
         m.status.text = tr("Purchase cancelled.")
+        m.buttons.setFocus(true)
         return
     end if
     if not result.ok
         m.status.text = result.message
+        m.buttons.setFocus(true)
         return
     end if
     if betterfinTrial.confirmPurchase(result.purchaseId)
@@ -58,6 +56,7 @@ sub buyUnlock()
         return
     end if
     m.status.text = tr("The purchase could not be confirmed. Try Restore purchases.")
+    m.buttons.setFocus(true)
 end sub
 
 sub restoreUnlock()
@@ -74,9 +73,11 @@ sub restoreUnlock()
     end if
     if not restored.checked
         m.status.text = tr("Purchases could not be checked. Try again.")
+        m.buttons.setFocus(true)
         return
     end if
     m.status.text = tr("No unlock purchase was found for this Roku account.")
+    m.buttons.setFocus(true)
 end sub
 
 function onKeyEvent(key as string, press as boolean) as boolean

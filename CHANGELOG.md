@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1
+
+- The unlock screen shows Buy and Restore purchases, and the price comes from the Roku catalog.
+
 ## 1.0.0
 
 - Version 1.0.0 matches the Channel Store version. About and Settings show 1.0.0.

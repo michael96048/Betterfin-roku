@@ -497,9 +497,9 @@ assert(!seriesDetailsSource.includes("watchState."), "Series details route watch
 
 assert(read("manifest").includes("major_version=1"), "manifest major version is 1");
 assert(read("manifest").includes("minor_version=0"), "manifest minor version is 0");
-assert(read("manifest").includes("build_version=0"), "manifest build version is 0");
-assert(read("source/utils/globals.bs").includes('return "1.0.0"'), "About screen displays 1.0.0");
-assert(!read("source/utils/globals.bs").includes("1.0.0 ("), "About screen does not add a separate build counter");
+assert(read("manifest").includes("build_version=1"), "manifest build version is 1");
+assert(read("source/utils/globals.bs").includes('return "1.0.1"'), "About screen displays 1.0.1");
+assert(!read("source/utils/globals.bs").includes("1.0.1 ("), "About screen does not add a separate build counter");
 assert(!read("source/utils/globals.bs").includes("beta"), "About screen no longer shows a beta version");
 assert(read("settings/settings.json").includes(`"settingName": "playback.autoQuality",
             "type": "bool",
@@ -937,7 +937,7 @@ function imdbParentalGuideUrl(imdbId) {
 assert(imdbParentalGuideUrl("tt1234567") === "https://www.imdb.com/title/tt1234567/parentalguide", "Parents Guide builds the IMDb parentalguide URL");
 assert(read("source/utils/parentsGuide.bs").includes("https://www.imdb.com/title/"), "Parents Guide QR uses the full IMDb parentalguide address");
 assert(read("source/utils/parentsGuide.bs").includes("imdbParentalGuideShortUrl"), "Parents Guide shows the short IMDb address under the QR code");
-assert(read("source/utils/betterfinTrial.bs").includes('appVersion: "1.0.0"'), "trial status reports 1.0.0");
+assert(read("source/utils/betterfinTrial.bs").includes('appVersion: "1.0.1"'), "trial status reports 1.0.1");
 assert(read("source/utils/betterfinTrial.bs").includes("const TRIAL_DAYS = 14"), "the free trial lasts 14 days");
 assert(read("source/utils/betterfinTrial.bs").includes("function earliestTrialStart("), "trial checks merge the earliest local and server start");
 assert(!read("source/utils/betterfinTrial.bs").includes("channelClientId: betterfinChannelClientId()"), "the trial check does not send the raw channel client id");
@@ -1037,6 +1037,13 @@ assert(read("PRIVACY.md").includes("trial start date"), "PRIVACY.md says the ser
 assert(!read("source/utils/rokuPay.bs").includes("/v1/roku/validate"), "unlock does not require a server purchase validation call");
 assert(!read("components/trial/UnlockScreen.bs").includes("$"), "the unlock screen does not hardcode a price");
 assert(read("components/trial/UnlockScreen.bs").includes("rokuPayCatalogPrice()"), "the unlock screen shows the catalog price");
+assert(read("components/trial/UnlockScreen.bs").includes('m.buttons.buttons = [tr("Buy"), tr("Restore purchases")]'), "the unlock screen uses the ButtonGroup buttons field");
+assert(!read("components/trial/UnlockScreen.bs").includes("m.buttons.content"), "the unlock screen does not set ButtonGroup content");
+assert(read("manifest").includes("betterfinDevHooks=true"), "the sideload manifest enables the dev trial hooks");
+assert(read("source/utils/betterfinTrial.bs").includes("#if betterfinDevHooks"), "dev trial hooks are compiled only when the dev flag is on");
+assert(read("source/utils/betterfinTrial.bs").includes("appInfo.IsDev() <> true"), "dev trial hooks also require a sideloaded dev channel");
+assert(read("scripts/package-channel.mjs").includes("betterfinDevHooks=false"), "the store package turns the dev trial hooks off");
+assert(read("scripts/package-channel.mjs").includes("roku-store.zip"), "packaging writes a separate store zip");
 assert(read("source/Main.bs").includes("betterfinTrial.ensureAccess()"), "startup checks trial or unlock status before login");
 assert(read("source/utils/rokuPay.bs").includes('const BETTERFIN_LIFETIME_PRODUCT = "betterfin_lifetime"'), "the unlock product code is a single constant");
 assert(!read("components/trial/UnlockScreen.bs").includes("Redeem Unlock Code"), "the unlock screen has no redeem-code path");
@@ -1243,10 +1250,10 @@ const playedUpgrade = applyFetchedMovies(
   [{ Id: "cam-1", Type: "Movie", Path: "/movies/Upgraded/Upgraded.1080p.mkv", UserData: { Played: true, LastPlayedDate: "2026-02-01" } }]
 );
 assert(playedUpgrade.pinned.length === 0 && playedUpgrade.remaining.length === 0, "a newly played upgraded movie is removed from the watch list");
-assert(read("README.md").includes("1.0.0"), "README displays 1.0.0");
+assert(read("README.md").includes("1.0.1"), "README displays 1.0.1");
 assert(read("README.md").includes("14-day free trial"), "README describes the 14-day trial");
-assert(read("package.json").includes('"version": "1.0.0"'), "package version is 1.0.0");
-assert(read("CHANGELOG.md").includes("## 1.0.0"), "CHANGELOG includes 1.0.0");
+assert(read("package.json").includes('"version": "1.0.1"'), "package version is 1.0.1");
+assert(read("CHANGELOG.md").includes("## 1.0.1"), "CHANGELOG includes 1.0.1");
 assert(read("source/static/whatsNew/1.0.0.json").includes("14 days"), "What's New describes the 14-day trial");
 assert(read("settings/settings.json").includes("See your free trial status or unlock Betterfin."), "trial settings describe the trial and unlock");
 assert(!read("settings/settings.json").includes("redeem a single-use unlock code"), "trial settings no longer mention unlock codes");

@@ -36,8 +36,8 @@ jobs:
 
       - name: Record sideload zip checksum
         run: |
-          ls -l betterfin-*-roku.zip
-          sha256sum betterfin-*-roku.zip
+          ls -l betterfin-*-roku.zip betterfin-*-roku-store.zip
+          sha256sum betterfin-*-roku.zip betterfin-*-roku-store.zip
 
       - name: Save build output as artifact
         uses: actions/upload-artifact@v7
@@ -46,3 +46,4 @@ jobs:
           path: |
             ${{ github.workspace }}/build/staging
             ${{ github.workspace }}/betterfin-*-roku.zip
+            ${{ github.workspace }}/betterfin-*-roku-store.zip

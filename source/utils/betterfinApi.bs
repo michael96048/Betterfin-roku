@@ -1,11 +1,17 @@
 ' Central Betterfin service URL. Change this one constant to move the API
 ' to a custom domain before v1.0.0.
 import "pkg:/source/utils/misc.bs"
+import "pkg:/source/utils/config.bs"
 
 const BETTERFIN_API_BASE_URL = "https://betterfin.pages.dev"
 
 function betterfinApiUrl(path as string) as string
     baseUrl = BETTERFIN_API_BASE_URL
+#if betterfinDevHooks
+    if path = "/v1/trial/status" and betterfinDevTrialOffline()
+        baseUrl = "https://betterfin-trial-offline.invalid"
+    end if
+#end if
     if Right(baseUrl, 1) = "/"
         baseUrl = Left(baseUrl, Len(baseUrl) - 1)
     end if
@@ -60,6 +66,15 @@ function betterfinApiPostJson(path as string, body as object, timeoutMs = 3000 a
 
     result.ok = (code >= 200 and code <= 299)
     return result
+end function
+
+function betterfinDevTrialOffline() as boolean
+#if betterfinDevHooks
+    appInfo = CreateObject("roAppInfo")
+    if not isValid(appInfo) or appInfo.IsDev() <> true then return false
+    return get_setting("betterfin.dev.trialOffline", "false") = "true"
+#end if
+    return false
 end function
 
 function betterfinDeviceHash() as string

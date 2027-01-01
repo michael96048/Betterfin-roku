@@ -86,6 +86,9 @@ sub Main (args as dynamic) as void
         if isValidAndNotEmpty(args.mediaType) then m.global.deepLinkMediaType = args.mediaType
         if isValidAndNotEmpty(args.contentId) then m.global.deepLinkContentId = args.contentId
     end if
+#if betterfinDevHooks
+    betterfinTrial.applyDevLaunchHooks(args)
+#end if
     if not betterfinTrial.ensureAccess() then return
 
     ' First thing to do is validate the ability to use the API
