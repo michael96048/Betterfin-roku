@@ -78,7 +78,8 @@ end sub
 '
 ' Remove the current group and load the last group from the stack
 sub popScene()
-    group = m.groups.pop()
+    poppedGroup = m.groups.pop()
+    group = poppedGroup
     if isValid(group)
         if group.isSubType("JFGroup")
             unregisterOverhangData(group)
@@ -123,8 +124,8 @@ sub popScene()
                 end if
             end if
         end if
-    else
-        ' Exit app if the stack is empty after removing group
+    else if isValid(poppedGroup) and poppedGroup.isSubType("Home")
+        ' Back on Home exits the channel.
         m.scene.exit = true
     end if
     stopLoadingSpinner()

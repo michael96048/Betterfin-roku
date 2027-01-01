@@ -497,8 +497,8 @@ assert(!seriesDetailsSource.includes("watchState."), "Series details route watch
 
 assert(read("manifest").includes("major_version=0"), "manifest major version is 0");
 assert(read("manifest").includes("minor_version=9"), "manifest minor version is 9");
-assert(read("manifest").includes("build_version=67"), "manifest build version is 67");
-assert(read("source/utils/globals.bs").includes('0.9.23 (67)'), "About screen displays 0.9.23 build 67");
+assert(read("manifest").includes("build_version=68"), "manifest build version is 68");
+assert(read("source/utils/globals.bs").includes('0.9.24 (68)'), "About screen displays 0.9.24 build 68");
 assert(!read("source/utils/globals.bs").includes("beta"), "About screen no longer shows a beta version");
 assert(read("settings/settings.json").includes(`"settingName": "playback.autoQuality",
             "type": "bool",
@@ -936,7 +936,7 @@ function imdbParentalGuideUrl(imdbId) {
 assert(imdbParentalGuideUrl("tt1234567") === "https://www.imdb.com/title/tt1234567/parentalguide", "Parents Guide builds the IMDb parentalguide URL");
 assert(read("source/utils/parentsGuide.bs").includes("https://www.imdb.com/title/"), "Parents Guide QR uses the full IMDb parentalguide address");
 assert(read("source/utils/parentsGuide.bs").includes("imdbParentalGuideShortUrl"), "Parents Guide shows the short IMDb address under the QR code");
-assert(read("source/utils/betterfinTrial.bs").includes('appVersion: "0.9.23"'), "trial status reports 0.9.23");
+assert(read("source/utils/betterfinTrial.bs").includes('appVersion: "0.9.24"'), "trial status reports 0.9.24");
 assert(!read("components/SearchBox.xml").includes("VoiceTextEditBox"), "Search shows the typed query in one field");
 assert(read("components/SearchBox.xml").includes("DynamicMiniKeyboard"), "Search keeps the existing mini keyboard");
 assert(read("components/SearchBox.bs").includes("textEditBox.voiceEnabled = true"), "Search keyboard text field stays voice enabled");
@@ -1231,9 +1231,9 @@ const playedUpgrade = applyFetchedMovies(
   [{ Id: "cam-1", Type: "Movie", Path: "/movies/Upgraded/Upgraded.1080p.mkv", UserData: { Played: true, LastPlayedDate: "2026-02-01" } }]
 );
 assert(playedUpgrade.pinned.length === 0 && playedUpgrade.remaining.length === 0, "a newly played upgraded movie is removed from the watch list");
-assert(read("README.md").includes("0.9.23"), "README displays 0.9.23");
-assert(read("package.json").includes('"version": "0.9.23"'), "package version is 0.9.23");
-assert(read("CHANGELOG.md").includes("## 0.9.23"), "CHANGELOG includes 0.9.23");
+assert(read("README.md").includes("0.9.24"), "README displays 0.9.24");
+assert(read("package.json").includes('"version": "0.9.24"'), "package version is 0.9.24");
+assert(read("CHANGELOG.md").includes("## 0.9.24"), "CHANGELOG includes 0.9.24");
 assert(read("settings/settings.json").includes("See your free trial status or unlock Betterfin."), "trial settings describe the trial and unlock");
 assert(!read("settings/settings.json").includes("redeem a single-use unlock code"), "trial settings no longer mention unlock codes");
 assert(read("components/ItemGrid/LoadVideoContentTask.bs").includes('intent = "beginning"') || read("source/utils/playbackStart.bs").includes('intent = "beginning"'), "playback start honors an explicit start-from-beginning request");
@@ -1711,5 +1711,11 @@ assert(read("components/profiles/WhosWatching.bs").includes("for i = 0 to profil
 assert(read("components/profiles/WhosWatching.bs").includes("appendProfileTile(addItem, profiles.count())"), "Add User is appended after every user tile");
 assert(read("components/profiles/WhosWatching.bs").includes("[bf-profile] rendered children="), "the picker logs the rendered child count after layout");
 assert(!read("components/profiles/WhosWatching.bs").includes("row.createChild"), "tile building does not use an intermediate content tree");
+
+assert(read("components/data/SceneManager.bs").includes('poppedGroup.isSubType("Home")'), "popping the last login scene does not exit the channel");
+assert(read("source/ShowScenes.bs").includes("getPreviousScene"), "selecting a user does not pop the picker when it is the only scene");
+assert(read("source/ShowScenes.bs").includes("m.switchReturnUserId"), "Back on Switch User restores the previous user");
+assert(read("source/Main.bs").includes("Ignored node event"), "the main loop ignores leftover node events");
+assert(read("components/profiles/ChangeUserItem.xml").includes('maxLines="2"'), "user tile names can wrap onto two lines");
 
 console.log("All bulk build 2 tests passed");

@@ -177,6 +177,7 @@ sub Main (args as dynamic) as void
         if isNodeEvent(msg, "switchUserRequested") and m.global.switchUserRequested = true
             m.global.switchUserRequested = false
             searchIndex.clearCurrent()
+            m.switchReturnUserId = chainLookupReturn(m.global, "session.user.id", "")
             SignOut(false)
             setUserColors()
             sceneManager.callFunc("clearScenes")
@@ -300,6 +301,8 @@ sub Main (args as dynamic) as void
             onReturnDataEvent(msg)
         else if isNodeEvent(msg, "dataReturned")
             onDataReturnedEvent(msg)
+        else if type(msg) = "roSGNodeEvent"
+            print "Ignored node event "; msg.getField()
         else
             print "Unhandled " type(msg)
             print msg

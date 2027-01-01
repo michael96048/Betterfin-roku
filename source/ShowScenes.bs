@@ -59,10 +59,15 @@ function LoginFlow()
         SendPerformanceBeacon("AppDialogInitiate")
         selectedProfile = CreateWhosWatchingGroup()
         SendPerformanceBeacon("AppDialogComplete")
+        switchPicker = m.forceWhosWatching = true
         m.whosWatchingHandled = true
         m.forceWhosWatching = false
         if selectedProfile = "backPressed"
-            return false
+            if switchPicker and isValidAndNotEmpty(m.switchReturnUserId)
+                set_setting("active_user", m.switchReturnUserId)
+            else
+                return false
+            end if
         else if selectedProfile = "addProfile"
             unset_setting("active_user")
             m.forceManualLogin = true
@@ -296,11 +301,15 @@ function CreateWhosWatchingGroup() as string
         if type(msg) = "roSGNodeEvent"
             if msg.getField() = "selectedUserId" and isValidAndNotEmpty(group.selectedUserId)
                 selected = group.selectedUserId
-                m.global.sceneManager.callFunc("popScene")
+                if isValid(m.global.sceneManager.callFunc("getPreviousScene"))
+                    m.global.sceneManager.callFunc("popScene")
+                end if
                 return selected
             end if
             if msg.getField() = "addProfile" and group.addProfile = true
-                m.global.sceneManager.callFunc("popScene")
+                if isValid(m.global.sceneManager.callFunc("getPreviousScene"))
+                    m.global.sceneManager.callFunc("popScene")
+                end if
                 return "addProfile"
             end if
             if msg.getField() = "removeUserId" and isValidAndNotEmpty(group.removeUserId)

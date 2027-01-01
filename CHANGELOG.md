@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.24
+
+- Build 68 is version 0.9.24. Choosing a user from Switch User opens that user's Home, and Back returns to the previous user.
+
 ## 0.9.23
 
 - Build 67 is version 0.9.23. Who's watching builds one tile per saved user, then Add User, so the second user stays on screen.
