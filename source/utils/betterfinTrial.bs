@@ -45,20 +45,45 @@ namespace betterfinTrial
         set_setting(KEY_PURCHASED, "false")
     end sub
 
-    function firstLaunchSeconds() as integer
+    function savedTrialStartSeconds() as integer
         raw = get_setting(trialKey(), "")
         if isValidAndNotEmpty(raw)
             parsed = Val(raw)
             if parsed > 0 then return Int(parsed)
         end if
-
-        nowSeconds = CreateObject("roDateTime").AsSeconds()
-        set_setting(trialKey(), StrI(nowSeconds).Trim())
-        return nowSeconds
+        return 0
     end function
 
-    function localDaysRemaining() as integer
-        started = firstLaunchSeconds()
+    sub saveTrialStartSeconds(started as integer)
+        if started <= 0 then return
+        set_setting(trialKey(), StrI(started).Trim())
+    end sub
+
+    function earliestTrialStart(localStart as integer, serverStart as integer) as integer
+        if localStart <= 0 then return serverStart
+        if serverStart <= 0 then return localStart
+        if serverStart < localStart then return serverStart
+        return localStart
+    end function
+
+    function serverStartSeconds(body as object) as integer
+        if not isValid(body) then return 0
+        raw = body.LookupCI("trialStartedAt")
+        if not isValid(raw) then return 0
+        startedMs = 0
+        if type(raw) = "Integer" or type(raw) = "LongInteger" or type(raw) = "Float" or type(raw) = "Double" or type(raw) = "roInt" or type(raw) = "roFloat" or type(raw) = "roDouble"
+            startedMs = raw
+        else if type(raw) = "String" or type(raw) = "roString"
+            startedMs = Val(raw)
+        end if
+        if startedMs <= 0 then return 0
+        ' The service stores milliseconds. Older second values stay usable.
+        if startedMs < 100000000000 then return Int(startedMs)
+        return Int(startedMs / 1000)
+    end function
+
+    function daysRemainingFromStart(started as integer) as integer
+        if started <= 0 then return 0
         nowSeconds = CreateObject("roDateTime").AsSeconds()
         elapsedDays = Int((nowSeconds - started) / 86400)
         remaining = TRIAL_DAYS - elapsedDays
@@ -66,17 +91,48 @@ namespace betterfinTrial
         return remaining
     end function
 
+    function trialActiveFromStart(started as integer) as boolean
+        return daysRemainingFromStart(started) > 0
+    end function
+
+    function localDaysRemaining() as integer
+        return daysRemainingFromStart(savedTrialStartSeconds())
+    end function
+
     function localTrialActive() as boolean
-        return localDaysRemaining() > 0
+        started = savedTrialStartSeconds()
+        return started > 0 and trialActiveFromStart(started)
     end function
 
     function fetchStatus() as object
-        return betterfinApiPostJson("/v1/trial/status", {
+        body = {
             deviceHash: betterfinDeviceHash(),
-            channelClientId: betterfinChannelClientId(),
             platform: "roku",
             appVersion: "1.0.0"
-        }, 3000)
+        }
+        localStart = savedTrialStartSeconds()
+        if localStart > 0
+            startedMs = localStart
+            body.trialStartedAt = startedMs * 1000&
+        end if
+        return betterfinApiPostJson("/v1/trial/status", body, 3000)
+    end function
+
+    function syncTrialStart() as object
+        result = { reached: false, started: savedTrialStartSeconds(), unlocked: false }
+        statusResponse = fetchStatus()
+        if not statusResponse.ok or not isValid(statusResponse.body) then return result
+
+        result.reached = true
+        remoteStatus = LCase(statusResponse.body.LookupCI("status") ?? "")
+        if remoteStatus = "unlocked" then result.unlocked = true
+
+        merged = earliestTrialStart(result.started, serverStartSeconds(statusResponse.body))
+        if merged > 0
+            saveTrialStartSeconds(merged)
+            result.started = merged
+        end if
+        return result
     end function
 
     function statusLabel() as string
@@ -107,6 +163,7 @@ namespace betterfinTrial
         if restored.checked and not restored.owned
             clearPurchased()
         end if
+        ' A store error leaves the cached purchase flag in place.
         return isLegacyUnlocked() or isPurchased()
     end function
 
@@ -120,27 +177,23 @@ namespace betterfinTrial
     end function
 
     function ensureAccess() as boolean
-        firstLaunchSeconds()
         migrateLegacyUnlock()
 
         if isLegacyUnlocked() then return true
         if restoreEntitlement() then return true
 
-        statusResponse = fetchStatus()
-        remoteStatus = ""
-        if statusResponse.ok and isValid(statusResponse.body)
-            remoteStatus = LCase(statusResponse.body.LookupCI("status") ?? "")
-            if remoteStatus = "unlocked" then return true
-            if remoteStatus = "trial_active" then return true
-            if remoteStatus = "trial_expired"
-                ' Keep the saved start. A shorter server window must not end a trial that still has local days left.
-                if localTrialActive() then return true
-                if not paywallAllowed() then return true
-                return showUnlockGate()
-            end if
+        synced = syncTrialStart()
+        if synced.unlocked then return true
+
+        trialActive = false
+        if synced.reached
+            trialActive = trialActiveFromStart(synced.started)
+        else
+            ' Offline access is allowed only while a locally saved trial is still inside its 14 days.
+            trialActive = localTrialActive()
         end if
 
-        if localTrialActive() then return true
+        if trialActive then return true
         if not paywallAllowed() then return true
         return showUnlockGate()
     end function

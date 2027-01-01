@@ -27,13 +27,31 @@ function applyPurchaseCheck(settings, checked, owned) {
   return settings;
 }
 
+function earliestTrialStart(localStart, serverStart) {
+  if (!localStart) return serverStart || 0;
+  if (!serverStart) return localStart;
+  return Math.min(localStart, serverStart);
+}
+
+function trialActive(started, now, trialDays = 14) {
+  if (!started) return false;
+  const elapsedDays = Math.floor((now - started) / 86400);
+  return trialDays - elapsedDays > 0;
+}
+
 function decideAccess(input) {
   const settings = migrateLegacy({ ...input.settings });
   const legacy = settings["betterfin.legacyUnlocked"] === "true";
   const purchased = settings["betterfin.purchased"] === "true";
-  if (legacy || purchased || input.serverStatus === "unlocked" || input.serverStatus === "trial_active") return "allow";
-  if (input.trialActive && input.serverStatus !== "trial_expired") return "allow";
+  if (legacy || purchased || input.serverUnlocked) return "allow";
 
+  const started = input.backendReached
+    ? earliestTrialStart(input.localStart, input.serverStart)
+    : input.localStart;
+  const active = input.backendReached
+    ? trialActive(started, input.now)
+    : Boolean(input.localStart) && trialActive(input.localStart, input.now);
+  if (active) return "allow";
   if (input.catalogChecked && !input.productAvailable) return "allow";
   return "paywall";
 }
@@ -41,20 +59,36 @@ function decideAccess(input) {
 const legacySettings = applyPurchaseCheck({ "betterfin.unlocked": "true" }, true, false);
 assert(legacySettings["betterfin.legacyUnlocked"] === "true", "a redeemed unlock migrates to the legacy flag");
 assert(legacySettings["betterfin.unlocked"] === "true", "migration leaves the original unlock setting in place");
-assert(decideAccess({ settings: legacySettings, trialActive: false, serverStatus: "", catalogChecked: true, productAvailable: true }) === "allow", "a legacy unlock still grants access after Roku reports the product is not owned");
+assert(decideAccess({ settings: legacySettings, now: 1_700_000_000, backendReached: true, catalogChecked: true, productAvailable: true }) === "allow", "a legacy unlock still grants access after Roku reports the product is not owned");
 
 const purchasedSettings = applyPurchaseCheck({ "betterfin.purchased": "true" }, true, false);
 assert(purchasedSettings["betterfin.purchased"] === "false", "a missing Roku purchase clears only the purchase flag");
 assert(purchasedSettings["betterfin.legacyUnlocked"] !== "true", "clearing a purchase does not create a legacy unlock");
-assert(decideAccess({ settings: purchasedSettings, trialActive: false, serverStatus: "", catalogChecked: true, productAvailable: true }) === "paywall", "a refunded purchase with an expired trial shows the paywall when the product exists");
+assert(decideAccess({ settings: purchasedSettings, now: 1_700_000_000, backendReached: false, catalogChecked: true, productAvailable: true }) === "paywall", "a refunded purchase with an expired trial shows the paywall when the product exists");
 
-assert(decideAccess({ settings: {}, trialActive: false, serverStatus: "unlocked", catalogChecked: true, productAvailable: true }) === "allow", "a server unlocked status grants access");
-assert(decideAccess({ settings: {}, trialActive: false, serverStatus: "trial_active", catalogChecked: true, productAvailable: true }) === "allow", "an active server trial grants access");
-assert(decideAccess({ settings: {}, trialActive: true, serverStatus: "", catalogChecked: true, productAvailable: true }) === "allow", "an active local trial grants access");
-assert(decideAccess({ settings: {}, trialActive: false, serverStatus: "trial_expired", catalogChecked: true, productAvailable: false }) === "allow", "a successful catalog without betterfin_lifetime lets the user in");
-assert(decideAccess({ settings: {}, trialActive: false, serverStatus: "trial_expired", catalogChecked: true, productAvailable: true }) === "paywall", "the paywall shows only when the product exists and the trial has expired");
-assert(decideAccess({ settings: {}, trialActive: false, serverStatus: "", catalogChecked: false, productAvailable: false }) === "paywall", "a failed catalog request falls back to the expired-trial paywall");
-assert(decideAccess({ settings: {}, trialActive: true, serverStatus: "", catalogChecked: false, productAvailable: false }) === "allow", "a failed catalog request still allows an active trial");
+const storeErrorSettings = applyPurchaseCheck({ "betterfin.purchased": "true" }, false, false);
+assert(storeErrorSettings["betterfin.purchased"] === "true", "a Roku store error keeps the cached purchase flag");
+assert(decideAccess({ settings: storeErrorSettings, now: 1_700_000_000, backendReached: false, catalogChecked: true, productAvailable: true }) === "allow", "a cached purchase keeps access when the Roku store errors");
+
+const started = 1_700_000_000;
+const day = 86400;
+assert(earliestTrialStart(started + (2 * day), started) === started, "the earlier server start wins over a newer local start");
+assert(earliestTrialStart(started, started + (2 * day)) === started, "the earlier local start wins over a newer server start");
+assert(earliestTrialStart(0, started) === started, "a reinstall with no local start adopts the server start");
+assert(earliestTrialStart(started, 0) === started, "a missing server start leaves the local start in place");
+assert(trialActive(started, started + (8 * day)) === true, "a trial started 8 days ago is still inside 14 days");
+assert(trialActive(started, started + (14 * day)) === false, "a 14-day trial ends 14 days after the saved start");
+
+assert(decideAccess({ settings: {}, localStart: started, serverStart: started, now: started + day, backendReached: true, catalogChecked: true, productAvailable: true }) === "allow", "an active merged trial grants access");
+assert(decideAccess({ settings: {}, localStart: 0, serverStart: started, now: started + (8 * day), backendReached: true, catalogChecked: true, productAvailable: true }) === "allow", "a reinstall keeps the original start and the remaining trial days");
+assert(decideAccess({ settings: {}, localStart: 0, serverStart: started, now: started + (15 * day), backendReached: true, catalogChecked: true, productAvailable: true }) === "paywall", "a reinstall after 14 days does not start a new trial");
+assert(decideAccess({ settings: {}, localStart: started, now: started + day, backendReached: false, catalogChecked: true, productAvailable: true }) === "allow", "a backend outage still allows a locally active trial");
+assert(decideAccess({ settings: {}, localStart: started, now: started + (15 * day), backendReached: false, catalogChecked: true, productAvailable: true }) === "paywall", "a backend outage does not reopen an expired local trial");
+assert(decideAccess({ settings: {}, localStart: 0, now: started, backendReached: false, catalogChecked: true, productAvailable: true }) === "paywall", "a backend outage with no saved trial start does not grant access");
+assert(decideAccess({ settings: { "betterfin.purchased": "true" }, localStart: started, now: started + (20 * day), backendReached: false, catalogChecked: true, productAvailable: true }) === "allow", "a purchased user stays unlocked when the backend is down");
+assert(decideAccess({ settings: {}, localStart: started, now: started + (15 * day), backendReached: true, catalogChecked: true, productAvailable: false }) === "allow", "a successful catalog without betterfin_lifetime lets the user in");
+assert(decideAccess({ settings: {}, localStart: started, now: started + (15 * day), backendReached: true, catalogChecked: true, productAvailable: true }) === "paywall", "the paywall shows only when the product exists and the trial has expired");
+assert(decideAccess({ settings: {}, localStart: started, now: started + (15 * day), backendReached: false, catalogChecked: false, productAvailable: false }) === "paywall", "a failed catalog request falls back to the expired-trial paywall");
 
 const trialSource = read("source/utils/betterfinTrial.bs");
 assert(trialSource.includes('const KEY_LEGACY = "betterfin.legacyUnlocked"'), "legacy unlocks use their own setting");
@@ -64,16 +98,11 @@ assert(trialSource.includes("clearPurchased()"), "a missing purchase clears the 
 assert(!trialSource.includes("clearUnlocked()"), "a Roku Pay check never clears the legacy unlock");
 assert(trialSource.includes("betterfin_lifetime is not in the catalog for this channel"), "a missing catalog product is logged");
 assert(trialSource.includes("if not paywallAllowed() then return true"), "a channel without the product does not show the paywall");
+assert(trialSource.includes("trialActive = localTrialActive()"), "an unreachable backend uses only the local trial window");
+assert(trialSource.includes("body.trialStartedAt = startedMs * 1000&"), "the trial check sends the local start as a long millisecond timestamp");
+assert(!trialSource.includes("channelClientId:"), "the trial request sends the hash and not the raw channel client id");
 assert(read("source/utils/rokuPay.bs").includes("function rokuPayCatalogCheck()"), "the catalog check reports whether the product exists");
 assert(read("source/utils/rokuPay.bs").includes('rokuPayWait(store, "purchases", "getAllPurchases", 4000)'), "restore checks getAllPurchases first");
-assert(read("source/utils/rokuPay.bs").includes('item.cost'), "the catalog price comes from the store cost");
-assert(!read("source/utils/betterfinTrial.bs").includes("rokuPayValidateOnServer"), "a purchase does not wait on server validation");
-assert(read("source/utils/betterfinTrial.bs").includes("const TRIAL_DAYS = 14"), "trial access uses a 14-day window");
-
-function daysRemaining(started, now, trialDays) {
-  const elapsedDays = Math.floor((now - started) / 86400);
-  return Math.max(0, trialDays - elapsedDays);
-}
-const started = 1_700_000_000;
-assert(daysRemaining(started, started + (8 * 86400), 14) === 6, "a trial started 8 days ago still has 6 days of a 14-day trial");
-assert(daysRemaining(started, started + (14 * 86400), 14) === 0, "a 14-day trial ends 14 days after the saved start");
+assert(read("source/utils/rokuPay.bs").includes("item.cost"), "the catalog price comes from the store cost");
+assert(!trialSource.includes("rokuPayValidateOnServer"), "a purchase does not wait on server validation");
+assert(trialSource.includes("const TRIAL_DAYS = 14"), "trial access uses a 14-day window");

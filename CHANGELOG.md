@@ -6,6 +6,8 @@
 - The free trial is 14 days. A trial already in progress keeps its start time.
 - The Lifetime Unlock is a one-time Roku Pay purchase. The unlock screen shows the price from the Roku catalog.
 - A purchase is confirmed on the device with Roku Pay and can be restored after a reinstall.
+- The trial start is kept on the device and on the Betterfin service. Reinstalling uses the earlier start and does not restart the 14 days.
+- If the Betterfin service cannot be reached, the trial continues only while the saved start is still inside those 14 days. A purchase is still checked with Roku Pay.
 
 ## 0.9.24
 

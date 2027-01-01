@@ -22,7 +22,7 @@ The Betterfin service at `https://betterfin.pages.dev` is used when the app chec
 
 Betterfin includes an app-managed 14-day free trial. A trial already in progress keeps its original start time and lasts 14 days from that start. After the trial, the Roku Channel Store build is unlocked with a one-time $2.99 purchase of `betterfin_lifetime` through Roku Pay. The price shown in the app comes from the Roku catalog. On Fire TV the purchase is made through Amazon In-App Purchasing. A purchase can be restored on another device signed in to the same store account.
 
-The trial check sends the Roku channel client id, the platform name, and the app version. The channel client id is not a raw device serial number. Betterfin does not send a server URL or username with that request. The unlock itself is confirmed on the device through Roku Pay.
+The trial check sends a hash of the Roku channel client id, plus the platform name and app version for that request. The raw channel client id is not sent. Betterfin does not send a server URL or username with that request. The unlock itself is confirmed on the device through Roku Pay.
 
 New users are not offered unlock codes. An unlock already granted on a device stays in place.
 
@@ -30,21 +30,21 @@ New users are not offered unlock codes. An unlock already granted on a device st
 
 The Betterfin service stores:
 
-- the platform
-- the app version
-- the trial start time, tied to the Roku channel client id
+- a hash of the Roku channel client id and the trial start date
 - hashed-IP rate-limit counters
 - feedback you submit, including automatic error reports when that setting is on
+
+The platform and app version may be sent with a trial check. They are not stored with the trial record.
 
 Feedback and error reports are sanitized. They do not include server addresses, usernames, passwords or tokens, raw IP addresses, or watch history.
 
 ## Retention
 
-- Platform, app version, channel client id, and trial start are kept for 1 year after the trial start.
+- The channel client id hash and trial start date are kept for 1 year after the trial start.
 - Hashed-IP rate-limit counters are kept for 24 hours.
 - Feedback and automatic error reports are kept for 90 days.
 
-To ask for deletion of records tied to your channel client id, use **Report a Problem / Suggest a Feature** in the app. Do not include server URLs, passwords, or other private data in that message.
+To ask for deletion of the trial record tied to your channel client id hash, use **Report a Problem / Suggest a Feature** in the app. Do not include server URLs, passwords, or other private data in that message.
 
 ## Automatic error reports
 

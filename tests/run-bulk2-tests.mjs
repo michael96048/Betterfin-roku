@@ -939,7 +939,8 @@ assert(read("source/utils/parentsGuide.bs").includes("https://www.imdb.com/title
 assert(read("source/utils/parentsGuide.bs").includes("imdbParentalGuideShortUrl"), "Parents Guide shows the short IMDb address under the QR code");
 assert(read("source/utils/betterfinTrial.bs").includes('appVersion: "1.0.0"'), "trial status reports 1.0.0");
 assert(read("source/utils/betterfinTrial.bs").includes("const TRIAL_DAYS = 14"), "the free trial lasts 14 days");
-assert(read("source/utils/betterfinTrial.bs").includes("if localTrialActive() then return true"), "a saved trial start still gets the full 14 days");
+assert(read("source/utils/betterfinTrial.bs").includes("function earliestTrialStart("), "trial checks merge the earliest local and server start");
+assert(!read("source/utils/betterfinTrial.bs").includes("channelClientId: betterfinChannelClientId()"), "the trial check does not send the raw channel client id");
 assert(!read("components/SearchBox.xml").includes("VoiceTextEditBox"), "Search shows the typed query in one field");
 assert(read("components/SearchBox.xml").includes("DynamicMiniKeyboard"), "Search keeps the existing mini keyboard");
 assert(read("components/SearchBox.bs").includes("textEditBox.voiceEnabled = true"), "Search keyboard text field stays voice enabled");
@@ -1031,7 +1032,8 @@ assert(read("NOTICE.md").includes("Copyright (c) Microsoft Corporation."), "thir
 assert(read("source/utils/homeRowsConfig.bs").includes("betterfin.homeRows"), "Home row customization is persisted per user");
 assert(read("components/settings/FeedbackScreen.xml").includes("No personal information, server details, or watch history will ever be transmitted."), "feedback screen shows the required privacy notice");
 assert(read("components/settings/FeedbackScreen.bs").includes("voiceEnabled = true"), "feedback entry supports Roku voice remote input");
-assert(read("PRIVACY.md").includes("Roku channel client id"), "PRIVACY.md documents the trial channel client id");
+assert(read("PRIVACY.md").includes("hash of the Roku channel client id"), "PRIVACY.md documents the hashed trial id");
+assert(read("PRIVACY.md").includes("trial start date"), "PRIVACY.md says the service stores the trial start date");
 assert(!read("source/utils/rokuPay.bs").includes("/v1/roku/validate"), "unlock does not require a server purchase validation call");
 assert(!read("components/trial/UnlockScreen.bs").includes("$"), "the unlock screen does not hardcode a price");
 assert(read("components/trial/UnlockScreen.bs").includes("rokuPayCatalogPrice()"), "the unlock screen shows the catalog price");
