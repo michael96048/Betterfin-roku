@@ -20,8 +20,11 @@ sub registry_write(key, value, section = invalid)
     if type(value) <> "String" and type(value) <> "roString"
         value = `${value}`
     end if
-    reg.write(key, value)
-    reg.flush()
+    wrote = reg.write(key, value)
+    flushed = reg.flush()
+    if wrote <> true or flushed <> true
+        print "[bf-registry] write failed key="; key; " section="; section; " wrote="; wrote; " flushed="; flushed
+    end if
 end sub
 
 sub registry_delete(key, section = invalid)

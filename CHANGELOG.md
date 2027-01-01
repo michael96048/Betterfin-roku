@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.21
+
+- Build 65 is version 0.9.21. Who's watching and Switch User list every signed-in user saved on this device, including a user added after the first profile.
+
 ## 0.9.20
 
 - Build 64 is version 0.9.20. A user added on this device is saved as soon as sign-in succeeds, and Switch User lists every saved user on the current server.

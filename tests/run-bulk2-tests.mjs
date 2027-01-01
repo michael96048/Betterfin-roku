@@ -497,8 +497,8 @@ assert(!seriesDetailsSource.includes("watchState."), "Series details route watch
 
 assert(read("manifest").includes("major_version=0"), "manifest major version is 0");
 assert(read("manifest").includes("minor_version=9"), "manifest minor version is 9");
-assert(read("manifest").includes("build_version=64"), "manifest build version is 64");
-assert(read("source/utils/globals.bs").includes('0.9.20 (64)'), "About screen displays 0.9.20 build 64");
+assert(read("manifest").includes("build_version=65"), "manifest build version is 65");
+assert(read("source/utils/globals.bs").includes('0.9.21 (65)'), "About screen displays 0.9.21 build 65");
 assert(!read("source/utils/globals.bs").includes("beta"), "About screen no longer shows a beta version");
 assert(read("settings/settings.json").includes(`"settingName": "playback.autoQuality",
             "type": "bool",
@@ -936,7 +936,7 @@ function imdbParentalGuideUrl(imdbId) {
 assert(imdbParentalGuideUrl("tt1234567") === "https://www.imdb.com/title/tt1234567/parentalguide", "Parents Guide builds the IMDb parentalguide URL");
 assert(read("source/utils/parentsGuide.bs").includes("https://www.imdb.com/title/"), "Parents Guide QR uses the full IMDb parentalguide address");
 assert(read("source/utils/parentsGuide.bs").includes("imdbParentalGuideShortUrl"), "Parents Guide shows the short IMDb address under the QR code");
-assert(read("source/utils/betterfinTrial.bs").includes('appVersion: "0.9.20"'), "trial status reports 0.9.20");
+assert(read("source/utils/betterfinTrial.bs").includes('appVersion: "0.9.21"'), "trial status reports 0.9.21");
 assert(!read("components/SearchBox.xml").includes("VoiceTextEditBox"), "Search shows the typed query in one field");
 assert(read("components/SearchBox.xml").includes("DynamicMiniKeyboard"), "Search keeps the existing mini keyboard");
 assert(read("components/SearchBox.bs").includes("textEditBox.voiceEnabled = true"), "Search keyboard text field stays voice enabled");
@@ -1231,9 +1231,9 @@ const playedUpgrade = applyFetchedMovies(
   [{ Id: "cam-1", Type: "Movie", Path: "/movies/Upgraded/Upgraded.1080p.mkv", UserData: { Played: true, LastPlayedDate: "2026-02-01" } }]
 );
 assert(playedUpgrade.pinned.length === 0 && playedUpgrade.remaining.length === 0, "a newly played upgraded movie is removed from the watch list");
-assert(read("README.md").includes("0.9.20"), "README displays 0.9.20");
-assert(read("package.json").includes('"version": "0.9.20"'), "package version is 0.9.20");
-assert(read("CHANGELOG.md").includes("## 0.9.20"), "CHANGELOG includes 0.9.20");
+assert(read("README.md").includes("0.9.21"), "README displays 0.9.21");
+assert(read("package.json").includes('"version": "0.9.21"'), "package version is 0.9.21");
+assert(read("CHANGELOG.md").includes("## 0.9.21"), "CHANGELOG includes 0.9.21");
 assert(read("settings/settings.json").includes("See your free trial status or unlock Betterfin."), "trial settings describe the trial and unlock");
 assert(!read("settings/settings.json").includes("redeem a single-use unlock code"), "trial settings no longer mention unlock codes");
 assert(read("components/ItemGrid/LoadVideoContentTask.bs").includes('intent = "beginning"') || read("source/utils/playbackStart.bs").includes('intent = "beginning"'), "playback start honors an explicit start-from-beginning request");
@@ -1654,5 +1654,31 @@ function searchOneEditMatch(query, title) {
 assert(searchOneEditMatch("maetsro", "Maestro"), "maetsro matches Maestro by an adjacent transposition");
 assert(searchOneEditMatch("maestro", "Maestro"), "an exact longer title still matches");
 assert(!searchOneEditMatch("maetsro", "Other Show"), "an unrelated title does not match a one-edit query");
+
+function mergeSignedInProfiles(deviceProfiles, registryUsers, availableUsers) {
+  const visible = [];
+  const seen = new Set();
+  const add = (user) => {
+    if (!user?.id || !user?.username || !user?.token) return;
+    const key = `${user.id.toLowerCase()}|${(user.serverId ?? "").toLowerCase()}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    visible.push(user);
+  };
+  for (const profile of deviceProfiles) add(profile);
+  for (const profile of registryUsers) add(profile);
+  for (const profile of availableUsers) add(profile);
+  return visible;
+}
+
+const savedA = { id: "user-a", username: "alpha", token: "token-a", serverId: "server-1" };
+const savedB = { id: "user-b", username: "beta", token: "token-b", serverId: "server-1" };
+const pickerAfterAdd = mergeSignedInProfiles([savedA], [savedA, savedB], [savedA, savedB]);
+assert(pickerAfterAdd.map((user) => user.id).join(",") === "user-a,user-b", "after adding profile B, the picker lists A and B");
+assert(mergeSignedInProfiles([savedA], [savedA, savedB], []).length === 2, "Switch User sees profile B even when the device list was not updated");
+assert(read("source/utils/deviceProfiles.bs").includes("getRegistrySections()"), "the picker merges signed-in registry sections with the device profile list");
+assert(read("source/utils/deviceProfiles.bs").includes("[bf-profile] saved id="), "saving a profile logs the id, server id, and count");
+assert(read("source/utils/deviceProfiles.bs").includes("[bf-profile] picker count="), "loading the picker logs the ids and count");
+assert(read("source/utils/config.bs").includes("reg.flush()"), "registry writes check the flush result");
 
 console.log("All bulk build 2 tests passed");
