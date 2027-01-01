@@ -180,6 +180,8 @@ sub Main (args as dynamic) as void
             SignOut(false)
             setUserColors()
             sceneManager.callFunc("clearScenes")
+            m.whosWatchingHandled = false
+            m.forceWhosWatching = true
             goto app_start
         else if isNodeEvent(msg, "jumpTo")
             onJumpToEvent(msg)

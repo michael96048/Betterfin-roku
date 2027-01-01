@@ -36,7 +36,18 @@ namespace deviceProfiles
         username = chainLookupReturn(m.global, "session.user.name", "")
         serverId = chainLookupReturn(m.global, "session.server.id", "")
         serverUrl = chainLookupReturn(m.global, "session.server.url", "")
+        token = chainLookupReturn(m.global, "session.user.authToken", "")
         if not isValidAndNotEmpty(userId) or not isValidAndNotEmpty(username) then return
+
+        ' The picker only lists a profile when its token and username are stored.
+        ' Write those keys now so a Home-button exit cannot drop a new sign-in.
+        if isValidAndNotEmpty(token)
+            registry_write("token", token, userId)
+        end if
+        registry_write("username", username, userId)
+        if isValidAndNotEmpty(serverId)
+            registry_write("serverId", serverId, userId)
+        end if
 
         profiles = loadProfiles()
         entry = {
@@ -71,6 +82,19 @@ namespace deviceProfiles
                     serverId: registry_read("serverId", userId) ?? profile.LookupCI("serverId") ?? "",
                     serverUrl: profile.LookupCI("serverUrl") ?? ""
                 })
+            end if
+        end for
+        return visible
+    end function
+
+    function listSignedInProfilesForServer(serverId as string) as object
+        profiles = listSignedInProfiles()
+        if not isValidAndNotEmpty(serverId) then return profiles
+        visible = []
+        for each profile in profiles
+            profileServerId = profile.LookupCI("serverId") ?? ""
+            if profileServerId = "" or isStringEqual(profileServerId, serverId)
+                visible.push(profile)
             end if
         end for
         return visible

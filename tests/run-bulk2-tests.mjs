@@ -497,8 +497,8 @@ assert(!seriesDetailsSource.includes("watchState."), "Series details route watch
 
 assert(read("manifest").includes("major_version=0"), "manifest major version is 0");
 assert(read("manifest").includes("minor_version=9"), "manifest minor version is 9");
-assert(read("manifest").includes("build_version=63"), "manifest build version is 63");
-assert(read("source/utils/globals.bs").includes('0.9.19 (63)'), "About screen displays 0.9.19 build 63");
+assert(read("manifest").includes("build_version=64"), "manifest build version is 64");
+assert(read("source/utils/globals.bs").includes('0.9.20 (64)'), "About screen displays 0.9.20 build 64");
 assert(!read("source/utils/globals.bs").includes("beta"), "About screen no longer shows a beta version");
 assert(read("settings/settings.json").includes(`"settingName": "playback.autoQuality",
             "type": "bool",
@@ -936,7 +936,7 @@ function imdbParentalGuideUrl(imdbId) {
 assert(imdbParentalGuideUrl("tt1234567") === "https://www.imdb.com/title/tt1234567/parentalguide", "Parents Guide builds the IMDb parentalguide URL");
 assert(read("source/utils/parentsGuide.bs").includes("https://www.imdb.com/title/"), "Parents Guide QR uses the full IMDb parentalguide address");
 assert(read("source/utils/parentsGuide.bs").includes("imdbParentalGuideShortUrl"), "Parents Guide shows the short IMDb address under the QR code");
-assert(read("source/utils/betterfinTrial.bs").includes('appVersion: "0.9.19"'), "trial status reports 0.9.19");
+assert(read("source/utils/betterfinTrial.bs").includes('appVersion: "0.9.20"'), "trial status reports 0.9.20");
 assert(!read("components/SearchBox.xml").includes("VoiceTextEditBox"), "Search shows the typed query in one field");
 assert(read("components/SearchBox.xml").includes("DynamicMiniKeyboard"), "Search keeps the existing mini keyboard");
 assert(read("components/SearchBox.bs").includes("textEditBox.voiceEnabled = true"), "Search keyboard text field stays voice enabled");
@@ -1011,6 +1011,15 @@ assert(read("source/utils/profilePictures.bs").includes("function chosenId(userI
 assert(read("source/utils/profilePictures.bs").includes("function packagedUri(pictureId as dynamic)"), "packagedUri accepts a missing picture id");
 assert(read("source/utils/profilePictures.bs").includes("sub saveChoice(userId as dynamic, pictureId as dynamic)"), "saveChoice accepts missing picture input");
 assert(read("source/ShowScenes.bs").includes("profilePictures.badgeImageUri(signInUserId, signInImageTag)"), "sign-in asks for a badge image only after guarding the signed-out user id");
+assert(read("source/ShowScenes.bs").includes("deviceProfiles.rememberCurrentUser()"), "sign-in saves the device profile before Home opens");
+assert(read("source/utils/deviceProfiles.bs").includes('registry_write("token", token, userId)'), "remembering a profile also flushes that user's token");
+assert(read("source/utils/deviceProfiles.bs").includes('registry_write("username", username, userId)'), "remembering a profile also flushes that user's username");
+assert(read("source/utils/config.bs").includes("reg.flush()"), "registry writes are flushed immediately");
+assert(read("source/utils/deviceProfiles.bs").includes("function listSignedInProfiles()"), "the launch picker reads saved profiles from the registry");
+assert(!read("source/utils/deviceProfiles.bs").includes('set_setting(KEY_PROFILES, "[]")'), "startup does not reset the saved profile list");
+assert(read("source/Main.bs").includes("m.forceWhosWatching = true"), "Switch User reopens the saved-user picker");
+assert(read("source/ShowScenes.bs").includes("listSignedInProfilesForServer"), "Switch User lists saved users for the current server");
+assert(read("source/utils/deviceProfiles.bs").includes("profiles.push(entry)"), "remembering the current user adds to the saved list instead of replacing it");
 assert(read("NOTICE.md").includes("Copyright (c) Microsoft Corporation."), "third-party notices include the Fluent Emoji copyright");
 assert(read("source/utils/homeRowsConfig.bs").includes("betterfin.homeRows"), "Home row customization is persisted per user");
 assert(read("components/settings/FeedbackScreen.xml").includes("No personal information, server details, or watch history will ever be transmitted."), "feedback screen shows the required privacy notice");
@@ -1222,9 +1231,9 @@ const playedUpgrade = applyFetchedMovies(
   [{ Id: "cam-1", Type: "Movie", Path: "/movies/Upgraded/Upgraded.1080p.mkv", UserData: { Played: true, LastPlayedDate: "2026-02-01" } }]
 );
 assert(playedUpgrade.pinned.length === 0 && playedUpgrade.remaining.length === 0, "a newly played upgraded movie is removed from the watch list");
-assert(read("README.md").includes("0.9.19"), "README displays 0.9.19");
-assert(read("package.json").includes('"version": "0.9.19"'), "package version is 0.9.19");
-assert(read("CHANGELOG.md").includes("## 0.9.19"), "CHANGELOG includes 0.9.19");
+assert(read("README.md").includes("0.9.20"), "README displays 0.9.20");
+assert(read("package.json").includes('"version": "0.9.20"'), "package version is 0.9.20");
+assert(read("CHANGELOG.md").includes("## 0.9.20"), "CHANGELOG includes 0.9.20");
 assert(read("settings/settings.json").includes("See your free trial status or unlock Betterfin."), "trial settings describe the trial and unlock");
 assert(!read("settings/settings.json").includes("redeem a single-use unlock code"), "trial settings no longer mention unlock codes");
 assert(read("components/ItemGrid/LoadVideoContentTask.bs").includes('intent = "beginning"') || read("source/utils/playbackStart.bs").includes('intent = "beginning"'), "playback start honors an explicit start-from-beginning request");

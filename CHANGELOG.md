@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.20
+
+- Build 64 is version 0.9.20. A user added on this device is saved as soon as sign-in succeeds, and Switch User lists every saved user on the current server.
+
 ## 0.9.19
 
 - Build 63 is version 0.9.19. Add User can open sign-in while signed out, including when the user id is missing.

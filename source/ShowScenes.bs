@@ -55,11 +55,12 @@ function LoginFlow()
             end if
             set_setting("active_user", selectedProfile)
         end if
-    else if deviceProfiles.shouldShowOnLaunch() and m.whosWatchingHandled <> true
+    else if (m.forceWhosWatching = true or deviceProfiles.shouldShowOnLaunch()) and m.whosWatchingHandled <> true
         SendPerformanceBeacon("AppDialogInitiate")
         selectedProfile = CreateWhosWatchingGroup()
         SendPerformanceBeacon("AppDialogComplete")
         m.whosWatchingHandled = true
+        m.forceWhosWatching = false
         if selectedProfile = "backPressed"
             return false
         else if selectedProfile = "addProfile"
@@ -176,6 +177,7 @@ function LoginFlow()
                         end if
                     else
                         session.user.Login(currentUserResponse.body, true)
+                        deviceProfiles.rememberCurrentUser()
                         LoadUserAbilities()
                         return true
                     end if
@@ -187,6 +189,7 @@ function LoginFlow()
                 userData = get_token(userSelected, "")
                 if isValid(userData)
                     session.user.Login(userData, true)
+                    deviceProfiles.rememberCurrentUser()
                     LoadUserAbilities()
                     return true
                 else
@@ -231,6 +234,7 @@ function LoginFlow()
                     userData = get_token(myUsername, "")
                     if isValid(userData)
                         session.user.Login(userData, true)
+                        deviceProfiles.rememberCurrentUser()
                         LoadUserAbilities()
                         return true
                     else
@@ -274,6 +278,9 @@ function CreateWhosWatchingGroup() as string
     group = CreateObject("roSGNode", "WhosWatching")
     group.preselectUserId = get_setting("active_user", "")
     group.profiles = deviceProfiles.listSignedInProfiles()
+    if m.forceWhosWatching = true
+        group.profiles = deviceProfiles.listSignedInProfilesForServer(chainLookupReturn(m.global, "session.server.id", ""))
+    end if
     m.global.sceneManager.callFunc("pushScene", group)
 
     port = CreateObject("roMessagePort")
@@ -749,6 +756,7 @@ function CreateSigninGroup(user = "", profileImageUri = "")
                     else
                         session.user.Login(activeUser)
                     end if
+                    deviceProfiles.rememberCurrentUser()
                     return "true"
                 end if
                 stopLoadingSpinner()

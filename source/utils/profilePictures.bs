@@ -3,6 +3,7 @@ import "pkg:/source/utils/config.bs"
 import "pkg:/source/utils/misc.bs"
 import "pkg:/source/utils/avatarCatalog.bs"
 import "pkg:/source/api/Image.bs"
+import "pkg:/source/utils/deviceProfiles.bs"
 
 namespace profilePictures
     function textOrEmpty(value as dynamic) as string
@@ -28,6 +29,7 @@ namespace profilePictures
         id = textOrEmpty(userId)
         if id = "" then return
         registry_write(registryKey(id), textOrEmpty(pictureId), id)
+        deviceProfiles.rememberCurrentUser()
     end sub
 
     function packagedUri(pictureId as dynamic) as string
