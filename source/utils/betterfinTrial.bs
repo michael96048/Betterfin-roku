@@ -8,7 +8,7 @@ namespace betterfinTrial
     const KEY_LEGACY = "betterfin.legacyUnlocked"
     const KEY_PURCHASED = "betterfin.purchased"
     const KEY_LEGACY_MIGRATED = "betterfin.legacyUnlockMigrated"
-    const TRIAL_DAYS = 7
+    const TRIAL_DAYS = 14
 
     function trialKey() as string
         clientId = betterfinChannelClientId()
@@ -75,7 +75,7 @@ namespace betterfinTrial
             deviceHash: betterfinDeviceHash(),
             channelClientId: betterfinChannelClientId(),
             platform: "roku",
-            appVersion: "0.9.24"
+            appVersion: "1.0.0"
         }, 3000)
     end function
 
@@ -92,8 +92,7 @@ namespace betterfinTrial
         return "Free trial ended"
     end function
 
-    function confirmPurchase(purchaseId as string) as boolean
-        if not rokuPayValidateOnServer(purchaseId) then return false
+    function confirmPurchase(_purchaseId as string) as boolean
         persistPurchased()
         return true
     end function
@@ -101,7 +100,8 @@ namespace betterfinTrial
     function restoreEntitlement() as boolean
         migrateLegacyUnlock()
         restored = rokuPayRestore()
-        if restored.owned and confirmPurchase(restored.purchaseId)
+        if restored.owned
+            persistPurchased()
             return true
         end if
         if restored.checked and not restored.owned
@@ -133,6 +133,8 @@ namespace betterfinTrial
             if remoteStatus = "unlocked" then return true
             if remoteStatus = "trial_active" then return true
             if remoteStatus = "trial_expired"
+                ' Keep the saved start. A shorter server window must not end a trial that still has local days left.
+                if localTrialActive() then return true
                 if not paywallAllowed() then return true
                 return showUnlockGate()
             end if

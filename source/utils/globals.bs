@@ -30,16 +30,7 @@ sub setConstants()
 end sub
 
 function betterfinDisplayVersion() as string
-    label = "0.9.24 (68)"
-    stampPath = "pkg:/source/static/buildStamp.json"
-    fs = CreateObject("roFileSystem")
-    if isValid(fs) and not fs.Exists(stampPath) then return label
-
-    raw = ReadAsciiFile(stampPath)
-    if not isValid(raw) then return label
-    parsed = ParseJson(raw)
-    if not isValid(parsed) or not isValidAndNotEmpty(parsed.label) then return label
-    return label + " - Built " + parsed.label
+    return "1.0.0"
 end function
 
 ' Save information from roAppInfo to m.global.app

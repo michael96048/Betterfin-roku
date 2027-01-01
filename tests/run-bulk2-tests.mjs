@@ -495,10 +495,11 @@ const seriesDetailsSource = read("components/tvshows/TVSeriesDetails.bs");
 assert(!movieDetailsSource.includes("watchState."), "Movie details route watch-state actions through Main");
 assert(!seriesDetailsSource.includes("watchState."), "Series details route watch-state actions through Main");
 
-assert(read("manifest").includes("major_version=0"), "manifest major version is 0");
-assert(read("manifest").includes("minor_version=9"), "manifest minor version is 9");
-assert(read("manifest").includes("build_version=68"), "manifest build version is 68");
-assert(read("source/utils/globals.bs").includes('0.9.24 (68)'), "About screen displays 0.9.24 build 68");
+assert(read("manifest").includes("major_version=1"), "manifest major version is 1");
+assert(read("manifest").includes("minor_version=0"), "manifest minor version is 0");
+assert(read("manifest").includes("build_version=0"), "manifest build version is 0");
+assert(read("source/utils/globals.bs").includes('return "1.0.0"'), "About screen displays 1.0.0");
+assert(!read("source/utils/globals.bs").includes("1.0.0 ("), "About screen does not add a separate build counter");
 assert(!read("source/utils/globals.bs").includes("beta"), "About screen no longer shows a beta version");
 assert(read("settings/settings.json").includes(`"settingName": "playback.autoQuality",
             "type": "bool",
@@ -833,7 +834,7 @@ for (let i = 0; i < 5000; i += 1) {
 assert(Object.values(firstPickCounts).every((count) => count > 700), "each of 5 shows, including recently played ones, keeps roughly equal first-slot odds");
 assert(read("source/utils/showPlaylists.bs").includes("[ShowShuffle] eligible pools:"), "Shuffle Shows logs eligible pool sizes and the first pick");
 assert(read("source/utils/showPlaylists.bs").includes("UserData.Played"), "played episodes with a missing LastPlayedDate still enter the cooldown fallback");
-assert(read("scripts/package-channel.mjs").includes("betterfin-${pkg.version}-roku-${build}.zip"), "sideload zip name starts with the version");
+assert(read("scripts/package-channel.mjs").includes("betterfin-${pkg.version}-roku.zip"), "sideload zip name starts with the version");
 assert(read("scripts/package-channel.mjs").includes('"-9"'), "sideload packaging uses max compression");
 assert(read("scripts/package-channel.mjs").includes("*.map"), "sideload packaging omits source maps");
 assert(read("source/static/whatsNew/0.1.10.json").includes("0.1.0-beta.1"), "What's New includes the beta.1 notes");
@@ -936,7 +937,9 @@ function imdbParentalGuideUrl(imdbId) {
 assert(imdbParentalGuideUrl("tt1234567") === "https://www.imdb.com/title/tt1234567/parentalguide", "Parents Guide builds the IMDb parentalguide URL");
 assert(read("source/utils/parentsGuide.bs").includes("https://www.imdb.com/title/"), "Parents Guide QR uses the full IMDb parentalguide address");
 assert(read("source/utils/parentsGuide.bs").includes("imdbParentalGuideShortUrl"), "Parents Guide shows the short IMDb address under the QR code");
-assert(read("source/utils/betterfinTrial.bs").includes('appVersion: "0.9.24"'), "trial status reports 0.9.24");
+assert(read("source/utils/betterfinTrial.bs").includes('appVersion: "1.0.0"'), "trial status reports 1.0.0");
+assert(read("source/utils/betterfinTrial.bs").includes("const TRIAL_DAYS = 14"), "the free trial lasts 14 days");
+assert(read("source/utils/betterfinTrial.bs").includes("if localTrialActive() then return true"), "a saved trial start still gets the full 14 days");
 assert(!read("components/SearchBox.xml").includes("VoiceTextEditBox"), "Search shows the typed query in one field");
 assert(read("components/SearchBox.xml").includes("DynamicMiniKeyboard"), "Search keeps the existing mini keyboard");
 assert(read("components/SearchBox.bs").includes("textEditBox.voiceEnabled = true"), "Search keyboard text field stays voice enabled");
@@ -954,8 +957,12 @@ assert(read("source/utils/betterfinApi.bs").includes("https://betterfin.pages.de
 assert(read("components/settings/AboutScreen.bs").includes("https://betterfin.pages.dev/privacy"), "About shows the privacy page");
 assert(read("components/settings/AboutScreen.bs").includes("https://betterfin.pages.dev/terms"), "About shows the terms page");
 assert(read("components/settings/AboutScreen.xml").includes("betterfin.pages.dev/privacy"), "About shows the short privacy address");
-assert(read("PRIVACY.md").includes("7-day free trial"), "PRIVACY.md describes the app-managed trial");
-assert(read("TERMS.md").includes("$1.99"), "TERMS.md describes the Lifetime Unlock price");
+assert(read("PRIVACY.md").includes("14-day free trial"), "PRIVACY.md describes the app-managed trial");
+assert(read("TERMS.md").includes("$2.99"), "TERMS.md describes the Lifetime Unlock price");
+assert(read("TERMS.md").includes("[LICENSE](LICENSE)"), "TERMS.md links the GPL license");
+assert(!read("PRIVACY.md").includes("talks only"), "PRIVACY.md does not claim the app talks only to the media server");
+assert(read("PRIVACY.md").includes("hashed-IP rate-limit counters"), "PRIVACY.md lists hashed-IP rate-limit counters");
+assert(read("PRIVACY.md").includes("kept for 90 days"), "PRIVACY.md states a feedback retention period");
 assert(!read("PRIVACY.md").includes("this repository"), "PRIVACY.md links the source page instead of saying this repository");
 assert(!read("TERMS.md").includes("this repository"), "TERMS.md links the source page instead of saying this repository");
 assert(read("source/utils/betterfinApi.bs").includes('GetChannelClientId()'), "device hash uses GetChannelClientId");
@@ -1024,7 +1031,10 @@ assert(read("NOTICE.md").includes("Copyright (c) Microsoft Corporation."), "thir
 assert(read("source/utils/homeRowsConfig.bs").includes("betterfin.homeRows"), "Home row customization is persisted per user");
 assert(read("components/settings/FeedbackScreen.xml").includes("No personal information, server details, or watch history will ever be transmitted."), "feedback screen shows the required privacy notice");
 assert(read("components/settings/FeedbackScreen.bs").includes("voiceEnabled = true"), "feedback entry supports Roku voice remote input");
-assert(read("PRIVACY.md").includes("anonymous channel client identifier"), "PRIVACY.md documents anonymous trial and unlock verification");
+assert(read("PRIVACY.md").includes("Roku channel client id"), "PRIVACY.md documents the trial channel client id");
+assert(!read("source/utils/rokuPay.bs").includes("/v1/roku/validate"), "unlock does not require a server purchase validation call");
+assert(!read("components/trial/UnlockScreen.bs").includes("$"), "the unlock screen does not hardcode a price");
+assert(read("components/trial/UnlockScreen.bs").includes("rokuPayCatalogPrice()"), "the unlock screen shows the catalog price");
 assert(read("source/Main.bs").includes("betterfinTrial.ensureAccess()"), "startup checks trial or unlock status before login");
 assert(read("source/utils/rokuPay.bs").includes('const BETTERFIN_LIFETIME_PRODUCT = "betterfin_lifetime"'), "the unlock product code is a single constant");
 assert(!read("components/trial/UnlockScreen.bs").includes("Redeem Unlock Code"), "the unlock screen has no redeem-code path");
@@ -1231,9 +1241,11 @@ const playedUpgrade = applyFetchedMovies(
   [{ Id: "cam-1", Type: "Movie", Path: "/movies/Upgraded/Upgraded.1080p.mkv", UserData: { Played: true, LastPlayedDate: "2026-02-01" } }]
 );
 assert(playedUpgrade.pinned.length === 0 && playedUpgrade.remaining.length === 0, "a newly played upgraded movie is removed from the watch list");
-assert(read("README.md").includes("0.9.24"), "README displays 0.9.24");
-assert(read("package.json").includes('"version": "0.9.24"'), "package version is 0.9.24");
-assert(read("CHANGELOG.md").includes("## 0.9.24"), "CHANGELOG includes 0.9.24");
+assert(read("README.md").includes("1.0.0"), "README displays 1.0.0");
+assert(read("README.md").includes("14-day free trial"), "README describes the 14-day trial");
+assert(read("package.json").includes('"version": "1.0.0"'), "package version is 1.0.0");
+assert(read("CHANGELOG.md").includes("## 1.0.0"), "CHANGELOG includes 1.0.0");
+assert(read("source/static/whatsNew/1.0.0.json").includes("14 days"), "What's New describes the 14-day trial");
 assert(read("settings/settings.json").includes("See your free trial status or unlock Betterfin."), "trial settings describe the trial and unlock");
 assert(!read("settings/settings.json").includes("redeem a single-use unlock code"), "trial settings no longer mention unlock codes");
 assert(read("components/ItemGrid/LoadVideoContentTask.bs").includes('intent = "beginning"') || read("source/utils/playbackStart.bs").includes('intent = "beginning"'), "playback start honors an explicit start-from-beginning request");
@@ -1254,7 +1266,7 @@ assert(read("components/tvshows/TVSeriesDetails.bs").includes("SeriesResumeTask"
 assert(read("source/api/Items.bs").includes("Overview,UserData"), "season episode lists include resume positions");
 assert(read("source/utils/misc.bs").includes("#if printReg"), "screen-open timings stay behind the debug flag");
 assert(read("components/home/LoadItemsTask.bs").includes("getResumeItemsTimed"), "Home Continue Watching does not wait forever on the resume lookup");
-assert(read("scripts/package-channel.mjs").includes("betterfin-${pkg.version}-roku-${build}.zip"), "the sideload zip name uses the package version");
+assert(read("scripts/package-channel.mjs").includes("betterfin-${pkg.version}-roku.zip"), "the sideload zip name uses the package version");
 assert(read("source/static/whatsNew/0.1.24.json").includes("0.1.0-beta.15"), "What's New includes the beta.15 notes");
 assert(read("source/static/whatsNew/0.1.25.json").includes("0.1.0-beta.15"), "What's New includes the 0.1.25 Home crash fix notes");
 assert(read("source/static/whatsNew/0.1.26.json").includes("0.1.0-beta.15"), "What's New includes the 0.1.26 error-report default notes");
@@ -1596,7 +1608,7 @@ assert(read("source/utils/searchIndex.bs").includes("entryId = item.LookupCI"), 
 assert(read("source/utils/searchIndex.bs").includes("ReadAsciiFile(path)"), "title cache reads the cache file after the existence check");
 assert(read("source/utils/searchIndex.bs").includes('return StrI(stamp.GetYear())'), "incremental sync builds a UTC timestamp ending in Z");
 assert(read("source/utils/searchMatch.bs").includes("function searchOneEditMatch("), "search accepts one wrong, missing, or swapped letter");
-assert(read("components/WhatsNewDialog.bs").includes("m.global.app.displayVersion"), "What's New shows the build stamp");
+assert(read("components/WhatsNewDialog.bs").includes("m.global.app.displayVersion"), "What's New shows the app version");
 assert(read("scripts/write-build-stamp.mjs").includes("America/Chicago"), "build stamp uses Central time");
 assert(read("source/static/whatsNew/0.1.32.json").includes("0.1.0-beta.17"), "What's New includes the beta.17 notes");
 assert(read("source/static/whatsNew/0.9.38.json").includes("0.9.0 (release candidate 1)"), "What's New includes the 0.9.0 release candidate notes");

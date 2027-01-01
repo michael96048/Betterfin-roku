@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.0
+
+- Version 1.0.0 matches the Channel Store version. About and Settings show 1.0.0.
+- The free trial is 14 days. A trial already in progress keeps its start time.
+- The Lifetime Unlock is a one-time Roku Pay purchase. The unlock screen shows the price from the Roku catalog.
+- A purchase is confirmed on the device with Roku Pay and can be restored after a reinstall.
+
 ## 0.9.24
 
 - Build 68 is version 0.9.24. Choosing a user from Switch User opens that user's Home, and Back returns to the previous user.

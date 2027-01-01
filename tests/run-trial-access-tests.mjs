@@ -65,3 +65,15 @@ assert(!trialSource.includes("clearUnlocked()"), "a Roku Pay check never clears 
 assert(trialSource.includes("betterfin_lifetime is not in the catalog for this channel"), "a missing catalog product is logged");
 assert(trialSource.includes("if not paywallAllowed() then return true"), "a channel without the product does not show the paywall");
 assert(read("source/utils/rokuPay.bs").includes("function rokuPayCatalogCheck()"), "the catalog check reports whether the product exists");
+assert(read("source/utils/rokuPay.bs").includes('rokuPayWait(store, "purchases", "getAllPurchases", 4000)'), "restore checks getAllPurchases first");
+assert(read("source/utils/rokuPay.bs").includes('item.cost'), "the catalog price comes from the store cost");
+assert(!read("source/utils/betterfinTrial.bs").includes("rokuPayValidateOnServer"), "a purchase does not wait on server validation");
+assert(read("source/utils/betterfinTrial.bs").includes("const TRIAL_DAYS = 14"), "trial access uses a 14-day window");
+
+function daysRemaining(started, now, trialDays) {
+  const elapsedDays = Math.floor((now - started) / 86400);
+  return Math.max(0, trialDays - elapsedDays);
+}
+const started = 1_700_000_000;
+assert(daysRemaining(started, started + (8 * 86400), 14) === 6, "a trial started 8 days ago still has 6 days of a 14-day trial");
+assert(daysRemaining(started, started + (14 * 86400), 14) === 0, "a 14-day trial ends 14 days after the saved start");

@@ -14,7 +14,7 @@ if (!major || !minor || !build) {
 }
 
 const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
-const zipName = `betterfin-${pkg.version}-roku-${build}.zip`;
+const zipName = `betterfin-${pkg.version}-roku.zip`;
 rmSync(join(root, zipName), { force: true });
 rmSync(join(root, "betterfin-roku.zip"), { force: true });
 

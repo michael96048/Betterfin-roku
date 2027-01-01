@@ -23,9 +23,9 @@ sub init()
 
     price = rokuPayCatalogPrice()
     if price <> ""
-        m.price.text = tr("One-time unlock") + ": " + price
+        m.price.text = price
     else
-        m.price.text = tr("The price could not be loaded. Try Restore purchases, or try again later.")
+        m.price.text = ""
     end if
 end sub
 

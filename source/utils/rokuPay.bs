@@ -1,4 +1,3 @@
-import "pkg:/source/utils/betterfinApi.bs"
 import "pkg:/source/utils/misc.bs"
 
 const BETTERFIN_LIFETIME_PRODUCT = "betterfin_lifetime"
@@ -127,31 +126,15 @@ function rokuPayBuy() as object
     end if
 
     result.purchaseId = rokuPayPurchaseId(status)
-    if result.purchaseId = ""
-        restored = rokuPayRestore()
-        result.purchaseId = restored.purchaseId
+    restored = rokuPayRestore()
+    if restored.owned
+        result.ok = true
+        if result.purchaseId = "" then result.purchaseId = restored.purchaseId
+        return result
     end if
-    result.ok = result.purchaseId <> ""
-    if not result.ok then result.message = "The purchase finished without a transaction id."
+    result.ok = status.status = 1
+    if not result.ok then result.message = "The purchase could not be completed."
     return result
-end function
-
-function rokuPayValidateOnServer(purchaseId as string) as boolean
-    if not isValidAndNotEmpty(purchaseId) then return false
-    response = betterfinApiPostJson("/v1/roku/validate", {
-        transactionId: purchaseId,
-        productCode: rokuPayProductCode(),
-        channelClientId: betterfinChannelClientId(),
-        platform: "roku"
-    }, 4000)
-    if not response.ok or not isValid(response.body) then return false
-    entitled = response.body.LookupCI("isEntitled")
-    if type(entitled) = "roBoolean" or type(entitled) = "Boolean"
-        if entitled = true then return true
-    else if isValid(entitled) and LCase(entitled.ToStr()) = "true"
-        return true
-    end if
-    return LCase(response.body.LookupCI("status") ?? "") = "unlocked"
 end function
 
 function betterfinChannelClientId() as string

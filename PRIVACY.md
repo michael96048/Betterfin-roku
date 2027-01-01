@@ -4,57 +4,55 @@ Betterfin is a client for Roku and Fire TV. You point it at a media server you c
 
 The current policy is also published at [https://betterfin.pages.dev/privacy](https://betterfin.pages.dev/privacy).
 
-## What Betterfin does not do
+## What stays on your devices and servers
 
-- Betterfin does not include advertising or third-party tracking.
-- Betterfin does not send your library, watch history, credentials, or server URL to the Betterfin service.
-- Betterfin does not operate a cloud account, proxy, or hosted media server.
+Betterfin does not include advertising or third-party tracking. It does not send your library, watch history, credentials, or server URL to the Betterfin service. Login credentials and session tokens stay on the device and are sent only to the server you configured.
 
-## What Betterfin communicates
+An on-device title cache of Movies and TV Series names stays on the device and is cleared when you sign out. Who's watching profiles are stored only on the device.
 
-Betterfin communicates with:
+The administrator of the server you connect to controls how that server stores accounts, library metadata, and playback activity.
 
-1. The media server URL that you enter. Aside from the Betterfin service described below, Betterfin talks only to that server.
-2. Platform services required to run the app, including Roku Pay on Roku and Amazon In-App Purchasing on Fire TV.
-3. The Betterfin service at `https://betterfin.pages.dev`, when the app checks a free trial or a purchase, when you submit **Report a Problem / Suggest a Feature**, or when automatic error reports are enabled.
+## What Betterfin communicates with
 
-Login credentials and session tokens stay on the device so the app can reconnect to your server. That data is sent only to the server you configured.
+Betterfin talks to the media server URL that you enter. It also uses platform services required to run the app, including Roku account, playback, and Roku Pay services on Roku, and Amazon In-App Purchasing on Fire TV.
 
-Betterfin keeps an on-device title cache of Movies and TV Series names so search can show local matches quickly. That cache stays on the device and is cleared when you sign out. Who's watching profiles are stored only on the device.
+The Betterfin service at `https://betterfin.pages.dev` is used when the app checks the free trial, when you submit **Report a Problem / Suggest a Feature**, and when automatic error reports are on.
 
 ## Trial and Lifetime Unlock
 
-Betterfin includes an app-managed 7-day free trial. After the trial, a one-time Lifetime Unlock costs $1.99. On Roku the purchase is made through Roku Pay. On Fire TV the purchase is made through Amazon In-App Purchasing. A purchase can be restored on another device signed in to the same store account.
+Betterfin includes an app-managed 14-day free trial. A trial already in progress keeps its original start time and lasts 14 days from that start. After the trial, the Roku Channel Store build is unlocked with a one-time $2.99 purchase of `betterfin_lifetime` through Roku Pay. The price shown in the app comes from the Roku catalog. On Fire TV the purchase is made through Amazon In-App Purchasing. A purchase can be restored on another device signed in to the same store account.
+
+The trial check sends the Roku channel client id, the platform name, and the app version. The channel client id is not a raw device serial number. Betterfin does not send a server URL or username with that request. The unlock itself is confirmed on the device through Roku Pay.
 
 New users are not offered unlock codes. An unlock already granted on a device stays in place.
-
-The trial check sends an anonymous channel client identifier, the platform name, and the app version. The identifier is not a raw device ID. Purchase validation sends the store transaction identifier so the service can confirm the purchase with Roku or Amazon. Betterfin does not send a server URL or username with those requests.
 
 ## What the service stores
 
 The Betterfin service stores:
 
-- the anonymous channel client identifier and the trial start time
-- purchase validation results
-- opt-out error reports and feedback that you send
+- the platform
+- the app version
+- the trial start time, tied to the Roku channel client id
+- hashed-IP rate-limit counters
+- feedback you submit, including automatic error reports when that setting is on
 
-Error reports and feedback are sanitized. They do not include server addresses, usernames, passwords or tokens, IP addresses, or watch history.
+Feedback and error reports are sanitized. They do not include server addresses, usernames, passwords or tokens, raw IP addresses, or watch history.
 
-## Retention and deletion
+## Retention
 
-Trial and purchase records are kept so the trial and Lifetime Unlock can be honored, including after a reinstall on the same store account. Error reports and feedback are kept only as long as needed to review the report. To ask for deletion of records tied to your channel client identifier, use **Report a Problem / Suggest a Feature** in the app. Do not include server URLs, passwords, or other private data in that message.
+- Platform, app version, channel client id, and trial start are kept for 1 year after the trial start.
+- Hashed-IP rate-limit counters are kept for 24 hours.
+- Feedback and automatic error reports are kept for 90 days.
 
-## Refunds
-
-Refunds are handled by Roku for Roku Pay purchases and by Amazon for Amazon In-App Purchasing. Betterfin does not process card payments.
+To ask for deletion of records tied to your channel client id, use **Report a Problem / Suggest a Feature** in the app. Do not include server URLs, passwords, or other private data in that message.
 
 ## Automatic error reports
 
 **Automatically Send Error Reports** is on by default. You can turn it off anytime in Betterfin Settings.
 
-## Your media server
+## Refunds
 
-The administrator of the server you connect to controls how that server stores accounts, library metadata, and playback activity.
+Refunds are handled by Roku for Roku Pay purchases and by Amazon for Amazon In-App Purchasing. Betterfin does not process card payments.
 
 ## Contact
 
