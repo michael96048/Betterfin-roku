@@ -21,6 +21,7 @@ sub OnScreenShown()
 end sub
 
 function serverLabelFor(profile as object, profiles as object) as string
+    if not isValid(profile) then return ""
     username = profile.LookupCI("username") ?? profile.LookupCI("name") ?? ""
     sameName = 0
     for each other in profiles
@@ -40,6 +41,7 @@ function serverLabelFor(profile as object, profiles as object) as string
 end function
 
 function imageForProfile(profile as object) as string
+    if not isValid(profile) then return ""
     serverImage = profile.LookupCI("imageUri") ?? profile.LookupCI("ImageURL") ?? ""
     if isValidAndNotEmpty(serverImage) then return serverImage
 
@@ -49,40 +51,62 @@ function imageForProfile(profile as object) as string
     return ""
 end function
 
+function tileContent(profile as object, profiles as object) as object
+    item = CreateObject("roSGNode", "ContentNode")
+    displayName = ""
+    userId = ""
+    if isValid(profile)
+        displayName = profile.LookupCI("username") ?? profile.LookupCI("name") ?? ""
+        userId = profile.LookupCI("id") ?? ""
+    end if
+    if not isValidAndNotEmpty(displayName) then displayName = userId
+    item.title = displayName
+    item.id = userId
+    item.addField("userId", "string", false)
+    item.userId = userId
+    item.addField("serverLabel", "string", false)
+    item.serverLabel = serverLabelFor(profile, profiles)
+    item.addField("imageUri", "string", false)
+    item.imageUri = imageForProfile(profile)
+    item.addField("showRemove", "boolean", false)
+    item.showRemove = isStringEqual(m.removeArmedId, userId)
+    return item
+end function
+
+sub appendProfileTile(item as object, index as integer)
+    tile = CreateObject("roSGNode", "ChangeUserItem")
+    tile.itemContent = item
+    tile.translation = [index * 220, 0]
+    m.profileTiles.appendChild(tile)
+    m.tileNodes.push(tile)
+    print "[bf-profile] tile index="; index; " title="; item.title
+end sub
+
 sub onProfilesChanged()
-    content = CreateObject("roSGNode", "ContentNode")
-    row = content.createChild("ContentNode")
     profiles = []
     parsedProfiles = ParseJson(m.top.profilesJson ?? "[]")
     if type(parsedProfiles) = "roArray" or type(parsedProfiles) = "Array"
         profiles = parsedProfiles
     end if
     print "[bf-profile] tiles received="; profiles.count()
-    focusIndex = 0
-    index = 0
-    if isValid(profiles)
-        for each profile in profiles
-            item = row.createChild("ContentNode")
-            displayName = profile.LookupCI("username") ?? profile.LookupCI("name") ?? ""
-            if not isValidAndNotEmpty(displayName) then displayName = profile.LookupCI("id") ?? ""
-            item.title = displayName
-            item.id = profile.LookupCI("id") ?? ""
-            item.addField("userId", "string", false)
-            item.userId = item.id
-            item.addField("serverLabel", "string", false)
-            item.serverLabel = serverLabelFor(profile, profiles)
-            item.addField("imageUri", "string", false)
-            item.imageUri = imageForProfile(profile)
-            item.addField("showRemove", "boolean", false)
-            item.showRemove = isStringEqual(m.removeArmedId, item.id)
-            if isValidAndNotEmpty(m.top.preselectUserId) and isStringEqual(item.id, m.top.preselectUserId)
-                focusIndex = index
-            end if
-            index++
-        end for
-    end if
 
-    addItem = row.createChild("ContentNode")
+    while m.profileTiles.getChildCount() > 0
+        m.profileTiles.removeChildIndex(0)
+    end while
+    m.profileTiles.translation = [80, 300]
+    m.tileNodes = []
+
+    focusIndex = 0
+    for i = 0 to profiles.count() - 1
+        profile = profiles[i]
+        item = tileContent(profile, profiles)
+        appendProfileTile(item, i)
+        if isValidAndNotEmpty(m.top.preselectUserId) and isStringEqual(item.userId, m.top.preselectUserId)
+            focusIndex = i
+        end if
+    end for
+
+    addItem = CreateObject("roSGNode", "ContentNode")
     addItem.title = tr("Add User")
     addItem.id = "add-user"
     addItem.addField("userId", "string", false)
@@ -93,24 +117,11 @@ sub onProfilesChanged()
     addItem.imageUri = ""
     addItem.addField("showRemove", "boolean", false)
     addItem.showRemove = false
+    appendProfileTile(addItem, profiles.count())
 
-    while m.profileTiles.getChildCount() > 0
-        m.profileTiles.removeChildIndex(0)
-    end while
-
-    m.tileNodes = []
-    row = content.getChild(0)
-    for i = 0 to row.getChildCount() - 1
-        tile = CreateObject("roSGNode", "ChangeUserItem")
-        tile.itemContent = row.getChild(i)
-        tile.translation = [i * 244, 0]
-        m.profileTiles.appendChild(tile)
-        m.tileNodes.push(tile)
-    end for
-
-    print "[bf-profile] tiles created="; m.tileNodes.count()
     m.focusIndex = focusIndex
     updateTileFocus()
+    print "[bf-profile] rendered children="; m.profileTiles.getChildCount()
     m.top.setFocus(true)
 end sub
 
@@ -123,12 +134,12 @@ sub updateTileFocus()
         m.tileNodes[i].itemHasFocus = (i = m.focusIndex)
     end for
 
-    visibleLeft = 120
-    tileLeft = visibleLeft + m.profileTiles.translation[0] + (m.focusIndex * 244)
+    visibleLeft = 80
+    tileLeft = visibleLeft + m.profileTiles.translation[0] + (m.focusIndex * 220)
     if tileLeft < 80
         m.profileTiles.translation = [m.profileTiles.translation[0] + (80 - tileLeft), 300]
-    else if tileLeft + 220 > 1840
-        m.profileTiles.translation = [m.profileTiles.translation[0] - ((tileLeft + 220) - 1840), 300]
+    else if tileLeft + 200 > 1840
+        m.profileTiles.translation = [m.profileTiles.translation[0] - ((tileLeft + 200) - 1840), 300]
     end if
 end sub
 

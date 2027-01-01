@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.23
+
+- Build 67 is version 0.9.23. Who's watching builds one tile per saved user, then Add User, so the second user stays on screen.
+
 ## 0.9.22
 
 - Build 66 is version 0.9.22. Who's watching draws every saved user tile, not only the first one.

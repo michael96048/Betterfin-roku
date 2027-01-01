@@ -16,7 +16,7 @@
     <Poster id="finLogo" uri="pkg:/images/logo.png" translation="[860, 36]" width="200" height="90" loadDisplayMode="scaleToFit" />
     <Label id="title" text="Who's watching?" translation="[0, 140]" width="1920" height="70" horizAlign="center" font="font:LargeBoldSystemFont" color="0xFFFFFFFF" />
     <Label id="help" text="Press * on a profile to remove it or change its picture." translation="[160, 214]" width="1600" height="40" horizAlign="center" font="font:SmallSystemFont" color="0xD5E4F2FF" />
-    <Group id="profileTiles" translation="[120, 300]" />
+    <Group id="profileTiles" translation="[80, 300]" />
     <Label id="status" text="" translation="[160, 920]" width="1600" height="50" horizAlign="center" font="font:SmallSystemFont" color="0xFFFFFFFF" />
   </children>
 </component>
