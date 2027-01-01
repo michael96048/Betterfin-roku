@@ -1,4 +1,5 @@
 ' Two-letter profile initials used when a user has no profile image.
+import "pkg:/source/utils/misc.bs"
 
 function userInitialsFromName(name as dynamic) as string
     if not isValid(name) then return "?"

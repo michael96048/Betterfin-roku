@@ -1,5 +1,6 @@
 import "pkg:/source/enums/ImageType.bs"
 import "pkg:/source/utils/deviceProfiles.bs"
+import "pkg:/source/utils/profilePictures.bs"
 import "pkg:/source/utils/misc.bs"
 import "pkg:/source/utils/showPlaylists.bs"
 import "pkg:/source/utils/trailers.bs"
@@ -42,13 +43,36 @@ function LoginFlow()
         ServerVersionCheck(serverVersion)
     end if
 
-    if deviceProfiles.shouldShowOnLaunch() and m.whosWatchingHandled <> true
-        selectedProfile = CreateWhosWatchingGroup()
+    deepLinkLaunch = isValidAndNotEmpty(m.global.deepLinkMediaType) and isValidAndNotEmpty(m.global.deepLinkContentId)
+    if deepLinkLaunch and m.whosWatchingHandled <> true
+        selectedProfile = deviceProfiles.lastNonChildProfileId()
         m.whosWatchingHandled = true
+        if isValidAndNotEmpty(selectedProfile)
+            selectedProfileData = deviceProfiles.profileById(selectedProfile)
+            if isValid(selectedProfileData) and isValidAndNotEmpty(selectedProfileData.serverUrl)
+                set_setting("server", selectedProfileData.serverUrl)
+                session.server.UpdateURL(selectedProfileData.serverUrl)
+            end if
+            set_setting("active_user", selectedProfile)
+        end if
+    else if (m.forceWhosWatching = true or deviceProfiles.shouldShowOnLaunch()) and m.whosWatchingHandled <> true
+        SendPerformanceBeacon("AppDialogInitiate")
+        selectedProfile = CreateWhosWatchingGroup()
+        SendPerformanceBeacon("AppDialogComplete")
+        switchPicker = m.forceWhosWatching = true
+        m.whosWatchingHandled = true
+        m.forceWhosWatching = false
         if selectedProfile = "backPressed"
-            return false
+            if switchPicker and isValidAndNotEmpty(m.switchReturnUserId)
+                set_setting("active_user", m.switchReturnUserId)
+            else
+                return false
+            end if
         else if selectedProfile = "addProfile"
             unset_setting("active_user")
+            m.forceManualLogin = true
+            unset_setting("server")
+            goto start_login
         else if isValidAndNotEmpty(selectedProfile)
             selectedProfileData = deviceProfiles.profileById(selectedProfile)
             if isValid(selectedProfileData) and isValidAndNotEmpty(selectedProfileData.serverUrl)
@@ -79,7 +103,10 @@ function LoginFlow()
             userIgnoreListArray.push(ignoredUser.ID)
         end for
 
-        if numPubUsers > 0 or numSavedUsers > 0
+        if m.forceManualLogin = true
+            m.forceManualLogin = false
+            userSelected = ""
+        else if numPubUsers > 0 or numSavedUsers > 0
             publicUsersNodes = []
             publicUserIds = []
             ' load public users
@@ -112,7 +139,9 @@ function LoginFlow()
                                 user.name = savedUser.username
                             end if
 
-                            user.ImageURL = UserImageURL(user.id)
+                            if isValid(savedUser.PrimaryImageTag)
+                                user.ImageURL = UserImageURL(user.id, { "tag": savedUser.PrimaryImageTag })
+                            end if
 
                             publicUsersNodes.push(user)
                         end if
@@ -153,6 +182,7 @@ function LoginFlow()
                         end if
                     else
                         session.user.Login(currentUserResponse.body, true)
+                        deviceProfiles.rememberCurrentUser()
                         LoadUserAbilities()
                         return true
                     end if
@@ -160,9 +190,11 @@ function LoginFlow()
                     print "No auth token found in registry for selected user"
                 end if
                 'Try to login without password. If the token is valid, we're done
+                if not isValidAndNotEmpty(userSelected) then userSelected = ""
                 userData = get_token(userSelected, "")
                 if isValid(userData)
                     session.user.Login(userData, true)
+                    deviceProfiles.rememberCurrentUser()
                     LoadUserAbilities()
                     return true
                 else
@@ -174,7 +206,13 @@ function LoginFlow()
         end if
 
         stopLoadingSpinner()
-        passwordEntry = CreateSigninGroup(userSelected, UserImageURL(m.global.session.user.id))
+        SendPerformanceBeacon("AppDialogInitiate")
+        signInUserId = ""
+        if isValid(m.global.session) and isValid(m.global.session.user) and isValidAndNotEmpty(m.global.session.user.id)
+            signInUserId = m.global.session.user.id
+        end if
+        signInImageTag = chainLookup(m.global.session, "user.PrimaryImageTag")
+        passwordEntry = CreateSigninGroup(userSelected, profilePictures.badgeImageUri(signInUserId, signInImageTag))
         SendPerformanceBeacon("AppDialogComplete") ' Roku Performance monitoring - Dialog Closed
         if passwordEntry = "backPressed"
             if numPubUsers > 0
@@ -201,6 +239,7 @@ function LoginFlow()
                     userData = get_token(myUsername, "")
                     if isValid(userData)
                         session.user.Login(userData, true)
+                        deviceProfiles.rememberCurrentUser()
                         LoadUserAbilities()
                         return true
                     else
@@ -242,12 +281,19 @@ end function
 
 function CreateWhosWatchingGroup() as string
     group = CreateObject("roSGNode", "WhosWatching")
-    group.profiles = deviceProfiles.listSignedInProfiles()
+    group.preselectUserId = get_setting("active_user", "")
+    launchProfiles = deviceProfiles.listSignedInProfiles()
+    if m.forceWhosWatching = true
+        launchProfiles = deviceProfiles.listSignedInProfilesForServer(chainLookupReturn(m.global, "session.server.id", ""))
+    end if
+    group.profilesJson = FormatJson(launchProfiles)
     m.global.sceneManager.callFunc("pushScene", group)
 
     port = CreateObject("roMessagePort")
     group.observeField("selectedUserId", port)
     group.observeField("addProfile", port)
+    group.observeField("removeUserId", port)
+    group.observeField("changePictureUserId", port)
     group.observeField("backPressed", port)
 
     while true
@@ -255,12 +301,29 @@ function CreateWhosWatchingGroup() as string
         if type(msg) = "roSGNodeEvent"
             if msg.getField() = "selectedUserId" and isValidAndNotEmpty(group.selectedUserId)
                 selected = group.selectedUserId
-                m.global.sceneManager.callFunc("popScene")
+                if isValid(m.global.sceneManager.callFunc("getPreviousScene"))
+                    m.global.sceneManager.callFunc("popScene")
+                end if
                 return selected
             end if
             if msg.getField() = "addProfile" and group.addProfile = true
-                m.global.sceneManager.callFunc("popScene")
+                if isValid(m.global.sceneManager.callFunc("getPreviousScene"))
+                    m.global.sceneManager.callFunc("popScene")
+                end if
                 return "addProfile"
+            end if
+            if msg.getField() = "removeUserId" and isValidAndNotEmpty(group.removeUserId)
+                returnValue = show_dialog(tr("Remove this profile from this Roku?"), [tr("Yes"), tr("No, Cancel")], 1)
+                if returnValue = 0
+                    deviceProfiles.removeProfileFromDevice(group.removeUserId)
+                    group.profilesJson = FormatJson(deviceProfiles.listSignedInProfiles())
+                end if
+                group.removeUserId = ""
+            end if
+            if msg.getField() = "changePictureUserId" and isValidAndNotEmpty(group.changePictureUserId)
+                openProfilePicturePicker(group.changePictureUserId)
+                group.changePictureUserId = ""
+                group.profilesJson = FormatJson(deviceProfiles.listSignedInProfiles())
             end if
             if msg.getField() = "backPressed"
                 return "backPressed"
@@ -270,6 +333,29 @@ function CreateWhosWatchingGroup() as string
 
     return "backPressed"
 end function
+
+sub openProfilePicturePicker(userId as string)
+    picker = CreateObject("roSGNode", "ProfilePicturePicker")
+    picker.userId = userId
+    m.global.sceneManager.callFunc("pushScene", picker)
+    port = CreateObject("roMessagePort")
+    picker.observeField("pictureChosen", port)
+    picker.observeField("backPressed", port)
+    while true
+        msg = wait(0, port)
+        active = m.global.sceneManager.callFunc("getActiveScene")
+        if not isValid(active) or not active.isSubType("ProfilePicturePicker")
+            return
+        end if
+        if type(msg) = "roSGNodeEvent" and (msg.getField() = "pictureChosen" or msg.getField() = "backPressed")
+            active = m.global.sceneManager.callFunc("getActiveScene")
+            if isValid(active) and active.isSubType("ProfilePicturePicker")
+                m.global.sceneManager.callFunc("popScene")
+            end if
+            return
+        end if
+    end while
+end sub
 
 sub ServerVersionCheck(systemVersion as string)
     meetsRequirements = serverVersionMeetsMinimumRequirements(systemVersion, minimumServerVersion)
@@ -401,7 +487,9 @@ function CreateServerGroup() as string
             if node = "submit"
                 m.scene.isLoading = true
 
-                serverUrl = inferServerUrl(screen.serverUrl)
+                serverUrl = screen.serverUrl
+                if not isValidAndNotEmpty(serverUrl) then serverUrl = ""
+                serverUrl = inferServerUrl(serverUrl)
 
                 isConnected = session.server.UpdateURL(serverUrl)
                 serverInfoResult = invalid
@@ -471,23 +559,25 @@ function CreateServerGroup() as string
 end function
 
 function CreateUserSelectGroup(users = [])
-    group = CreateObject("roSGNode", "UserSelect")
+    group = CreateObject("roSGNode", "WhosWatching")
+    group.serverUserMode = true
+    profileTiles = []
+    for each user in users
+        profileTiles.push({
+            id: user.id,
+            username: user.name,
+            name: user.name,
+            imageUri: user.ImageURL ?? "",
+            serverUrl: "",
+            serverId: ""
+        })
+    end for
+    group.profilesJson = FormatJson(profileTiles)
     m.global.sceneManager.callFunc("pushScene", group)
     port = CreateObject("roMessagePort")
-
-    userIgnoreListSetting = get_setting("userIgnoreList", "[]")
-    userIgnoreList = ParseJson(userIgnoreListSetting)
-
-    group.hiddenUserList = userIgnoreList
-    group.itemContent = users
-    group.findNode("userRow").observeField("userSelected", port)
-    group.observeField("forgetUser", port)
-    group.observeField("hideUser", port)
-    group.observeField("showUser", port)
-
-    manualLoginButton = group.findNode("manualLogin")
-    manualLoginButton.observeField("selected", port)
-
+    group.observeField("selectedUserName", port)
+    group.observeField("addProfile", port)
+    group.observeField("removeUserId", port)
     group.observeField("backPressed", port)
 
     while true
@@ -497,6 +587,28 @@ function CreateUserSelectGroup(users = [])
             return -1
         else if isNodeEvent(msg, "backPressed")
             return "backPressed"
+        else if type(msg) = "roSGNodeEvent" and msg.getField() = "selectedUserName" and isValidAndNotEmpty(group.selectedUserName)
+            return group.selectedUserName
+        else if type(msg) = "roSGNodeEvent" and msg.getField() = "addProfile" and group.addProfile = true
+            session.user.Update("id", "")
+            return ""
+        else if type(msg) = "roSGNodeEvent" and msg.getField() = "removeUserId" and isValidAndNotEmpty(group.removeUserId)
+            returnValue = show_dialog(tr("Remove this user from the list?"), [tr("Yes"), tr("No, Cancel")], 1)
+            if returnValue = 0
+                forgetUserID = group.removeUserId
+                remaining = []
+                for each user in users
+                    if not isStringEqual(user.id, forgetUserID) then remaining.push(user)
+                end for
+                users = remaining
+                profileTiles = []
+                for each user in users
+                    profileTiles.push({ id: user.id, username: user.name, name: user.name, imageUri: user.ImageURL ?? "", serverUrl: "", serverId: "" })
+                end for
+                group.profilesJson = FormatJson(profileTiles)
+                registry_delete("token", forgetUserID)
+            end if
+            group.removeUserId = ""
         else if type(msg) = "roSGNodeEvent" and msg.getField() = "forgetUser"
             returnValue = show_dialog(tr("Are you sure you want to forget this user?"), [tr("Yes"), tr("No, Cancel")], 1)
             if returnValue = 0
@@ -598,17 +710,22 @@ end function
 function CreateSigninGroup(user = "", profileImageUri = "")
     ' Get and Save Jellyfin user login credentials
     group = CreateObject("roSGNode", "SigninScene")
-    group.user = user
-    group.profileImageUri = profileImageUri
+    if isValidAndNotEmpty(user)
+        group.user = user
+    else
+        group.user = ""
+    end if
+    if isValidAndNotEmpty(profileImageUri)
+        group.profileImageUri = profileImageUri
+    else
+        group.profileImageUri = ""
+    end if
 
     m.global.sceneManager.callFunc("pushScene", group)
     port = CreateObject("roMessagePort")
 
     ' Add checkbox for saving credentials
     saveCredentials = group.findNode("saveCredentials")
-
-    quickConnect = group.findNode("quickConnect")
-    quickConnect.observeField("selected", port)
 
     button = group.findNode("submit")
     button.observeField("selected", port)
@@ -633,7 +750,11 @@ function CreateSigninGroup(user = "", profileImageUri = "")
             if isStringEqual(node, "submit")
                 startLoadingSpinner()
                 ' Validate credentials
-                activeUser = get_token(username.value, password.value)
+                signInName = username.value
+                signInPassword = password.value
+                if not isValidAndNotEmpty(signInName) then signInName = ""
+                if not isValid(signInPassword) then signInPassword = ""
+                activeUser = get_token(signInName, signInPassword)
                 if isValid(activeUser)
                     set_setting("saveCredentials", saveCredentials.checkedState[0].toStr())
 
@@ -645,43 +766,11 @@ function CreateSigninGroup(user = "", profileImageUri = "")
                     else
                         session.user.Login(activeUser)
                     end if
+                    deviceProfiles.rememberCurrentUser()
                     return "true"
                 end if
                 stopLoadingSpinner()
                 group.alert = tr("Login attempt failed.")
-            else if isStringEqual(node, "quickConnect")
-                json = initQuickConnect()
-                if json = invalid
-                    group.alert = tr("Quick Connect not available.")
-                else
-                    ' Server user is talking to is at least 10.8 and has quick connect enabled...
-                    m.quickConnectDialog = createObject("roSGNode", "QuickConnectDialog")
-                    m.quickConnectDialog.saveCredentials = saveCredentials.checkedState[0]
-                    m.quickConnectDialog.quickConnectJson = json
-                    m.quickConnectDialog.title = tr("Quick Connect")
-                    m.quickConnectDialog.message = [tr("Here is your Quick Connect code: ") + json.Code, tr("(Dialog will close automatically)")]
-                    m.quickConnectDialog.buttons = [tr("Cancel")]
-                    m.quickConnectDialog.observeField("authenticated", port)
-                    dlgPalette = createObject("roSGNode", "RSGPalette")
-                    dlgPalette.colors = {
-                        DialogBackgroundColor: ColorPalette.ELEMENTBACKGROUND,
-                        DialogFocusColor: chainLookupReturn(m.global.session, "user.settings.colorCursor", ColorPalette.HIGHLIGHT),
-                        DialogFocusItemColor: ColorPalette.WHITE,
-                        DialogSecondaryTextColor: ColorPalette.WHITE,
-                        DialogSecondaryItemColor: ColorPalette.LIGHTBLUE,
-                        DialogTextColor: ColorPalette.WHITE
-                    }
-                    m.quickConnectDialog.palette = dlgPalette
-                    m.scene.dialog = m.quickConnectDialog
-                end if
-            else if msg.getField() = "authenticated"
-                authenticated = msg.getData()
-                if authenticated
-                    ' Quick connect authentication was successful...
-                    return "true"
-                else
-                    m.global.sceneManager.callFunc("standardDialog", "Quick Connect Error", { data: ["<p>" + tr("There was an error authenticating via Quick Connect.") + "</p>"] })
-                end if
             end if
         end if
     end while
@@ -738,6 +827,7 @@ function CreateMovieDetailsGroup(movie as object) as dynamic
     if not isValid(movie) or not isValid(movie.id) then return invalid
 
     startLoadingSpinner()
+    openClock = CreateObject("roTimespan")
     ' get movie meta data
     movieMetaData = ItemMetaData(movie.id)
     ' validate movie meta data
@@ -750,7 +840,14 @@ function CreateMovieDetailsGroup(movie as object) as dynamic
     group.observeField("quickPlayNode", m.port)
     group.overhangTitle = movie.title
     group.optionsAvailable = false
-    ' Fetch dynamic button data before showing screen
+    m.global.sceneManager.callFunc("pushScene", group)
+    group.itemContent = movieMetaData
+    group.observeField("refreshMovieDetailsData", m.port)
+    group.observeField("promptCamQuality", m.port)
+    stopLoadingSpinner()
+    logScreenOpen("movie", openClock)
+
+    ' Fetch dynamic button data after the page is visible
     soundtrackData = api.items.Get({
         userId: m.global.session.user.id,
         includeItemTypes: ItemType.MUSICALBUM,
@@ -762,10 +859,6 @@ function CreateMovieDetailsGroup(movie as object) as dynamic
 
     trailerData = loadLocalTrailers(movie.id)
     partsData = api.videos.GetAdditionalParts(movie.id)
-    m.global.sceneManager.callFunc("pushScene", group)
-    group.itemContent = movieMetaData
-    group.observeField("refreshMovieDetailsData", m.port)
-    group.observeField("promptCamQuality", m.port)
     group.trailerAvailable = movieHasTrailer(movie.id, movieMetaData.json) or isValidAndNotEmpty(trailerData)
     soundtrackAlbumData = chainLookup(soundtrackData, "Items")
     group.soundtrackAvailable = isValidAndNotEmpty(soundtrackAlbumData)
@@ -790,48 +883,17 @@ function CreateMovieDetailsGroup(movie as object) as dynamic
     extras = group.findNode("extrasGrid")
     extras.observeFieldScoped("selectedItem", m.port)
     extras.callFunc("loadParts", movieMetaData.json)
-    ' done building MovieDetails view
-    stopLoadingSpinner()
     return group
 end function
 
-function hasResummableEpisode(parentID as string) as boolean
-    if not isValidAndNotEmpty(parentID) then return false
-
-    ' Check if there is at least 1 resummable item
-    data = api.useritems.GetResumeItems({
-        parentId: parentID,
-        userid: m.global.session.user.id,
-        SortBy: "SortName",
-        recursive: true,
-        SortOrder: "Ascending",
-        Filters: "IsResumable",
-        limit: 1,
-        EnableTotalRecordCount: false
-    })
-
-    if isValid(data) and isValidAndNotEmpty(data.Items) then return true
-
-    return false
-end function
-
-function hasUnplayedEpisode(parentID as string) as boolean
-    if not isValidAndNotEmpty(parentID) then return false
-
-    ' Check if there is at least 1 unplayed item
-    data = api.items.Get({
-        parentId: parentID,
-        userid: m.global.session.user.id,
-        SortBy: "SortName",
-        recursive: true,
-        SortOrder: "Ascending",
-        Filters: "IsUnplayed",
-        limit: 1,
-        EnableTotalRecordCount: false
-    })
-
-    if isValid(data) and isValidAndNotEmpty(data.Items) then return true
-
+function seasonEpisodesNeedResume(episodeData as object) as boolean
+    if not isChainValid(episodeData, "Items") then return false
+    for each episode in episodeData.Items
+        ticks = chainLookupReturn(episode, "json.UserData.PlaybackPositionTicks", 0)
+        if isNumber(ticks) and ticks > 0 then return true
+        played = chainLookupReturn(episode, "json.UserData.Played", true)
+        if played = false then return true
+    end for
     return false
 end function
 
@@ -863,6 +925,7 @@ function CreateSeriesDetailsGroup(seriesID as string) as dynamic
     if not isValidAndNotEmpty(seriesID) then return invalid
 
     startLoadingSpinner()
+    openClock = CreateObject("roTimespan")
 
     ' Get season data early in the function so we can check number of seasons.
     apiSeasonData = api.shows.GetSeasons(seriesID, {
@@ -914,11 +977,7 @@ function CreateSeriesDetailsGroup(seriesID as string) as dynamic
     ' start building SeriesDetails view
     group = CreateObject("roSGNode", "TVSeriesDetails")
 
-    displayResumeButton = hasResummableEpisode(seriesID)
-    if not displayResumeButton
-        displayResumeButton = hasNextUpEpisode(seriesID)
-    end if
-    group.displayResumeButton = displayResumeButton
+    group.displayResumeButton = false
 
     group.optionsAvailable = false
 
@@ -943,10 +1002,10 @@ function CreateSeriesDetailsGroup(seriesID as string) as dynamic
     ' setup and load series extras
     extras = group.findNode("extrasGrid")
     extras.observeFieldScoped("selectedItem", m.port)
-    extras.callFunc("loadParts", seriesData.json)
-
     ' done building SeriesDetails view
     stopLoadingSpinner()
+    logScreenOpen("series", openClock)
+    extras.callFunc("loadParts", seriesData.json)
 
     return group
 end function
@@ -1113,6 +1172,7 @@ function CreateSeasonDetailsGroup(series as object, season as object) as dynamic
     ' validate season node
     if not isValid(season) or not isValid(season.id) then return invalid
     startLoadingSpinner()
+    openClock = CreateObject("roTimespan")
     ' get season meta data
     seasonMetaData = ItemMetaData(season.id)
     ' validate season meta data
@@ -1123,17 +1183,14 @@ function CreateSeasonDetailsGroup(series as object, season as object) as dynamic
     ' start building SeasonDetails view
     group = CreateObject("roSGNode", "TVSeasonDetails")
 
-    displayResumeButton = hasResummableEpisode(season.id)
-    if not displayResumeButton
-        displayResumeButton = hasUnplayedEpisode(season.id)
-    end if
-    group.displayResumeButton = displayResumeButton
+    group.displayResumeButton = false
     group.optionsAvailable = false
     ' push scene asap (to prevent extra button presses when retriving series/movie info)
     m.global.sceneManager.callFunc("pushScene", group)
     group.seasonData = seasonMetaData
     group.objects = TVEpisodes(series.id, season.id)
     group.episodeObjects = group.objects
+    group.displayResumeButton = seasonEpisodesNeedResume(group.objects)
 
     group.observeField("refreshSeasonDetailsData", m.port)
     group.observeField("playSeasonFromStart", m.port)
@@ -1143,6 +1200,7 @@ function CreateSeasonDetailsGroup(series as object, season as object) as dynamic
     group.observeField("quickPlayNode", m.port)
     ' finished building SeasonDetails view
     stopLoadingSpinner()
+    logScreenOpen("season", openClock)
     return group
 end function
 
@@ -1151,6 +1209,7 @@ function CreateSeasonDetailsGroupByID(seriesID as string, seasonID as string) as
     if seriesID = "" or seasonID = "" then return invalid
 
     startLoadingSpinner()
+    openClock = CreateObject("roTimespan")
     ' get season meta data
     seasonMetaData = ItemMetaData(seasonID)
     ' validate season meta data
@@ -1161,17 +1220,14 @@ function CreateSeasonDetailsGroupByID(seriesID as string, seasonID as string) as
     ' start building SeasonDetails view
     group = CreateObject("roSGNode", "TVSeasonDetails")
 
-    displayResumeButton = hasResummableEpisode(seasonID)
-    if not displayResumeButton
-        displayResumeButton = hasUnplayedEpisode(seasonID)
-    end if
-    group.displayResumeButton = displayResumeButton
+    group.displayResumeButton = false
 
     group.optionsAvailable = false
     ' push scene asap (to prevent extra button presses when retriving series/movie info)
     group.seasonData = seasonMetaData
     group.objects = TVEpisodes(seriesID, seasonID)
     group.episodeObjects = group.objects
+    group.displayResumeButton = seasonEpisodesNeedResume(group.objects)
 
     group.observeField("refreshSeasonDetailsData", m.port)
     group.observeField("playSeasonFromStart", m.port)
@@ -1182,6 +1238,7 @@ function CreateSeasonDetailsGroupByID(seriesID as string, seasonID as string) as
     ' don't wait for the extras button
     stopLoadingSpinner()
     m.global.sceneManager.callFunc("pushScene", group)
+    logScreenOpen("season", openClock)
 
     ' finished building SeasonDetails view
     return group

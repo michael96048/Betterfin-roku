@@ -1,0 +1,6 @@
+[
+  {
+    "description": "Betterfin 0.9.0 build 39 fixes a crash when Home opens after sign-in. If the on-device search cache cannot be read, search uses the server instead.",
+    "author": "Betterfin"
+  }
+]

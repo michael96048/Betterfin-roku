@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="SeriesResumeTask" extends="Task">
+  <interface>
+    <field id="seriesId" type="string" />
+    <field id="hasResume" type="boolean" value="false" />
+    <field id="done" type="boolean" value="false" alwaysNotify="true" />
+  </interface>
+</component>

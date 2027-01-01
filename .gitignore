@@ -8,6 +8,10 @@ roku_modules
 source/globals.brs
 jellyfin-roku.zip
 betterfin-roku.zip
+betterfin-*-roku.zip
+betterfin-*-roku-store.zip
+betterfin-*-roku-*.zip
+source/static/buildStamp.json
 # NPM 
 node_modules/
 # Eclipse

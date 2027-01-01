@@ -7,6 +7,7 @@ import "pkg:/source/enums/ViewLoadStatus.bs"
 import "pkg:/source/utils/config.bs"
 import "pkg:/source/utils/criticRating.bs"
 import "pkg:/source/utils/misc.bs"
+import "pkg:/source/utils/playbackStart.bs"
 
 sub init()
     m.top.optionsAvailable = false
@@ -73,6 +74,25 @@ sub init()
     m.top.selectedButtonIndex = 0
 
     setFontSizes()
+end sub
+
+sub startSeriesResumeLookup(seriesId as string)
+    if not isValidAndNotEmpty(seriesId) then return
+    if isValid(m.seriesResumeTask)
+        m.seriesResumeTask.unobserveField("done")
+        m.seriesResumeTask.control = "STOP"
+    end if
+    m.seriesResumeTask = CreateObject("roSGNode", "SeriesResumeTask")
+    m.seriesResumeTask.seriesId = seriesId
+    m.seriesResumeTask.observeField("done", "onSeriesResumeDone")
+    m.seriesResumeTask.control = "RUN"
+end sub
+
+sub onSeriesResumeDone()
+    if not isValid(m.seriesResumeTask) then return
+    currentId = chainLookupReturn(m.top.itemContent, "id", "")
+    if m.seriesResumeTask.seriesId <> currentId then return
+    m.top.displayResumeButton = m.seriesResumeTask.hasResume = true
 end sub
 
 sub onDisplayResumeButtonChange()
@@ -204,6 +224,7 @@ sub itemContentChanged()
         played: chainLookupReturn(item, "json.UserData.Played", false),
         unplayedCount: chainLookupReturn(item, "json.UserData.UnplayedItemCount", 0)
     }
+    startSeriesResumeLookup(chainLookupReturn(item, "id", ""))
 
     setFieldText("title", itemData.name)
 
@@ -413,6 +434,7 @@ sub onShuffleEpisodeDataLoaded()
     ' Force all shuffled episodes to start from beginning
     for each item in shuffledItems
         item.startingPoint = 0
+        setPlaybackStartIntent(item, "beginning")
     end for
 
     m.global.queueManager.callFunc("set", shuffledItems)

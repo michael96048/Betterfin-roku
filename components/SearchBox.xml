@@ -2,14 +2,6 @@
 <component name="SearchBox" extends="LayoutGroup">
   <children>
     <Text id="text" text="" visible="false" />
-    <VoiceTextEditBox
-      id="voiceSearchBox"
-      voiceEnabled="true"
-      clearOnDownKey="false"
-      width="360"
-      height="64"
-      maxTextLength="80"
-      hintText="Search" />
     <DynamicMiniKeyboard id="search_Key" />
   </children>
   <interface>

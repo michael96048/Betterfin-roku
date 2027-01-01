@@ -9,7 +9,7 @@ This list tracks certification work for an independent third-party Jellyfin clie
 - [x] GPL-2.0 `LICENSE` preserved from upstream `jellyfin/jellyfin-roku`
 - [x] Upstream attribution in `NOTICE.md` and `README.md`
 - [x] Unofficial third-party client disclaimer in `README.md` and in-app Settings → About
-- [x] Privacy policy in `PRIVACY.md` (automatic error reports on by default during beta and can be turned off; sanitized reports go to the Betterfin API; otherwise the app talks only to the user-configured Jellyfin server)
+- [x] Privacy policy in `PRIVACY.md` (automatic error reports on by default and can be turned off; sanitized reports go to the Betterfin API; the app also uses the user-configured server and Roku platform services)
 - [ ] Final non-infringing store name chosen (replace working title **Betterfin** if needed)
 - [x] Distinct channel posters and splash screens that do not reuse official Jellyfin Channel Store artwork
 - [ ] Store screenshots captured from the rebranded Betterfin UI
@@ -50,7 +50,8 @@ This list tracks certification work for an independent third-party Jellyfin clie
 
 - [ ] Channel name, short description, and long description written for the final store name
 - [ ] Category, keywords, and support contact filled in without personal server details
-- [ ] Privacy policy URL published and matching `PRIVACY.md`
+- [ ] Privacy policy URL published at `https://betterfin.pages.dev/privacy` and matching `PRIVACY.md`
+- [ ] Terms URL published at `https://betterfin.pages.dev/terms` and matching `TERMS.md`
 - [ ] Screenshots captured from the rebranded UI after artwork swap (channel icons and splash screens are already original Betterfin art)
 - [ ] Age rating / content questionnaire completed
 - [ ] Test account instructions, if Roku requests them, use a disposable Jellyfin server with no personal media or credentials in the repository

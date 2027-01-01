@@ -8,6 +8,7 @@ import "pkg:/source/utils/config.bs"
 import "pkg:/source/utils/homeRowsConfig.bs"
 import "pkg:/source/utils/misc.bs"
 import "pkg:/source/utils/homeSnapshots.bs"
+import "pkg:/source/utils/showShuffleWatch.bs"
 import "pkg:/source/utils/recommendations.bs"
 
 const LOADING_WAIT_TIME = 2
@@ -186,6 +187,11 @@ sub processUserSections()
         m.overhang.setfocus(true)
     end if
 
+    if not m.global.app_loaded
+        m.top.signalBeacon("AppLaunchComplete")
+        m.global.app_loaded = true
+    end if
+
     ' Start the timer for creating the content rows before we set the cursor size
     m.loadingTimer.control = "start"
 end sub
@@ -223,6 +229,11 @@ sub processCustomHomeRows()
     if loadedSections = 0
         m.overhang.callFunc("highlightUser")
         m.overhang.setfocus(true)
+    end if
+
+    if not m.global.app_loaded
+        m.top.signalBeacon("AppLaunchComplete")
+        m.global.app_loaded = true
     end if
 
     m.loadingTimer.control = "start"
@@ -603,7 +614,11 @@ end sub
 function homeSnapshotHomeData(kind as string) as object
     results = []
     try
-        for each item in homeSnapshots.readSnapshot(kind)
+        snapshotSource = homeSnapshots.readSnapshot(kind)
+        if kind = "continue"
+            snapshotSource = showShuffleWatch.filterContinueWatching(snapshotSource)
+        end if
+        for each item in snapshotSource
             tmp = CreateObject("roSGNode", "HomeData")
             tmp.json = item
             if LCase(item.LookupCI("Type") ?? "") = "episode"
@@ -998,7 +1013,7 @@ end sub
 ' createMyListRow: Creates a row displaying items from the user's personal list
 '
 sub createMyListRow()
-    sectionName = tr("My List")
+    sectionName = tr("Watch Later")
 
     if not sectionExists(sectionName)
         nextUpRow = m.top.content.CreateChild("HomeRow")
@@ -1395,7 +1410,7 @@ sub updateMyListItems()
     m.LoadMyListTask.unobserveField("content")
     m.LoadMyListTask.content = []
 
-    sectionName = tr("My List")
+    sectionName = tr("Watch Later")
 
     if not isValidAndNotEmpty(itemData)
         removeHomeSection(sectionName)

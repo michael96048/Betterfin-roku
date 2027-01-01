@@ -1,16 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <component name="WhosWatching" extends="JFScreen">
   <interface>
-    <field id="profiles" type="array" onChange="onProfilesChanged" />
+    <field id="profilesJson" type="string" value="[]" onChange="onProfilesChanged" />
     <field id="selectedUserId" type="string" alwaysNotify="true" />
+    <field id="selectedUserName" type="string" alwaysNotify="true" />
     <field id="addProfile" type="boolean" alwaysNotify="true" />
-    <field id="manageMode" type="boolean" value="false" />
+    <field id="removeUserId" type="string" alwaysNotify="true" />
+    <field id="changePictureUserId" type="string" alwaysNotify="true" />
+    <field id="serverUserMode" type="boolean" value="false" />
+    <field id="preselectUserId" type="string" value="" />
   </interface>
   <children>
     <Rectangle width="1920" height="1080" color="0x070B14FF" />
-    <Label id="title" text="Who's watching?" translation="[0, 140]" width="1920" height="70" horizAlign="center" font="font:LargeBoldSystemFont" />
-    <Label id="help" text="Only accounts that signed in on this Roku are shown. Press * to remove a profile from this device." translation="[160, 220]" width="1600" height="60" horizAlign="center" wrap="true" font="font:SmallSystemFont" />
-    <MarkupList id="profileList" translation="[360, 320]" itemComponentName="WhosWatchingItem" itemSize="[1200, 90]" numRows="6" />
-    <Label id="status" text="" translation="[160, 920]" width="1600" height="50" horizAlign="center" font="font:SmallSystemFont" />
+    <Rectangle width="1920" height="280" translation="[0, 800]" color="0x0B3A5BFF" opacity="0.55" />
+    <Poster id="finLogo" uri="pkg:/images/logo.png" translation="[860, 36]" width="200" height="90" loadDisplayMode="scaleToFit" />
+    <Label id="title" text="Who's watching?" translation="[0, 140]" width="1920" height="70" horizAlign="center" font="font:LargeBoldSystemFont" color="0xFFFFFFFF" />
+    <Label id="help" text="Press * on a profile to remove it or change its picture." translation="[160, 214]" width="1600" height="40" horizAlign="center" font="font:SmallSystemFont" color="0xD5E4F2FF" />
+    <Group id="profileTiles" translation="[80, 300]" />
+    <Label id="status" text="" translation="[160, 920]" width="1600" height="50" horizAlign="center" font="font:SmallSystemFont" color="0xFFFFFFFF" />
   </children>
 </component>

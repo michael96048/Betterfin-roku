@@ -1,0 +1,66 @@
+import "pkg:/source/enums/KeyCode.bs"
+import "pkg:/source/utils/misc.bs"
+import "pkg:/source/utils/profilePictures.bs"
+
+sub init()
+    m.top.optionsAvailable = false
+    m.top.overhangVisible = false
+    m.grid = m.top.findNode("pictureGrid")
+    m.groupLabel = m.top.findNode("groupLabel")
+    m.pictureIds = []
+    content = CreateObject("roSGNode", "ContentNode")
+    defaultItem = content.createChild("ContentNode")
+    defaultItem.title = tr("Default")
+    defaultItem.HDPosterUrl = ""
+    m.pictureIds.push("")
+    for each group in profilePictures.catalog()
+        for each pictureId in group.items
+            item = content.createChild("ContentNode")
+            item.HDPosterUrl = profilePictures.packagedUri(pictureId)
+            item.title = group.title
+            m.pictureIds.push(pictureId)
+        end for
+    end for
+    m.grid.content = content
+    m.grid.observeField("itemFocused", "onPictureFocused")
+    m.grid.observeField("itemSelected", "onPictureSelected")
+    m.grid.setFocus(true)
+    m.acceptSelection = false
+end sub
+
+sub OnScreenShown()
+    m.acceptSelection = true
+    m.grid.setFocus(true)
+end sub
+
+sub onPictureSelected()
+    if m.acceptSelection <> true then return
+    if m.pictureClosing = true then return
+    m.pictureClosing = true
+    index = m.grid.itemSelected
+    if index < 0 or index >= m.pictureIds.count() then return
+    profilePictures.saveChoice(m.top.userId, m.pictureIds[index])
+    m.top.pictureChosen = m.pictureIds[index]
+    if m.top.pictureChosen = "" then m.top.pictureChosen = "default"
+    m.global.sceneManager.callFunc("popScene")
+end sub
+
+sub onPictureFocused()
+    index = m.grid.itemFocused
+    if index < 0 or not isValid(m.grid.content) then return
+    item = m.grid.content.getChild(index)
+    if isValid(item) then m.groupLabel.text = item.title
+end sub
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    if not press then return false
+    if key = KeyCode.OK
+        onPictureSelected()
+        return true
+    end if
+    if key = KeyCode.BACK
+        m.global.sceneManager.callFunc("popScene")
+        return true
+    end if
+    return false
+end function

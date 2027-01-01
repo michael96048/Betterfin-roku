@@ -2968,8 +2968,8 @@
             <translation>Remove from Who's watching</translation>
         </message>
         <message>
-            <source>Redeem Unlock Code</source>
-            <translation>Redeem Unlock Code</translation>
+            <source>See your free trial status or unlock Betterfin.</source>
+            <translation>See your free trial status or unlock Betterfin.</translation>
         </message>
         <message>
             <source>Report a Problem</source>

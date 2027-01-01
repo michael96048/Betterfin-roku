@@ -1,11 +1,17 @@
 ' Central Betterfin service URL. Change this one constant to move the API
 ' to a custom domain before v1.0.0.
 import "pkg:/source/utils/misc.bs"
+import "pkg:/source/utils/config.bs"
 
-const BETTERFIN_API_BASE_URL = "https://betterfin-api.garner6583.workers.dev"
+const BETTERFIN_API_BASE_URL = "https://betterfin.pages.dev"
 
 function betterfinApiUrl(path as string) as string
     baseUrl = BETTERFIN_API_BASE_URL
+#if betterfinDevHooks
+    if path = "/v1/trial/status" and betterfinDevTrialOffline()
+        baseUrl = "https://betterfin-trial-offline.invalid"
+    end if
+#end if
     if Right(baseUrl, 1) = "/"
         baseUrl = Left(baseUrl, Len(baseUrl) - 1)
     end if
@@ -15,7 +21,7 @@ function betterfinApiUrl(path as string) as string
     return baseUrl + path
 end function
 
-function betterfinApiPostJson(path as string, body as object) as object
+function betterfinApiPostJson(path as string, body as object, timeoutMs = 3000 as integer) as object
     result = {
         ok: false,
         offline: false,
@@ -39,7 +45,8 @@ function betterfinApiPostJson(path as string, body as object) as object
         return result
     end if
 
-    resp = wait(15000, req.GetMessagePort())
+    if timeoutMs < 1 then timeoutMs = 3000
+    resp = wait(timeoutMs, req.GetMessagePort())
     if type(resp) <> "roUrlEvent"
         result.offline = true
         return result
@@ -59,6 +66,15 @@ function betterfinApiPostJson(path as string, body as object) as object
 
     result.ok = (code >= 200 and code <= 299)
     return result
+end function
+
+function betterfinDevTrialOffline() as boolean
+#if betterfinDevHooks
+    appInfo = CreateObject("roAppInfo")
+    if not isValid(appInfo) or appInfo.IsDev() <> true then return false
+    return get_setting("betterfin.dev.trialOffline", "false") = "true"
+#end if
+    return false
 end function
 
 function betterfinDeviceHash() as string

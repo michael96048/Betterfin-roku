@@ -29,6 +29,10 @@ sub setConstants()
     })
 end sub
 
+function betterfinDisplayVersion() as string
+    return "1.0.5"
+end function
+
 ' Save information from roAppInfo to m.global.app
 sub SaveAppToGlobal()
     appInfo = CreateObject("roAppInfo")
@@ -38,7 +42,7 @@ sub SaveAppToGlobal()
             id: appInfo.GetID(),
             isDev: appInfo.IsDev(),
             version: appInfo.GetVersion(),
-            displayVersion: "v0.1.0-beta.15",
+            displayVersion: betterfinDisplayVersion(),
             lastRunVersion: lastRunVersion
         }
     })

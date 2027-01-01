@@ -6,14 +6,23 @@ import "pkg:/source/enums/TaskControl.bs"
 import "pkg:/source/enums/ViewLoadStatus.bs"
 import "pkg:/source/utils/config.bs"
 import "pkg:/source/utils/deviceCapabilities.bs"
+import "pkg:/source/utils/searchIndex.bs"
 
 sub init()
     m.top.imageDisplayMode = "scaleToZoom"
     m.loadItemsTask1 = createObject("roSGNode", "LoadItemsTask")
-    m.top.optionsAvailable = false
+    m.myListTask = createObject("roSGNode", "LoadItemsTask")
+    m.myListTask.itemsToLoad = "isInMyList"
+    m.myListTask.observeField("content", "onSearchOptionsReady")
+    m.top.optionsAvailable = true
     m.searchRow = m.top.findnode("searchRow")
     m.searchRequestId = 0
     m.searchTask = invalid
+    m.searchServerTask = invalid
+    m.localSearchItems = []
+    m.serverSearchItems = []
+    m.localSearchDone = false
+    m.serverSearchDone = false
     m.searchDebounce = m.top.findNode("searchDebounce")
     m.searchDebounce.observeField("fire", "runDebouncedSearch")
     m.pendingSearchQuery = ""
@@ -24,25 +33,45 @@ sub init()
     m.loadStatus = ViewLoadStatus.INIT
 end sub
 
+sub cancelSearchTask()
+    if isValid(m.searchTask)
+        ' Leave the task running and ignore its result. Stopping it from the
+        ' render thread can abort a field lookup inside the request.
+        m.searchTask.unobserveField("results")
+        m.searchTask = invalid
+    end if
+    if isValid(m.searchServerTask)
+        m.searchServerTask.unobserveField("results")
+        m.searchServerTask = invalid
+    end if
+end sub
+
 sub stopSearchWork()
     if isValid(m.searchDebounce)
         m.searchDebounce.control = "stop"
     end if
 
-    if isValid(m.searchTask)
-        m.searchTask.unobserveField("results")
-    end if
-
+    cancelSearchTask()
     stopLoadingSpinner()
 end sub
 
+sub clearSearchResults()
+    m.searchRow.itemData = { Items: [], TotalRecordCount: 0 }
+    m.searchHelpText.text = tr("Search for movies and TV shows")
+    m.searchHelpText.visible = true
+end sub
+
 sub searchMedias()
-    query = m.top.searchAlpha
+    query = ""
+    if m.top.searchAlpha <> invalid then query = m.top.searchAlpha.Trim()
     stopSearchWork()
     m.searchRequestId++
+    m.global.searchRequestId = m.searchRequestId
 
-    if query = invalid or query.len() = 0
+    if Len(query) < searchIndex.MIN_QUERY_LENGTH
         m.pendingSearchQuery = ""
+        clearSearchResults()
+        m.top.overhangTitle = tr("Search")
         return
     end if
 
@@ -54,47 +83,92 @@ end sub
 
 sub runDebouncedSearch()
     query = m.pendingSearchQuery
-    if query = invalid or query = "" then return
+    if query = invalid or Len(query) < searchIndex.MIN_QUERY_LENGTH then return
 
-    if isValid(m.searchTask)
-        m.searchTask.unobserveField("results")
-    end if
+    cancelSearchTask()
 
     m.searchRequestId++
+    m.global.searchRequestId = m.searchRequestId
+    m.localSearchItems = []
+    m.serverSearchItems = []
+    m.localSearchDone = false
+    m.serverSearchDone = false
+
+    ' Start the server search first so it runs while the local cache is scanned.
+    m.searchServerTask = CreateObject("roSGNode", "SearchServerTask")
+    if isValid(m.searchServerTask)
+        m.searchServerTask.observeField("results", "loadServerResults")
+        m.searchServerTask.query = query
+        m.searchServerTask.requestId = m.searchRequestId
+        m.searchServerTask.control = "RUN"
+    else
+        m.serverSearchDone = true
+    end if
+
     m.searchTask = CreateObject("roSGNode", "SearchTask")
+    if not isValid(m.searchTask)
+        m.localSearchDone = true
+        if m.serverSearchDone then showMergedSearchResults()
+        return
+    end if
     m.searchTask.observeField("results", "loadResults")
     m.searchTask.query = query
     m.searchTask.requestId = m.searchRequestId
     m.searchTask.control = "RUN"
 end sub
 
+function searchNodesToJson(results as object) as object
+    items = []
+    if not isValid(results) or not isValid(results.Items) then return items
+    for each node in results.Items
+        if isValid(node) and isValid(node.json) then items.push(node.json)
+    end for
+    return items
+end function
+
 sub loadResults()
     if not isValid(m.searchTask) then return
-
     results = m.searchTask.results
-    m.searchTask.unobserveField("results")
+    if not isValid(results) then return
+    if isValid(results.requestId) and results.requestId <> m.searchRequestId then return
+    m.localSearchItems = searchNodesToJson(results)
+    m.localSearchDone = true
+    showMergedSearchResults()
+end sub
 
-    if not isValid(results)
-        stopLoadingSpinner()
-        return
-    end if
+sub loadServerResults()
+    if not isValid(m.searchServerTask) then return
+    results = m.searchServerTask.results
+    if not isValid(results) then return
+    if isValid(results.requestId) and results.requestId <> m.searchRequestId then return
+    if isValid(results.items) then m.serverSearchItems = results.items
+    m.serverSearchDone = true
+    showMergedSearchResults()
+end sub
 
-    if isValid(results.requestId) and results.requestId <> m.searchRequestId
-        return
-    end if
+sub showMergedSearchResults()
+    query = m.pendingSearchQuery
+    merged = searchIndex.mergeResults(m.localSearchItems, m.serverSearchItems, query)
+    complete = m.localSearchDone and m.serverSearchDone
+    results = {
+        Items: searchItemsToResults(merged),
+        TotalRecordCount: merged.count(),
+        requestId: m.searchRequestId,
+        complete: complete
+    }
 
-    stopLoadingSpinner()
+    if merged.count() > 0 or complete then stopLoadingSpinner()
+
     m.searchRow.itemData = results
     m.searchRow.query = m.top.SearchAlpha
-    m.searchHelpText.visible = false
-    if chainLookupReturn(results, "TotalRecordCount", 0) = 0
-        if m.searchRow.isinFocusChain()
-            m.searchAlphabox.setFocus(true)
-            group = m.global.sceneManager.callFunc("getActiveScene")
-            group.lastFocus = m.searchAlphabox
+    if merged.count() = 0
+        if complete
+            m.searchHelpText.text = tr("No Results Found")
+            m.searchHelpText.visible = true
         end if
         return
     end if
+    m.searchHelpText.visible = false
     m.searchAlphabox = m.top.findnode("searchResults")
     m.searchAlphabox.translation = "[470, 85]"
 end sub
@@ -105,7 +179,7 @@ sub focusSearchVoiceInput()
         searchBox.callFunc("focusVoiceSearch")
         group = m.global.sceneManager.callFunc("getActiveScene")
         if isValid(group)
-            group.lastFocus = searchBox.findNode("voiceSearchBox")
+            group.lastFocus = searchBox.findNode("search_Key")
         end if
     end if
 end sub
@@ -118,12 +192,23 @@ function onKeyEvent(key as string, press as boolean) as boolean
         m.searchAlphabox.textEditBox.translation = "[0, 0]"
     end if
 
-    if key = "back"
+    if key = "back" and press
         stopSearchWork()
-        return false
+        m.global.sceneManager.callFunc("popScene")
+        return true
     end if
 
     if not press then return false
+
+    if key = "options"
+        focusedItem = getItemFocused()
+        if isValid(focusedItem)
+            m.optionsItem = focusedItem
+            m.myListTask.itemId = focusedItem.LookupCI("id")
+            m.myListTask.control = TaskControl.RUN
+        end if
+        return true
+    end if
 
     if key = "left" and m.searchRow.isinFocusChain()
         focusSearchVoiceInput()
@@ -148,6 +233,41 @@ function onKeyEvent(key as string, press as boolean) as boolean
     return false
 end function
 
+sub onSearchOptionsReady()
+    isInMyListData = m.myListTask.content
+    m.myListTask.content = []
+    focusedItem = m.optionsItem
+    if not isValid(focusedItem) then return
+
+    dialogData = [tr("Play")]
+    if isValidAndNotEmpty(isInMyListData) and isInMyListData[0]
+        dialogData.push(tr("Remove from Watch Later"))
+    else
+        dialogData.push(tr("Save to Watch Later"))
+    end if
+    if isStringEqual(focusedItem.LookupCI("type"), ItemType.SERIES)
+        dialogData.push(tr("Add Show To Playlist"))
+    else
+        dialogData.push(tr("Add To Playlist"))
+    end if
+    if focusedItem.LookupCI("isWatched") = true
+        dialogData.push(tr("Mark as Unwatched"))
+    else
+        dialogData.push(tr("Mark as Watched"))
+    end if
+    paramData = {
+        id: focusedItem.LookupCI("id"),
+        type: focusedItem.LookupCI("type")
+    }
+    if inArray([ItemType.EPISODE, ItemType.SEASON], focusedItem.LookupCI("type"))
+        dialogData.push(tr("Go To Series"))
+        dialogData.push(tr("Go To Season"))
+        paramData.SeasonId = chainLookupReturn(focusedItem, "json.SeasonId", "")
+        paramData.SeriesId = chainLookupReturn(focusedItem, "json.SeriesId", "")
+    end if
+    m.global.sceneManager.callFunc("optionDialog", "libraryitem", focusedItem.LookupCI("title") ?? tr("Options"), [], dialogData, paramData)
+end sub
+
 function getItemFocused() as object
     if not m.searchRow.isinFocusChain() then return invalid
     if not isValidAndNotEmpty(m.searchRow.rowItemFocused) then return invalid
@@ -167,6 +287,8 @@ sub OnScreenShown()
     else
         focusSearchVoiceInput()
     end if
+
+    searchIndex.maybeSync("search")
 
     if isStringEqual(m.loadStatus, ViewLoadStatus.INIT)
         m.loadStatus = ViewLoadStatus.FIRSTLOAD

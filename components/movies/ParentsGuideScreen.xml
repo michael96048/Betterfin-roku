@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="ParentsGuideScreen" extends="JFScreen">
+  <interface>
+    <field id="itemJson" type="assocarray" />
+  </interface>
+  <children>
+    <Rectangle id="background" width="1920" height="1080" color="0x101010FF" />
+    <Label id="title" text="Parents Guide" translation="[120, 64]" width="1200" height="56" font="font:LargeBoldSystemFont" />
+    <Label id="itemTitle" text="" translation="[120, 124]" width="1200" height="40" font="font:MediumSystemFont" color="0xD0D0D0FF" />
+    <Group id="viewport" translation="[120, 180]" clippingRect="[0, 0, 1240, 780]">
+      <Group id="content">
+        <Label id="ratingHeading" text="Content rating" translation="[0, 0]" width="1200" height="36" font="font:SmallBoldSystemFont" visible="false" />
+        <Label id="ratingText" text="" translation="[0, 40]" width="1200" height="96" wrap="true" font="font:SmallSystemFont" visible="false" />
+        <Label id="customRatingText" text="" translation="[0, 140]" width="1200" height="64" wrap="true" font="font:SmallSystemFont" visible="false" />
+        <Label id="emptyText" text="" translation="[0, 0]" width="1200" height="48" wrap="true" font="font:SmallSystemFont" visible="false" />
+        <Group id="categoryList" translation="[0, 216]" />
+        <Label id="metaText" text="" translation="[0, 860]" width="1200" height="120" wrap="true" font="font:SmallSystemFont" visible="false" />
+      </Group>
+    </Group>
+    <Group id="qrPanel" translation="[1420, 180]" visible="false">
+      <Label id="qrLabel" text="Scan for the full Parents Guide on your phone" translation="[0, 0]" width="420" height="72" wrap="true" font="font:SmallBoldSystemFont" />
+      <Rectangle id="qrQuiet" translation="[0, 84]" width="410" height="410" color="0xFFFFFFFF" />
+      <Group id="qrModules" translation="[40, 124]" />
+      <Label id="qrUrl" text="" translation="[0, 510]" width="420" height="72" wrap="true" font="font:SmallSystemFont" color="0xD0D0D0FF" />
+    </Group>
+    <Label id="hint" text="Up and Down move through the guide. Back closes this screen." translation="[120, 990]" width="1680" height="36" font="font:SmallSystemFont" color="0xB0B0B0FF" />
+  </children>
+</component>

@@ -10,6 +10,7 @@ import "pkg:/source/utils/misc.bs"
 import "pkg:/source/utils/autoQuality.bs"
 import "pkg:/source/utils/betterfinTrial.bs"
 import "pkg:/source/utils/deviceProfiles.bs"
+import "pkg:/source/utils/searchIndex.bs"
 
 sub init()
     m.top.optionsAvailable = false
@@ -350,14 +351,8 @@ sub settingSelected()
             handleSettingsAction(selectedItem.settingName)
         end if
         if isStringEqual(selectedItem.type, SettingType.ABOUT)
-            m.global.sceneManager.callFunc("standardDialog", tr("About Betterfin"), {
-                data: [
-                    "<p>" + tr("Version") + " " + m.global.app.displayVersion + "</p>",
-                    "<p>" + tr("Betterfin is an independent, unofficial third-party client for Jellyfin servers.") + "</p>",
-                    "<p>" + tr("Betterfin is not affiliated with, endorsed by, or sponsored by the Jellyfin project.") + "</p>",
-                    "<p>" + tr("Each user connects to a Jellyfin server they configure. Betterfin is a GPL-2.0 fork of jellyfin/jellyfin-roku.") + "</p>"
-                ]
-            })
+            group = CreateObject("roSGNode", "AboutScreen")
+            m.global.sceneManager.callFunc("pushScene", group)
         end if
     else if selectedItem.children <> invalid and selectedItem.children.Count() > 0 ' Show sub menu
         LoadMenu(selectedItem)
@@ -446,6 +441,7 @@ sub radioSettingChanged()
             m.global.queueManager.callFunc("setForceTranscode", PlaybackMethod.PLAYNORMALLY)
         end if
     end if
+
 end sub
 
 ' JFScreen hook that gets ran as needed.
@@ -545,6 +541,14 @@ sub handleSettingsAction(settingName as string)
         return
     end if
 
+    if isStringEqual(settingName, "rebuildSearchCache")
+        searchIndex.rebuild()
+        m.global.sceneManager.callFunc("standardDialog", tr("Rebuild Search Cache"), {
+            data: ["<p>" + tr("Betterfin is rebuilding the Movies and TV title cache from your server.") + "</p>"]
+        })
+        return
+    end if
+
     if isStringEqual(settingName, "reportProblem")
         group = CreateObject("roSGNode", "FeedbackScreen")
         m.global.sceneManager.callFunc("pushScene", group)
@@ -554,9 +558,16 @@ sub handleSettingsAction(settingName as string)
     if isStringEqual(settingName, "trialStatus")
         buttons = [tr("OK")]
         if not betterfinTrial.isLocallyUnlocked()
-            buttons = [tr("Redeem Unlock Code"), tr("OK")]
+            buttons = [tr("Buy ($2.99 one-time)"), tr("Restore my purchase"), tr("OK")]
         end if
         m.global.sceneManager.callFunc("optionDialog", "trialStatus", tr("Free Trial / Unlock"), [betterfinTrial.statusLabel()], buttons, { id: "trial" })
+        return
+    end if
+
+    if isStringEqual(settingName, "changeProfilePicture")
+        picker = CreateObject("roSGNode", "ProfilePicturePicker")
+        picker.userId = m.global.session.user.id
+        m.global.sceneManager.callFunc("pushScene", picker)
         return
     end if
 

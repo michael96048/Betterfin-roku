@@ -23,7 +23,7 @@
         focusable="true" />
     </LayoutGroup>
     <OptionsSlider id="options" />
-    <Timer id="searchDebounce" duration="0.35" repeat="false" />
+    <Timer id="searchDebounce" duration="0.3" repeat="false" />
   </children>
   <interface>
     <field id="query" type="string" alwaysNotify="true" />

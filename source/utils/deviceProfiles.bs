@@ -33,10 +33,28 @@ namespace deviceProfiles
 
     sub rememberCurrentUser()
         userId = chainLookupReturn(m.global, "session.user.id", "")
+        if not isValidAndNotEmpty(userId) then userId = chainLookupReturn(m.global, "session.user.Id", "")
         username = chainLookupReturn(m.global, "session.user.name", "")
+        if not isValidAndNotEmpty(username) then username = chainLookupReturn(m.global, "session.user.Name", "")
         serverId = chainLookupReturn(m.global, "session.server.id", "")
+        if not isValidAndNotEmpty(serverId) then serverId = chainLookupReturn(m.global, "session.server.Id", "")
         serverUrl = chainLookupReturn(m.global, "session.server.url", "")
-        if not isValidAndNotEmpty(userId) or not isValidAndNotEmpty(username) then return
+        token = chainLookupReturn(m.global, "session.user.authToken", "")
+        if not isValidAndNotEmpty(token) then token = chainLookupReturn(m.global, "session.user.AccessToken", "")
+        if not isValidAndNotEmpty(userId) or not isValidAndNotEmpty(username)
+            print "[bf-profile] save skipped idEmpty="; not isValidAndNotEmpty(userId); " nameEmpty="; not isValidAndNotEmpty(username)
+            return
+        end if
+
+        ' The picker only lists a profile when its token and username are stored.
+        ' Write those keys now so a Home-button exit cannot drop a new sign-in.
+        if isValidAndNotEmpty(token)
+            registry_write("token", token, userId)
+        end if
+        registry_write("username", username, userId)
+        if isValidAndNotEmpty(serverId)
+            registry_write("serverId", serverId, userId)
+        end if
 
         profiles = loadProfiles()
         entry = {
@@ -53,24 +71,78 @@ namespace deviceProfiles
             profiles.push(entry)
         end if
         saveProfiles(profiles)
+        saved = loadProfiles()
+        print "[bf-profile] saved id="; userId; " serverId="; serverId; " count="; saved.count()
+    end sub
+
+    function profileKey(userId as string, serverId as string) as string
+        return LCase(userId) + "|" + LCase(serverId ?? "")
+    end function
+
+    sub appendSignedInProfile(visible as object, seen as object, userId as string, username as string, serverId as string, serverUrl as string)
+        if not isValidAndNotEmpty(userId) or not isValidAndNotEmpty(username) then return
+        token = registry_read("token", userId)
+        if not isValidAndNotEmpty(token) then return
+        key = profileKey(userId, serverId)
+        if seen.DoesExist(key) then return
+        seen[key] = true
+        visible.push({
+            id: userId,
+            username: username,
+            serverId: serverId ?? "",
+            serverUrl: serverUrl ?? ""
+        })
     end sub
 
     function listSignedInProfiles() as object
-        ' Only accounts that previously signed in on THIS Roku.
-        profiles = loadProfiles()
+        ' Merge the device profile list with every signed-in registry section.
         visible = []
+        seen = {}
+        profiles = loadProfiles()
         for each profile in profiles
             userId = profile.LookupCI("id")
             if not isValidAndNotEmpty(userId) then continue for
-            token = registry_read("token", userId)
             username = registry_read("username", userId)
-            if isValidAndNotEmpty(token) and isValidAndNotEmpty(username)
-                visible.push({
-                    id: userId,
-                    username: username,
-                    serverId: registry_read("serverId", userId) ?? profile.LookupCI("serverId") ?? "",
-                    serverUrl: profile.LookupCI("serverUrl") ?? ""
-                })
+            if not isValidAndNotEmpty(username) then username = profile.LookupCI("username")
+            serverId = registry_read("serverId", userId) ?? profile.LookupCI("serverId") ?? ""
+            appendSignedInProfile(visible, seen, userId, username ?? "", serverId, profile.LookupCI("serverUrl") ?? "")
+        end for
+
+        for each section in getRegistrySections()
+            if LCase(section) = "jellyfin" then continue for
+            username = registry_read("username", section)
+            serverId = registry_read("serverId", section) ?? ""
+            appendSignedInProfile(visible, seen, section, username ?? "", serverId, "")
+        end for
+
+        savedUsers = ParseJson(get_setting("available_users", "[]"))
+        if type(savedUsers) = "roArray" or type(savedUsers) = "Array"
+            for each savedUser in savedUsers
+                userId = savedUser.LookupCI("id")
+                if not isValidAndNotEmpty(userId) then continue for
+                username = registry_read("username", userId)
+                if not isValidAndNotEmpty(username) then username = savedUser.LookupCI("username")
+                serverId = registry_read("serverId", userId) ?? ""
+                appendSignedInProfile(visible, seen, userId, username ?? "", serverId, savedUser.LookupCI("server") ?? "")
+            end for
+        end if
+
+        ids = []
+        for each profile in visible
+            ids.push(profile.id + "@" + (profile.serverId ?? ""))
+        end for
+        print "[bf-profile] picker count="; visible.count(); " ids="; ids.join(",")
+        return visible
+    end function
+
+    function listSignedInProfilesForServer(serverId as string) as object
+        profiles = listSignedInProfiles()
+        if not isValidAndNotEmpty(serverId) then return profiles
+        visible = []
+        for each profile in profiles
+            profileServerId = profile.LookupCI("serverId") ?? ""
+            if profileServerId = "" or isStringEqual(profileServerId, serverId)
+                visible.push(profile)
             end if
         end for
         return visible
@@ -81,6 +153,20 @@ namespace deviceProfiles
             if isStringEqual(profile.id, userId) then return profile
         end for
         return invalid
+    end function
+
+    function lastNonChildProfileId() as string
+        active = get_setting("active_user", "")
+        if isValidAndNotEmpty(active) and not hasPin(active) and isValid(profileById(active))
+            return active
+        end if
+
+        profiles = listSignedInProfiles()
+        for i = profiles.count() - 1 to 0 step -1
+            userId = profiles[i].id
+            if isValidAndNotEmpty(userId) and not hasPin(userId) then return userId
+        end for
+        return ""
     end function
 
     function shouldShowOnLaunch() as boolean

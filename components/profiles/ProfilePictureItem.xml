@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="ProfilePictureItem" extends="Group">
+  <interface>
+    <field id="itemContent" type="node" onChange="onItemContentChanged" />
+  </interface>
+  <children>
+    <Poster id="picture" width="144" height="144" loadDisplayMode="scaleToFit" />
+    <Rectangle id="defaultCircle" width="144" height="144" color="0x1C4C5CFF" visible="false" />
+    <Label id="defaultLabel" text="Aa" width="144" height="144" horizAlign="center" vertAlign="center" color="0xFFFFFFFF" font="font:MediumBoldSystemFont" visible="false" />
+  </children>
+</component>

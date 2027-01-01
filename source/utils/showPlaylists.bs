@@ -11,6 +11,7 @@ import "pkg:/source/enums/ItemType.bs"
 import "pkg:/source/utils/clientPrefs.bs"
 import "pkg:/source/utils/config.bs"
 import "pkg:/source/utils/misc.bs"
+import "pkg:/source/utils/playbackStart.bs"
 import "pkg:/source/utils/showShuffleHistory.bs"
 
 namespace showPlaylists
@@ -380,6 +381,7 @@ namespace showPlaylists
         queue = []
         for each episode in spread
             episode.startingPoint = 0
+            setPlaybackStartIntent(episode, "beginning")
             queue.push(episode)
             if queue.count() >= MAX_QUEUE_EPISODES then exit for
         end for
@@ -404,14 +406,22 @@ namespace showPlaylists
 
     function lastPlayedSeconds(episode as object, nowSeconds = 0 as integer) as integer
         if nowSeconds < 0 then nowSeconds = 0
-        ' Show-Shuffle uses only its own recently-shuffled timestamps.
-        ' Jellyfin watched status and resume position are ignored here.
+        ' Prefer the local shuffle timestamp. A finished shuffle episode is also
+        ' marked played, so a recent server play date keeps the 30-day avoid rule.
         episodeId = episode.LookupCI("Id")
         if not isValidAndNotEmpty(episodeId)
             episodeId = episode.LookupCI("id")
         end if
         shuffledAt = showShuffleHistory.shuffledAt(episodeId ?? "")
         if shuffledAt > 0 then return shuffledAt
+        if not episodeWasPlayed(episode) then return 0
+        lastPlayed = chainLookupReturn(episode, "UserData.LastPlayedDate", "")
+        if not isValidAndNotEmpty(lastPlayed) then return 0
+        playedAt = CreateObject("roDateTime")
+        if not isValid(playedAt) then return 0
+        playedAt.FromISO8601String(lastPlayed)
+        playedSeconds = playedAt.AsSeconds()
+        if playedSeconds > 0 then return playedSeconds
         return 0
     end function
 
@@ -536,6 +546,7 @@ namespace showPlaylists
             decks[pick] = deck
             if isValid(episode)
                 episode.startingPoint = 0
+                setPlaybackStartIntent(episode, "beginning")
                 queue.push(episode)
                 lastSeries = pick
                 emptyPasses = 0

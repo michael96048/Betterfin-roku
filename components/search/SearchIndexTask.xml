@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="SearchIndexTask" extends="Task">
+  <interface>
+    <field id="forceFull" type="boolean" value="false" />
+    <field id="generation" type="integer" value="0" />
+    <field id="done" type="boolean" value="false" />
+  </interface>
+</component>

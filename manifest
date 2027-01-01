@@ -1,9 +1,9 @@
 ## Channel Details
 
 title=Betterfin
-major_version=0
-minor_version=1
-build_version=30
+major_version=1
+minor_version=0
+build_version=5
 
 rsg_version=1.3
 
@@ -27,7 +27,7 @@ confirm_partner_button=1
 
 supports_input_launch=1
 
-bs_const=printReg=false
+bs_const=printReg=false;betterfinDevHooks=true
 
 # Transport/voice control support
 

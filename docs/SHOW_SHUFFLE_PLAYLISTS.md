@@ -21,6 +21,8 @@ No episode list is written to the playlist when a show is added. Existing movie/
 
 **Shuffle Shows** loads episodes for each stored series (`GET /Shows/{seriesId}/Episodes`), drops missing/duplicate episodes, shuffles the combined list, and spreads consecutive episodes from the same series when another series is available. The resulting queue is handed to the existing `QueueManager`, so next/previous episode, the video player, and Back behave like other queued playback.
 
+Show-Shuffle does not send periodic playback progress and does not leave a Jellyfin resume position. An unfinished episode keeps its shuffle resume point only on the Roku. A finished episode is marked played so the 30-day avoid rule can use that play. Marking played can advance Jellyfin Next Up for that series. Continue Watching hides the shuffled episode, and hides Next Up for that series, until the series is played normally.
+
 ## User workflow
 
 1. Open a TV series. Press **Playlist**, or press Options (`*`) and choose **Add Show To Playlist**.

@@ -1,100 +1,183 @@
 import "pkg:/source/enums/KeyCode.bs"
 import "pkg:/source/utils/betterfinTrial.bs"
 import "pkg:/source/utils/misc.bs"
+import "pkg:/source/utils/rokuPay.bs"
 
 sub init()
     m.top.optionsAvailable = false
     m.top.overhangVisible = false
-    m.codeValue = m.top.findNode("codeValue")
+    m.top.signalBeacon("AppDialogInitiate")
+    m.price = m.top.findNode("price")
     m.status = m.top.findNode("status")
+    m.subtitle = m.top.findNode("subtitle")
     m.buttons = m.top.findNode("buttons")
-    m.enteredCode = ""
+    m.busy = false
+    m.storeTask = invalid
 
-    content = CreateObject("roSGNode", "ContentNode")
-    redeem = content.createChild("ContentNode")
-    redeem.title = tr("Redeem Unlock Code")
-    m.buttons.content = content
+    if betterfinTrial.localDaysRemaining() > 0
+        m.subtitle.text = betterfinTrial.statusLabel()
+    else
+        m.subtitle.text = tr("Your free trial has ended.")
+    end if
+
+    m.buttons.buttons = [tr("Buy ($2.99 one-time)"), tr("Restore my purchase")]
+    m.buttons.observeField("buttonSelected", "onUnlockButton")
     m.buttons.setFocus(true)
-
-    m.redeemTask = CreateObject("roSGNode", "BetterfinApiTask")
-    m.redeemTask.observeField("done", "onRedeemDone")
+    startStoreRequest("catalog")
 end sub
 
-sub openCodeKeyboard()
-    dialog = CreateObject("roSGNode", "StandardKeyboardDialog")
-    dialog.title = tr("Redeem Unlock Code")
-    dialog.keyboardDomain = "generic"
-    dialog.textEditBox.voiceEnabled = true
-    dialog.textEditBox.voiceEntryType = "generic"
-    dialog.buttons = [tr("Redeem"), tr("Cancel")]
-    dialog.observeField("buttonSelected", "onCodeDialogButton")
-    dialog.observeField("wasClosed", "onCodeDialogClosed")
-    m.codeDialog = dialog
+sub startStoreRequest(request as string)
+    m.storeTask = CreateObject("roSGNode", "ChannelStoreTask")
+    m.storeTask.observeField("done", "onStoreTaskDone")
+    m.storeTask.request = request
+    m.storeTask.control = "RUN"
+end sub
+
+sub onStoreTaskDone()
+    if not isValid(m.storeTask) or m.storeTask.done <> true then return
+    result = m.storeTask.result
+    request = m.storeTask.request
+    m.busy = false
+    if not isValid(result)
+        m.status.text = tr("Purchases are not available right now. Try again later.")
+        m.buttons.setFocus(true)
+        return
+    end if
+
+    if request = "catalog"
+        if isValidAndNotEmpty(result.price)
+            m.price.text = result.price
+        else
+            m.price.text = ""
+        end if
+        return
+    end if
+
+    if request = "purchases"
+        if result.owned = true and betterfinTrial.confirmPurchase(result.purchaseId ?? "")
+            showRestoreConfirmation()
+            return
+        end if
+        if result.checked <> true
+            m.status.text = tr("Purchases could not be checked. Try again.")
+            m.buttons.setFocus(true)
+            return
+        end if
+        m.status.text = tr("No purchase found on this Roku account")
+        m.buttons.setFocus(true)
+        return
+    end if
+
+    if request = "order"
+        if result.cancelled = true
+            m.status.text = tr("Purchase cancelled.")
+            m.buttons.setFocus(true)
+            return
+        end if
+        if result.ok <> true
+            message = result.message ?? ""
+            if message = "" then message = tr("Purchases are not available right now. Try again later.")
+            m.status.text = message
+            m.buttons.setFocus(true)
+            return
+        end if
+        if betterfinTrial.confirmPurchase(result.purchaseId ?? "")
+            showUnlockSuccess(tr("Betterfin is unlocked on this Roku account."))
+            return
+        end if
+        m.status.text = tr("The purchase could not be confirmed. Try Restore my purchase.")
+        m.buttons.setFocus(true)
+    end if
+end sub
+
+sub onUnlockButton()
+    selected = m.buttons.buttonSelected
+    if selected = 0
+        buyUnlock()
+    else if selected = 1
+        restoreUnlock()
+    end if
+end sub
+
+sub buyUnlock()
+    if m.busy then return
+#if betterfinDevHooks
+    if rokuPayFakeCatalogEnabled()
+        showFakePurchaseDialog()
+        return
+    end if
+#end if
+    m.busy = true
+    m.status.text = tr("Waiting for the purchase to finish...")
+    startStoreRequest("order")
+end sub
+
+sub restoreUnlock()
+    if m.busy then return
+    m.busy = true
+    m.status.text = tr("Checking purchases...")
+    startStoreRequest("purchases")
+end sub
+
+sub showRestoreConfirmation()
+    showUnlockSuccess(tr("Purchase restored - Betterfin is unlocked"))
+end sub
+
+sub showUnlockSuccess(message as string)
+    m.buttons.visible = false
+    m.status.text = message
+    m.restoreTimer = CreateObject("roSGNode", "Timer")
+    m.restoreTimer.duration = 2
+    m.restoreTimer.repeat = false
+    m.restoreTimer.observeField("fire", "onUnlockSuccessDone")
+    m.top.appendChild(m.restoreTimer)
+    m.restoreTimer.control = "start"
+end sub
+
+sub onUnlockSuccessDone()
+    m.top.signalBeacon("AppDialogComplete")
+    if m.top.exitOnBack
+        m.top.unlocked = true
+    else
+        m.global.sceneManager.callFunc("popScene")
+    end if
+end sub
+
+#if betterfinDevHooks
+sub showFakePurchaseDialog()
+    dialog = CreateObject("roSGNode", "StandardMessageDialog")
+    dialog.title = "Fake purchase"
+    dialog.message = ["Dev only. This does not call Roku Pay."]
+    dialog.buttons = ["Confirm fake purchase", "Cancel"]
+    dialog.observeField("buttonSelected", "onFakePurchaseSelected")
+    m.fakeDialog = dialog
     m.top.getScene().dialog = dialog
 end sub
 
-sub onCodeDialogButton()
-    if not isValid(m.codeDialog) then return
-    if m.codeDialog.buttonSelected = 0
-        m.enteredCode = UCase((m.codeDialog.text ?? "").Trim())
-        m.codeValue.text = m.enteredCode
-        m.codeDialog.close = true
-        submitRedeem()
-    else
-        m.codeDialog.close = true
+sub onFakePurchaseSelected()
+    selected = -1
+    if isValid(m.fakeDialog) then selected = m.fakeDialog.buttonSelected
+    if isValid(m.fakeDialog) then m.fakeDialog.close = true
+    m.fakeDialog = invalid
+    if selected = 0
+        rokuPaySetFakePurchase(true)
+        betterfinTrial.confirmPurchase("dev-fake-purchase")
+        showUnlockSuccess(tr("Betterfin is unlocked on this Roku account."))
+        return
     end if
-end sub
-
-sub onCodeDialogClosed()
-    m.codeDialog = invalid
+    m.status.text = "Fake purchase cancelled."
     m.buttons.setFocus(true)
 end sub
-
-sub submitRedeem()
-    if m.enteredCode = ""
-        m.status.text = tr("Enter an unlock code in the form BF-XXXX-XXXX.")
-        return
-    end if
-
-    m.status.text = tr("Checking unlock code...")
-    m.redeemTask.action = "redeem"
-    m.redeemTask.payload = { code: m.enteredCode }
-    m.redeemTask.done = false
-    m.redeemTask.control = "RUN"
-end sub
-
-sub onRedeemDone()
-    result = m.redeemTask.result
-    body = invalid
-    if isValid(result)
-        body = result.body
-    end if
-
-    if isValid(result) and result.ok = true and isValid(body) and body.LookupCI("ok") = true and LCase(body.LookupCI("status") ?? "") = "unlocked"
-        m.status.text = tr("Betterfin is unlocked on this Roku.")
-        betterfinTrial.persistUnlocked()
-        m.top.unlocked = true
-        return
-    end if
-
-    if isValid(result) and result.offline = true
-        m.status.text = tr("Betterfin could not reach the unlock service. Check the network and try again.")
-        return
-    end if
-
-    m.status.text = tr("That unlock code could not be redeemed. Check the code and try again.")
-end sub
+#end if
 
 function onKeyEvent(key as string, press as boolean) as boolean
     if not press then return false
 
-    if key = KeyCode.OK and m.buttons.hasFocus()
-        openCodeKeyboard()
-        return true
-    end if
-
     if key = KeyCode.BACK
-        m.top.backPressed = true
+        if m.top.exitOnBack
+            m.top.backPressed = true
+            m.top.signalBeacon("AppDialogComplete")
+        end if
         m.global.sceneManager.callFunc("popScene")
         return true
     end if

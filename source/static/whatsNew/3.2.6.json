@@ -1,7 +1,7 @@
 [
   {
     "description": "Fix infinite loading spinner when changing movie parts",
-    "author": "michaelcresswell"
+    "author": "Betterfin"
   },
   {
     "description": "Add chapter markers and titles to playback OSD",

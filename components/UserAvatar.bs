@@ -3,6 +3,7 @@ import "pkg:/source/utils/misc.bs"
 import "pkg:/source/utils/userInitials.bs"
 
 sub init()
+    m.focusRing = m.top.findNode("avatarFocusRing")
     m.circle = m.top.findNode("avatarCircle")
     m.image = m.top.findNode("avatarImage")
     m.initials = m.top.findNode("avatarInitials")
@@ -14,6 +15,9 @@ end sub
 sub onAvatarSizeChanged()
     size = m.top.avatarSize
     if size <= 0 then size = 66
+    m.focusRing.width = size + 12
+    m.focusRing.height = size + 12
+    m.focusRing.translation = [-6, -6]
     m.circle.width = size
     m.circle.height = size
     m.image.width = size
@@ -50,6 +54,10 @@ sub onAvatarLoadStatus()
         m.initials.visible = false
         m.circle.visible = false
     end if
+end sub
+
+sub onFocusRingChanged()
+    if isValid(m.focusRing) then m.focusRing.visible = m.top.showFocusRing
 end sub
 
 sub showInitials()

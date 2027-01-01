@@ -40,7 +40,16 @@ function textHasQualityToken(text as string, token as string) as boolean
     escaped = token.Replace("-", "\-")
     pattern = "(^|[^A-Za-z0-9])" + escaped + "([^A-Za-z0-9]|$)"
     matcher = CreateObject("roRegex", pattern, "i")
-    return matcher.IsMatch(text)
+    if not matcher.IsMatch(text) then return false
+
+    ' A .ts file extension is an MPEG transport stream, not a telesync release.
+    if isStringEqual(token, "TS")
+        lowerText = LCase(text)
+        if Right(lowerText, 3) = ".ts" and matcher.IsMatch(Left(text, Len(text) - 3)) = false
+            return false
+        end if
+    end if
+    return true
 end function
 
 function haystackHasCamToken(text as string) as boolean
@@ -61,6 +70,13 @@ function isLowQualityCamMovie(item as object) as boolean
     for each part in camQualityHaystackParts(item)
         if haystackHasCamToken(part) then return true
     end for
+
+    tags = item.LookupCI("Tags")
+    if isValid(tags)
+        for each tag in tags
+            if haystackHasCamToken(tag) then return true
+        end for
+    end if
 
     return false
 end function

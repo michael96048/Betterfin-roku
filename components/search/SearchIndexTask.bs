@@ -1,0 +1,34 @@
+import "pkg:/source/utils/searchIndex.bs"
+import "pkg:/source/utils/misc.bs"
+import "pkg:/source/utils/parsedUrl.bs"
+
+sub init()
+    m.top.functionName = "syncIndex"
+end sub
+
+sub syncIndex()
+    generation = m.top.generation
+    clock = CreateObject("roTimespan")
+    if isValid(clock) then clock.Mark()
+    print "search cache build start"
+    try
+        searchIndex.runSync(m.top.forceFull = true, generation)
+    catch e
+        ' A stopped or replaced sync is a normal cancellation, not a failure.
+        if not searchIndex.syncCancelled(generation)
+            print "Search cache sync failed: "; e.message
+        end if
+    end try
+
+    if not searchIndex.syncCancelled(generation)
+        m.global.searchIndexSyncing = false
+    end if
+    count = 0
+    if isValid(m.global.searchIndex) and isValid(m.global.searchIndex.ids)
+        count = m.global.searchIndex.ids.count()
+    end if
+    elapsed = 0
+    if isValid(clock) then elapsed = clock.TotalMilliseconds()
+    print "search cache build end "; count; " "; elapsed; "ms"
+    m.top.done = true
+end sub

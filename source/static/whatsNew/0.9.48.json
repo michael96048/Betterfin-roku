@@ -1,0 +1,6 @@
+[
+  {
+    "description": "Betterfin 0.9.4 build 48 keeps an earlier unlock after a purchase check, and it does not block a channel that has no unlock product.",
+    "author": "Betterfin"
+  }
+]

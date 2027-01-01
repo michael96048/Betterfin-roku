@@ -76,6 +76,7 @@ sub init()
 
     m.global.queueManager.callFunc("setLastKnownItemID", string.empty)
 
+    m.detailsArtworkId = ""
     m.top.observeField("itemContent", "itemContentChanged")
 
     m.loadItemsTask = createObject("roSGNode", "LoadItemsTask")
@@ -104,12 +105,12 @@ sub onIsInMyListChanged()
     if not isValid(myListButton) then return
 
     if m.top.isInMyList
-        myListButton.text = tr("In My List")
-        myListButton.AUDIO_GUIDE_SUFFIX = tr("In My List")
+        myListButton.text = tr("Saved to Watch Later")
+        myListButton.AUDIO_GUIDE_SUFFIX = tr("Saved to Watch Later")
         myListButton.iconBlendColor = ColorPalette.RED
     else
-        myListButton.text = tr("Add To My List")
-        myListButton.AUDIO_GUIDE_SUFFIX = tr("Add To My List")
+        myListButton.text = tr("Save to Watch Later")
+        myListButton.AUDIO_GUIDE_SUFFIX = tr("Save to Watch Later")
         myListButton.iconBlendColor = ColorPalette.WHITE
     end if
 end sub
@@ -255,6 +256,14 @@ end sub
 ' setBackdropImage: If item has a backdrop image, use it as the background for the view
 '
 ' @param {object} itemData - meta data for current item
+sub clearDetailsArtwork()
+    movieLogo = m.top.findNode("movieLogo")
+    if isValid(movieLogo) then movieLogo.uri = ""
+    movieBackdrop = m.top.findNode("movieBackdrop")
+    if isValid(movieBackdrop) then movieBackdrop.uri = ""
+    m.top.logoImageURI = ""
+end sub
+
 sub setBackdropImage(itemData as object)
     ' Create a blank background so the user's background image doesn't bleed over
     movieBackground = m.top.findNode("movieBackground")
@@ -374,7 +383,13 @@ sub itemContentChanged()
     end if
 
     itemData = item.json
+    if m.detailsArtworkId <> itemData.id
+        clearDetailsArtwork()
+        m.detailsArtworkId = itemData.id
+    end if
     m.top.id = itemData.id
+    ' -1 means playback has not chosen a start position yet. 0 is an explicit start from the beginning.
+    item.startingPoint = -1
     updateCamWarningBanner(itemData)
     maybePromptCamQuality(itemData)
 
@@ -390,6 +405,13 @@ sub itemContentChanged()
         removeTelevisionGoToButtons()
     end if
 
+    ' Artwork must be restored even when a movie reload returns before the rest of the page rebuild.
+    setBackdropImage(itemData)
+    setLogoImage(itemData)
+    if LCase(itemData.type) = VideoType.EPISODE or LCase(itemData.type) = VideoType.SERIES
+        m.top.logoImageURI = ItemImageURL(itemData, ImageType.LOGO, imageSizes.LOGO)
+    end if
+
     ' We don't need to update everything if this is a reload
     ' Unless this is an episode
     if m.loadStatus = ViewLoadStatus.RELOAD
@@ -397,9 +419,6 @@ sub itemContentChanged()
             return
         end if
     end if
-
-    setBackdropImage(itemData)
-    setLogoImage(itemData)
 
     ' Set default video source if user hasn't selected one yet
     if m.top.selectedVideoStreamId = "" and isValid(itemData.MediaSources)

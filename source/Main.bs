@@ -2,6 +2,7 @@ import "pkg:/components/manager/ViewCreator.bs"
 import "pkg:/source/enums/ItemType.bs"
 import "pkg:/source/enums/String.bs"
 import "pkg:/source/utils/betterfinTrial.bs"
+import "pkg:/source/utils/searchIndex.bs"
 
 sub Main (args as dynamic) as void
     ' The main function that runs when the application is launched.
@@ -20,6 +21,8 @@ sub Main (args as dynamic) as void
     session.Init()
 
     m.scene = m.screen.CreateScene("BaseScene")
+    m.global.addField("appScene", "node", false)
+    m.global.appScene = m.scene
 
     ' Set default background color
     m.scene.backgroundColor = chainLookupReturn(m.global.session, "user.settings.colorBackground", ColorPalette.VIEWBACKGROUND)
@@ -46,7 +49,21 @@ sub Main (args as dynamic) as void
     m.global.keepWatchAnchor = {}
     m.global.addField("searchQueryCache", "assocarray", false)
     m.global.searchQueryCache = {}
+    m.global.addField("searchRequestId", "integer", false)
+    m.global.searchRequestId = 0
+    m.global.addField("searchIndex", "assocarray", false)
+    m.global.searchIndex = {}
+    m.global.addField("searchIndexGeneration", "integer", false)
+    m.global.searchIndexGeneration = 0
+    m.global.addField("searchIndexSyncing", "boolean", false)
+    m.global.searchIndexSyncing = false
+    m.global.addField("searchIndexLastCheck", "integer", false)
+    m.global.searchIndexLastCheck = 0
+    m.global.addField("searchIndexTask", "node", false)
     m.global.addField("showShufflePlayback", "boolean", false)
+    m.global.addField("switchUserRequested", "boolean", false)
+    m.global.switchUserRequested = false
+    m.global.observeField("switchUserRequested", m.port)
     m.global.showShufflePlayback = false
     m.global.addField("sessionMaxStreamingBitrate", "integer", false)
     m.global.sessionMaxStreamingBitrate = 0
@@ -61,6 +78,17 @@ sub Main (args as dynamic) as void
     end if
 
     app_start:
+    m.global.addField("deepLinkMediaType", "string", false)
+    m.global.addField("deepLinkContentId", "string", false)
+    m.global.deepLinkMediaType = ""
+    m.global.deepLinkContentId = ""
+    if isValid(args)
+        if isValidAndNotEmpty(args.mediaType) then m.global.deepLinkMediaType = args.mediaType
+        if isValidAndNotEmpty(args.contentId) then m.global.deepLinkContentId = args.contentId
+    end if
+#if betterfinDevHooks
+    betterfinTrial.applyDevLaunchHooks(args)
+#end if
     if not betterfinTrial.ensureAccess() then return
 
     ' First thing to do is validate the ability to use the API
@@ -77,6 +105,11 @@ sub Main (args as dynamic) as void
     group.callFunc("loadLibraries")
     stopLoadingSpinner()
     sceneManager.callFunc("pushScene", group)
+    try
+        searchIndex.maybeSync("launch")
+    catch e
+        print "Search cache sync skipped: "; e.message
+    end try
 
     m.scene.observeField("exit", m.port)
 
@@ -106,14 +139,20 @@ sub Main (args as dynamic) as void
 
     ' Handle input messages
     input = CreateObject("roInput")
-    input.SetMessagePort(m.port)
+    if isValid(input) then input.SetMessagePort(m.port)
 
     device = CreateObject("roDeviceInfo")
-    device.setMessagePort(m.port)
-    device.EnableScreensaverExitedEvent(true)
-    device.EnableAudioGuideChangedEvent(true)
-    device.EnableLowGeneralMemoryEvent(true)
-    device.EnableCodecCapChangedEvent(true)
+    if isValid(device)
+        device.setMessagePort(m.port)
+        device.EnableScreensaverExitedEvent(true)
+        device.EnableAudioGuideChangedEvent(true)
+        device.EnableLowGeneralMemoryEvent(true)
+        device.EnableCodecCapChangedEvent(true)
+    end if
+    ' Remote keys reset the idle overlay through BaseScene.onKeyEvent.
+    ' roUniversalControlEvent is an event type, not a component that can be created.
+    m.global.addField("lowGeneralMemory", "boolean", false)
+    m.global.lowGeneralMemory = false
 
     m.memoryMonitor = CreateObject("roAppMemoryMonitor")
     if isValid(m.memoryMonitor)
@@ -138,7 +177,17 @@ sub Main (args as dynamic) as void
             return
         end if
 
-        if isNodeEvent(msg, "jumpTo")
+        if isNodeEvent(msg, "switchUserRequested") and m.global.switchUserRequested = true
+            m.global.switchUserRequested = false
+            searchIndex.clearCurrent()
+            m.switchReturnUserId = chainLookupReturn(m.global, "session.user.id", "")
+            SignOut(false)
+            setUserColors()
+            sceneManager.callFunc("clearScenes")
+            m.whosWatchingHandled = false
+            m.forceWhosWatching = true
+            goto app_start
+        else if isNodeEvent(msg, "jumpTo")
             onJumpToEvent(msg)
         else if isNodeEvent(msg, "closeSidePanel")
             onCloseSidePanelEvent()
@@ -214,23 +263,27 @@ sub Main (args as dynamic) as void
             if isStringEqual(button.id, "change_server")
                 unset_setting("server")
                 session.server.Delete()
+                searchIndex.clearCurrent()
                 SignOut(false)
                 setUserColors()
                 sceneManager.callFunc("clearScenes")
                 goto app_start
             else if isStringEqual(button.id, "whos_watching")
+                searchIndex.clearCurrent()
                 SignOut(false)
                 setUserColors()
                 sceneManager.callFunc("clearScenes")
                 m.whosWatchingHandled = false
                 goto app_start
             else if isStringEqual(button.id, "change_user")
+                searchIndex.clearCurrent()
                 SignOut(false)
                 ' Reset colors to defaults
                 setUserColors()
                 sceneManager.callFunc("clearScenes")
                 goto app_start
             else if isStringEqual(button.id, "sign_out")
+                searchIndex.clearCurrent()
                 SignOut()
                 setUserColors()
                 sceneManager.callFunc("clearScenes")
@@ -251,6 +304,8 @@ sub Main (args as dynamic) as void
             onReturnDataEvent(msg)
         else if isNodeEvent(msg, "dataReturned")
             onDataReturnedEvent(msg)
+        else if type(msg) = "roSGNodeEvent"
+            print "Ignored node event "; msg.getField()
         else
             print "Unhandled " type(msg)
             print msg

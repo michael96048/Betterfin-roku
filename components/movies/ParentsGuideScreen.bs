@@ -1,0 +1,245 @@
+import "pkg:/source/enums/ColorPalette.bs"
+import "pkg:/source/enums/KeyCode.bs"
+import "pkg:/source/utils/misc.bs"
+import "pkg:/source/utils/parentsGuide.bs"
+import "pkg:/source/utils/qrCode.bs"
+
+sub init()
+    m.top.optionsAvailable = false
+    m.top.overhangVisible = false
+    m.focusIndex = 0
+    m.scrollY = 0
+    m.categoryRows = []
+    m.content = m.top.findNode("content")
+    m.categoryList = m.top.findNode("categoryList")
+    m.qrPanel = m.top.findNode("qrPanel")
+    m.qrModules = m.top.findNode("qrModules")
+    m.top.observeField("itemJson", "onItemJsonChanged")
+    m.top.setFocus(true)
+end sub
+
+sub OnScreenShown()
+    m.top.setFocus(true)
+    renderGuide()
+end sub
+
+sub onItemJsonChanged()
+    renderGuide()
+end sub
+
+function focusColor() as string
+    return chainLookupReturn(m.global.session, "user.settings.colorCursor", ColorPalette.HIGHLIGHT)
+end function
+
+sub renderGuide()
+    itemJson = m.top.itemJson
+    m.top.findNode("itemTitle").text = parentsGuideItemTitle(itemJson)
+
+    officialRating = officialRatingFromItem(itemJson)
+    customRating = customRatingFromItem(itemJson)
+    displayRating = officialRating
+    if displayRating = "" then displayRating = customRating
+
+    ratingHeading = m.top.findNode("ratingHeading")
+    ratingText = m.top.findNode("ratingText")
+    customRatingText = m.top.findNode("customRatingText")
+    emptyText = m.top.findNode("emptyText")
+    y = 0
+    if displayRating = ""
+        ratingHeading.visible = false
+        ratingText.visible = false
+        ratingText.text = ""
+    else
+        ratingHeading.visible = true
+        ratingText.visible = true
+        ratingText.text = explainContentRating(displayRating)
+        y = 148
+    end if
+
+    customLine = ""
+    if customRating <> "" and officialRating <> "" and LCase(customRating) <> LCase(officialRating)
+        customLine = "Custom rating: " + customRating.Replace("<", "").Replace(">", "") + " - " + explainContentRating(customRating)
+    end if
+    customRatingText.text = customLine
+    customRatingText.visible = customLine <> ""
+    if customLine <> "" then y = 216
+
+    imdbId = imdbIdFromItem(itemJson)
+    emptyText.visible = imdbId = ""
+    if imdbId = ""
+        emptyText.text = parentsGuideUnavailableText()
+        emptyText.translation = [0, y]
+        y = y + 64
+    else
+        emptyText.text = ""
+    end if
+
+    m.categoryList.translation = [0, y]
+    m.categoryList.removeChildrenIndex(m.categoryList.getChildCount(), 0)
+    m.categoryRows = []
+    categories = parentsGuideCategories(itemJson)
+    rowY = 0
+    for each category in categories
+        row = CreateObject("roSGNode", "Group")
+        if not isValid(row) then continue for
+        background = row.CreateChild("Rectangle")
+        background.width = 1200
+        background.height = 112
+        background.color = "0x1C1C1CFF"
+
+        focusRing = row.CreateChild("Rectangle")
+        focusRing.width = 1200
+        focusRing.height = 112
+        focusRing.color = "0x00000000"
+
+        title = row.CreateChild("Label")
+        title.translation = [20, 10]
+        title.width = 1160
+        title.height = 32
+        title.font = "font:SmallBoldSystemFont"
+        title.text = category.title
+
+        severity = row.CreateChild("Label")
+        severity.translation = [20, 44]
+        severity.width = 1160
+        severity.height = 28
+        severity.font = "font:SmallSystemFont"
+        severity.color = "0xE6C27AFF"
+        severity.text = category.severity
+
+        details = row.CreateChild("Label")
+        details.translation = [20, 74]
+        details.width = 1160
+        details.height = 28
+        details.font = "font:SmallSystemFont"
+        if category.available
+            details.text = category.details
+        else
+            details.text = ""
+        end if
+
+        row.translation = [0, rowY]
+        m.categoryList.appendChild(row)
+        m.categoryRows.push({ row: row, focusRing: focusRing, top: y + rowY, height: 112 })
+        rowY = rowY + 124
+    end for
+
+    tags = tagsFromItem(itemJson)
+    genres = genresFromItem(itemJson)
+    metaLines = []
+    if tags <> "" then metaLines.push("Tags: " + tags)
+    if genres <> "" then metaLines.push("Genres: " + genres)
+    metaTop = y + rowY + 12
+    metaText = m.top.findNode("metaText")
+    if metaLines.count() = 0
+        metaText.visible = false
+        metaText.text = ""
+        m.contentHeight = metaTop + 24
+    else
+        metaText.visible = true
+        metaText.translation = [0, metaTop]
+        metaText.text = metaLines.Join(Chr(10))
+        m.contentHeight = metaTop + 140
+    end if
+
+    renderQr(itemJson)
+
+    m.focusIndex = 0
+    m.scrollY = 0
+    updateFocus()
+end sub
+
+sub renderQr(itemJson as object)
+    m.qrModules.removeChildrenIndex(m.qrModules.getChildCount(), 0)
+    imdbId = imdbIdFromItem(itemJson)
+    guideUrl = imdbParentalGuideUrl(imdbId)
+    if guideUrl = ""
+        m.qrPanel.visible = false
+        return
+    end if
+
+    encoded = qrEncodeUrl(guideUrl)
+    if not isValid(encoded)
+        m.qrPanel.visible = false
+        return
+    end if
+
+    moduleSize = 10
+    for r = 0 to encoded.size - 1
+        for c = 0 to encoded.size - 1
+            if encoded.modules[r][c] = 1
+                cell = m.qrModules.CreateChild("Rectangle")
+                cell.width = moduleSize
+                cell.height = moduleSize
+                cell.translation = [c * moduleSize, r * moduleSize]
+                cell.color = "0x000000FF"
+            end if
+        end for
+    end for
+
+    m.top.findNode("qrUrl").text = imdbParentalGuideShortUrl(imdbId)
+    m.qrPanel.visible = true
+end sub
+
+sub updateFocus()
+    for i = 0 to m.categoryRows.count() - 1
+        ring = m.categoryRows[i].focusRing
+        if i = m.focusIndex
+            ring.color = focusColor()
+            ring.opacity = 0.45
+        else
+            ring.color = "0x00000000"
+            ring.opacity = 1
+        end if
+    end for
+    keepFocusVisible()
+end sub
+
+sub keepFocusVisible()
+    viewHeight = 780
+    targetTop = 0
+    targetBottom = 180
+    if m.focusIndex < m.categoryRows.count()
+        targetTop = m.categoryRows[m.focusIndex].top
+        targetBottom = targetTop + m.categoryRows[m.focusIndex].height
+    end if
+
+    if targetTop < m.scrollY
+        m.scrollY = targetTop
+    else if targetBottom > m.scrollY + viewHeight
+        m.scrollY = targetBottom - viewHeight
+    end if
+
+    maxScroll = m.contentHeight - viewHeight
+    if maxScroll < 0 then maxScroll = 0
+    if m.scrollY > maxScroll then m.scrollY = maxScroll
+    if m.scrollY < 0 then m.scrollY = 0
+    m.content.translation = [0, -m.scrollY]
+end sub
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    if not press then return false
+
+    if key = KeyCode.BACK
+        m.global.sceneManager.callFunc("popScene")
+        return true
+    end if
+
+    if key = KeyCode.DOWN
+        if m.focusIndex < m.categoryRows.count() - 1
+            m.focusIndex = m.focusIndex + 1
+            updateFocus()
+        end if
+        return true
+    end if
+
+    if key = KeyCode.UP
+        if m.focusIndex > 0
+            m.focusIndex = m.focusIndex - 1
+            updateFocus()
+        end if
+        return true
+    end if
+
+    return false
+end function

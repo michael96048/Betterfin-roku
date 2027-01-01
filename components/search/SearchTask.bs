@@ -3,28 +3,58 @@ import "pkg:/source/api/baserequest.bs"
 import "pkg:/source/utils/config.bs"
 import "pkg:/source/api/Image.bs"
 import "pkg:/source/utils/deviceCapabilities.bs"
+import "pkg:/source/utils/searchIndex.bs"
 
 sub init()
     m.top.functionName = "search"
 end sub
 
+function publishSearchResults(items as object, requestId as integer, complete as boolean) as object
+    ranked = items
+    if not isValid(ranked) then ranked = []
+    return {
+        Items: searchItemsToResults(ranked),
+        TotalRecordCount: ranked.count(),
+        requestId: requestId,
+        complete: complete
+    }
+end function
+
+function searchClock() as object
+    clock = CreateObject("roTimespan")
+    if isValid(clock) then clock.Mark()
+    return clock
+end function
+
+function searchElapsed(clock as object) as integer
+    if not isValid(clock) then return 0
+    return clock.TotalMilliseconds()
+end function
+
 sub search()
     requestId = m.top.requestId
-    results = {
-        Items: [],
-        TotalRecordCount: 0,
-        requestId: requestId
-    }
+    m.activeSearchRequestId = requestId
+    query = ""
+    if m.top.query <> invalid then query = m.top.query.Trim()
+    clock = searchClock()
 
-    if m.top.query <> invalid and m.top.query <> ""
-        searchResults = searchMedia(m.top.query)
-        if isValid(searchResults)
-            results = searchResults
-            results.requestId = requestId
-        end if
+    if Len(query) < searchIndex.MIN_QUERY_LENGTH
+        m.top.results = publishSearchResults([], requestId, true)
+        return
     end if
 
-    if m.top.requestId = requestId
-        m.top.results = results
-    end if
+    localItems = []
+    source = "miss"
+    try
+        localItems = searchIndex.localMatches(query)
+        if localItems.count() > 0 then source = "cache"
+    catch e
+        print "search cache "; query; " failed: "; e.message
+        localItems = []
+    end try
+    print "search "; query; " cache "; localItems.count(); " "; searchElapsed(clock); "ms "; source
+
+    if m.global.searchRequestId <> requestId then return
+    ' Local matches publish immediately. The server search runs in its own task.
+    m.top.results = publishSearchResults(localItems, requestId, true)
 end sub

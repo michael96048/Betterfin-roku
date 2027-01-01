@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="ChangeUserItem" extends="Group">
+  <interface>
+    <field id="itemContent" type="node" onChange="onItemContentChanged" />
+    <field id="focusPercent" type="float" onChange="onFocusPercentChanged" />
+    <field id="itemHasFocus" type="boolean" onChange="onItemFocusChanged" />
+  </interface>
+  <children>
+    <Rectangle id="glow" width="196" height="196" color="0x7EC8E3FF" opacity="0" translation="[-8, -8]" />
+    <Poster id="picture" width="180" height="180" loadDisplayMode="scaleToZoom" />
+    <Rectangle id="initialCircle" width="180" height="180" color="0x1C4C5CFF" />
+    <Label id="initial" width="180" height="180" horizAlign="center" vertAlign="center" color="0xFFFFFFFF" font="font:LargeBoldSystemFont" />
+    <Label id="name" translation="[-15, 192]" width="210" height="52" horizAlign="center" wrap="true" maxLines="2" color="0xFFFFFFFF" font="font:SmallSystemFont" />
+    <Label id="server" translation="[-15, 244]" width="210" height="28" horizAlign="center" color="0xB8C7D9FF" font="font:SmallSystemFont" />
+    <Label id="removeMark" text="X" visible="false" translation="[140, 0]" width="36" height="36" horizAlign="center" vertAlign="center" color="0xFFFFFFFF" font="font:SmallBoldSystemFont" />
+  </children>
+</component>

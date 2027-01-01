@@ -15,6 +15,10 @@ import "pkg:/source/utils/watchState.bs"
 import "pkg:/source/utils/trailers.bs"
 import "pkg:/source/utils/camQuality.bs"
 import "pkg:/source/utils/qualityWatch.bs"
+import "pkg:/source/utils/searchIndex.bs"
+import "pkg:/source/utils/showShuffleWatch.bs"
+import "pkg:/source/utils/playbackStart.bs"
+import "pkg:/source/utils/profilePictures.bs"
 
 sub onQuickPlayEvent(msg)
     m.global.queueManager.callFunc("setForceTranscode", PlaybackMethod.PLAYNORMALLY)
@@ -48,6 +52,9 @@ sub onQuickPlayEvent(msg)
     startLoadingSpinner()
     m.global.queueManager.callFunc("clear") ' empty queue/playlist
     m.global.queueManager.callFunc("resetShuffle") ' turn shuffle off
+    if not isStringEqual(selectedItemType, ItemType.PLAYLIST)
+        showShuffleWatch.noteNormalPlayback(chainLookupReturn(itemNode, "id", ""), chainLookupReturn(itemNode, "json.SeriesId", ""))
+    end if
 
     if isStringEqual(selectedItemType, ItemType.EPISODE) and MainAction.maybePromptEpisodeJump(itemNode, { quickPlay: true })
         stopLoadingSpinner()
@@ -343,12 +350,22 @@ sub onDeepLinkingEvent(args)
     m.global.queueManager.callFunc("resetShuffle") ' turn shuffle off
 
     mediaType = LCase(args.mediaType)
+    if mediaType = "shortformvideo" or mediaType = "tvspecial"
+        mediaType = ItemType.MOVIE
+    end if
+
+    itemJson = getDeepLinkItemJson(args.contentId)
+    if not isValid(itemJson) or not isValidAndNotEmpty(itemJson.LookupCI("Id") ?? itemJson.LookupCI("id"))
+        stopLoadingSpinner()
+        return
+    end if
+    showShuffleWatch.noteNormalPlayback(args.contentId, itemJson.LookupCI("SeriesId") ?? "")
 
     if inArray([ItemType.EPISODE, ItemType.RECORDING, ItemType.MOVIE, ItemType.VIDEO], mediaType)
         quickplay.video({
             id: args.contentId,
             type: mediaType,
-            json: getDeepLinkItemJson(args.contentId)
+            json: itemJson
         })
         m.global.queueManager.callFunc("playQueue")
         return
@@ -401,26 +418,23 @@ sub onDeepLinkingEvent(args)
     end if
 
     if mediaType = ItemType.SEASON
-        if isValidAndNotEmpty(args.seriesID)
+        seriesId = args.seriesID
+        if not isValidAndNotEmpty(seriesId)
+            seriesId = itemJson.LookupCI("SeriesId") ?? ""
+        end if
+        if isValidAndNotEmpty(seriesId)
             quickplay.season({
                 id: args.contentId,
                 type: mediaType,
                 json: {
-                    SeriesId: args.seriesID
+                    SeriesId: seriesId
                 }
             })
             m.global.queueManager.callFunc("playQueue")
             return
-        else
-            stopLoadingSpinner()
-            dialog = createObject("roSGNode", "Dialog")
-            dialog.id = "OKDialog"
-            dialog.title = tr("Missing deep link argument")
-            dialog.buttons = [tr("OK")]
-            dialog.message = "To play a season you must provide the seriesID"
-            m.scene.dialog = dialog
-            m.scene.dialog.observeField("buttonSelected", m.port)
         end if
+        stopLoadingSpinner()
+        return
     end if
 
     if mediaType = ItemType.BOXSET
@@ -550,13 +564,6 @@ sub onDeepLinkingEvent(args)
     end if
 
     stopLoadingSpinner()
-    dialog = createObject("roSGNode", "Dialog")
-    dialog.id = "OKDialog"
-    dialog.title = tr("Media Type not supported")
-    dialog.buttons = [tr("OK")]
-    dialog.message = "The passed media type is not supported"
-    m.scene.dialog = dialog
-    m.scene.dialog.observeField("buttonSelected", m.port)
 end sub
 
 sub onLibrarySelection(selectedItem)
@@ -637,7 +644,7 @@ sub onRefreshSeasonDetailsDataEvent()
     if currentScene.isSubType("TVSeriesDetails")
         seriesID = chainLookup(currentScene, "itemContent.id")
         if isValid(seriesID)
-            currentScene.displayResumeButton = hasResummableEpisode(seriesID)
+            currentScene.displayResumeButton = hasNextUpEpisode(seriesID)
 
             currentScene.itemContent = ItemMetaData(seriesID)
 
@@ -662,12 +669,6 @@ sub onRefreshSeasonDetailsDataEvent()
         seasonID = chainLookupReturn(currentScene, "seasonData.id", invalid)
         if isAllValid([seasonID, seriesID])
             ' Determine if the resume button needs to be shown
-            displayResumeButton = hasResummableEpisode(seasonID)
-            if not displayResumeButton
-                displayResumeButton = hasUnplayedEpisode(seasonID)
-            end if
-            currentScene.displayResumeButton = displayResumeButton
-
             episodeList = currentScene.findNode("picker")
             focusedItem = 0
             if isValid(episodeList)
@@ -675,6 +676,7 @@ sub onRefreshSeasonDetailsDataEvent()
             end if
             currentScene.objects = TVEpisodes(seriesID, seasonID)
             currentScene.episodeObjects = currentScene.objects
+            currentScene.displayResumeButton = seasonEpisodesNeedResume(currentScene.objects)
             if isValid(episodeList)
                 episodeList.jumpToItem = focusedItem
             end if
@@ -1077,6 +1079,7 @@ sub onPlaySeasonFromStartEvent(msg)
     m.global.queueManager.callFunc("clear")
     for each item in listOfEpisodes.items
         item.startingPoint = 0
+        setPlaybackStartIntent(item, "beginning")
     end for
 
     m.global.queueManager.callFunc("set", listOfEpisodes.items)
@@ -1638,6 +1641,7 @@ sub onRoDeviceInfoEvent(msg)
     event = msg.GetInfo()
 
     if event.exitedScreensaver = true
+        searchIndex.maybeSync("resume")
         group = m.global.sceneManager.callFunc("getActiveScene")
         if isValid(group)
             ' refresh the current view
@@ -1659,6 +1663,9 @@ sub onRoDeviceInfoEvent(msg)
 
     if isValid(event.generalMemoryLevel)
         print "event.generalMemoryLevel = ", event.generalMemoryLevel
+        if LCase(event.generalMemoryLevel) = "low"
+            m.global.lowGeneralMemory = true
+        end if
         trimInMemoryCaches()
         return
     end if
@@ -1798,6 +1805,17 @@ sub onDataReturnedEvent(msg)
     params = chainLookup(popupNode, "returndata.params")
     selectedPopupAction = chainLookup(popupNode, "returndata.indexselected")
     selectedPopupButton = chainLookup(popupNode, "returndata.buttonselected")
+
+    if isStringEqual(selectedPopupID, "userBadge")
+        if isStringEqual(selectedPopupButton, tr("Change picture"))
+            openProfilePicturePicker(chainLookupReturn(m.global, "session.user.id", ""))
+            overhang = m.scene.findNode("overhang")
+            if isValid(overhang) then overhang.callFunc("refreshUserBadge")
+        else if isStringEqual(selectedPopupButton, tr("Switch User"))
+            m.global.switchUserRequested = true
+        end if
+        return
+    end if
 
     if isStringEqual(selectedPopupID, "camQualityWarning")
         activeScene = m.global.sceneManager.callFunc("getActiveScene")
@@ -1998,8 +2016,9 @@ sub onDataReturnedEvent(msg)
     end if
 
     if isStringEqual(selectedPopupID, "trialStatus")
-        if isStringEqual(selectedPopupButton, tr("Redeem Unlock Code"))
+        if isStringEqual(selectedPopupButton, tr("Buy ($2.99 one-time)")) or isStringEqual(selectedPopupButton, tr("Restore my purchase"))
             group = CreateObject("roSGNode", "UnlockScreen")
+            group.exitOnBack = false
             m.global.sceneManager.callFunc("pushScene", group)
         end if
         return
@@ -2032,7 +2051,10 @@ end sub
 sub processPlaybackPopup(selectedPopupAction as integer, selectedItem as object)
     'Resume video from resume point
     if selectedPopupAction = ResumePopupAction.RESUME
-        selectedItem[0].startingPoint = chainLookup(selectedItem[0], "json.UserData.PlaybackPositionTicks") ?? 0
+        resumeTicks = chainLookupReturn(selectedItem[0], "json.UserData.PlaybackPositionTicks", 0)
+        if not isNumber(resumeTicks) or resumeTicks < 0 then resumeTicks = 0
+        selectedItem[0].startingPoint = resumeTicks
+        setPlaybackStartIntent(selectedItem[0], "resume")
         MainAction.playItem(selectedItem[0], { method: "push", bypassNextPreferredAudioTrackIndexReset: true })
         return
     end if
@@ -2040,6 +2062,7 @@ sub processPlaybackPopup(selectedPopupAction as integer, selectedItem as object)
     'Start Over from beginning selected, set position to 0
     if selectedPopupAction = ResumePopupAction.STARTOVER
         selectedItem[0].startingPoint = 0
+        setPlaybackStartIntent(selectedItem[0], "beginning")
         MainAction.playItem(selectedItem[0], { method: "push", bypassNextPreferredAudioTrackIndexReset: true })
         return
     end if
@@ -2119,7 +2142,7 @@ sub processPlaylistPopup(selectedPopupButton as string, itemID as string, params
         ]
 
         stopLoadingSpinner()
-        m.global.sceneManager.callFunc("keyboardDialog", "newPlaylist", tr("Create New Playlist"), ["Input name of new playlist"], resumeData, string.EMPTY, itemID)
+        m.global.sceneManager.callFunc("showTextKeyboardDialog", "newPlaylist", tr("Create New Playlist"), ["Input name of new playlist"], resumeData, string.EMPTY, itemID)
         return
     end if
 
@@ -2174,6 +2197,24 @@ sub updateAlbumTrackFavoriteState(itemID as string, isFavorite as boolean)
 end sub
 
 sub processLibraryItemPopup(selectedPopupButton as string, itemID as string, params as object)
+    if isStringEqual(selectedPopupButton, tr("Play"))
+        itemNode = CreateObject("roSGNode", "ContentNode")
+        itemNode.id = itemID
+        itemNode.addField("type", "string", false)
+        itemNode.type = chainLookupReturn(params, "type", "")
+        selectedItemType = itemNode.type
+        if inArray([ItemType.EPISODE, ItemType.RECORDING, ItemType.MOVIE, ItemType.VIDEO], selectedItemType)
+            quickplay.video(itemNode)
+        else if isStringEqual(selectedItemType, ItemType.SERIES)
+            quickplay.series(itemNode)
+        else if isStringEqual(selectedItemType, ItemType.SEASON)
+            quickplay.season(itemNode)
+        else if isStringEqual(selectedItemType, ItemType.BOXSET)
+            quickplay.boxset(itemNode)
+        end if
+        return
+    end if
+
     if isStringEqual(selectedPopupButton, tr("Play Track"))
         quickplay.audio({
             id: itemID,
@@ -2253,7 +2294,7 @@ sub processLibraryItemPopup(selectedPopupButton as string, itemID as string, par
     end if
 
     ' Add item to user's list
-    if isStringEqual(selectedPopupButton, tr("Add To My List"))
+    if isStringEqual(selectedPopupButton, tr("Save to Watch Later"))
         MainAction.addItemToMyList(itemID)
         return
     end if
@@ -2437,7 +2478,7 @@ sub processLibraryItemPopup(selectedPopupButton as string, itemID as string, par
         ]
 
         stopLoadingSpinner()
-        m.global.sceneManager.callFunc("keyboardDialog", "newPlaylist", tr("Create New Playlist"), ["Input name of new playlist"], resumeData, string.EMPTY, itemID)
+        m.global.sceneManager.callFunc("showTextKeyboardDialog", "newPlaylist", tr("Create New Playlist"), ["Input name of new playlist"], resumeData, string.EMPTY, itemID)
         return
     end if
 
@@ -2485,7 +2526,7 @@ sub processLibraryItemPopup(selectedPopupButton as string, itemID as string, par
     end if
 
     ' Remove item from user's list
-    if isStringEqual(selectedPopupButton, tr("Remove From My List"))
+    if isStringEqual(selectedPopupButton, tr("Remove from Watch Later"))
         MainAction.removeItemFromMyList(itemID)
 
         ' If we're in My List, remove item from the item grid
@@ -2631,7 +2672,7 @@ sub onShuffleShowPlaylistTaskDone()
         return
     end if
 
-    m.global.showShufflePlayback = true
+    showShuffleWatch.beginSession()
     m.global.queueManager.callFunc("resetShuffle")
     m.global.queueManager.callFunc("set", queue)
     m.global.queueManager.callFunc("playQueue")

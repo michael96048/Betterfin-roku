@@ -53,6 +53,9 @@
     <Group id="captionGroup" translation="[0,0]" />
     <timer id="playbackTimer" repeat="true" duration="10" />
     <timer id="playbackCheckTimer" repeat="false" duration="1" />
+    <timer id="seekLogTimer" repeat="false" duration="2" />
+    <timer id="seekSettleTimer" repeat="false" duration="5" />
+    <timer id="resumeCheckTimer" repeat="false" duration="2" />
     <timer id="bufferStuckTimer" repeat="true" duration="3" />
     <timer id="bufferCheckTimer" repeat="true" />
     <timer id="autoQualityBufferTimer" repeat="true" duration="1" />

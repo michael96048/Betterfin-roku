@@ -11,6 +11,7 @@ import "pkg:/source/enums/SubtitleSelection.bs"
 import "pkg:/source/utils/config.bs"
 import "pkg:/source/utils/deviceCapabilities.bs"
 import "pkg:/source/utils/misc.bs"
+import "pkg:/source/utils/playbackStart.bs"
 
 sub init()
     m.top.filter = "All"
@@ -25,7 +26,8 @@ sub loadItems()
     ' Only show preroll once per queue
     if m.global.queueManager.callFunc("isPrerollActive")
         ' Prerolls not allowed if we're resuming video
-        if m.global.queueManager.callFunc("getCurrentItem").startingPoint = 0
+        prerollItem = m.global.queueManager.callFunc("getCurrentItem")
+        if playbackStartIntent(prerollItem) <> "resume" and playbackSavedTicks(prerollItem, invalid) = 0
             preRoll = GetIntroVideos(m.top.itemId)
             if isValid(preRoll) and preRoll.TotalRecordCount > 0 and isValid(preRoll.items[0])
                 ' If an error is thrown in the Intros plugin, instead of passing the error they pass the entire rick roll music video.
@@ -268,20 +270,19 @@ sub LoadItems_AddVideoContent(video as object, mediaSourceId as dynamic, audio_s
         end if
     end if
 
-    playbackPosition = 0!
-
     currentItem = m.global.queueManager.callFunc("getCurrentItem")
-
-    if isValid(currentItem) and isValid(currentItem.startingPoint)
-        playbackPosition = currentItem.startingPoint
-    else if isChainValid(currentItem, "json.UserData.PlaybackPositionTicks")
-        playbackPosition = currentItem.json.UserData.PlaybackPositionTicks
-    else if isChainValid(meta, "json.UserData.PlaybackPositionTicks")
-        playbackPosition = meta.json.UserData.PlaybackPositionTicks
-    end if
+    shuffleActive = chainLookupReturn(m.global, "showShufflePlayback", false) = true
+    intent = playbackStartIntent(currentItem)
+    savedTicks = playbackSavedTicks(currentItem, meta)
+    playbackPosition = playbackStartTicks(intent, savedTicks, shuffleActive)
+    playStartSeconds = playbackPosition / 10000000&
+    itemType = chainLookupReturn(currentItem, "type", chainLookupReturn(meta, "json.Type", ""))
+    video.startIntent = intent
+    video.playStartSeconds = playStartSeconds
+    print "[bf-start] item="; video.id; " type="; itemType; " intent="; intent; " savedTicks="; savedTicks; " playStart="; playStartSeconds; " shuffle="; shuffleActive
 
     ' PlayStart requires the time to be in seconds
-    video.content.PlayStart = int(playbackPosition / 10000000)
+    video.content.PlayStart = playStartSeconds
 
     if not isValid(mediaSourceId) then mediaSourceId = video.id
     if meta.live then mediaSourceId = ""
@@ -343,6 +344,23 @@ sub LoadItems_AddVideoContent(video as object, mediaSourceId as dynamic, audio_s
         m.playbackInfo = meta.json
     end if
 
+    ' This Roku restarts DirectPlay MKV at 0 after PlayStart or any seek.
+    ' Remux keeps the original codecs and lets the server start at StartTimeTicks.
+    userForce = chainLookupReturn(m.global.session, "user.settings.`playback.media.forceTranscode`", PlaybackMethod.PLAYNORMALLY)
+    if LCase(video.container) = "mkv" and not meta.live and isStringEqual(userForce, PlaybackMethod.PLAYNORMALLY) and isStringEqual(m.global.queueManager.callFunc("getForceTranscode"), PlaybackMethod.PLAYNORMALLY)
+        m.global.queueManager.callFunc("setForceTranscode", PlaybackMethod.FORCETRANSCODEALLOWREMUX)
+        remuxTicks = remuxStartTicks(playbackPosition)
+        remuxInfo = ItemPostPlaybackInfo(video.id, mediaSourceId, audio_stream_idx, m.top.selectedSubtitleIndex, remuxTicks)
+        if isValid(remuxInfo) and isValid(remuxInfo.MediaSources) and isValid(remuxInfo.MediaSources[0]) and isValid(remuxInfo.MediaSources[0].TranscodingUrl)
+            m.playbackInfo = remuxInfo
+            video.directPlaySupported = false
+            video.mkvRemuxed = true
+            print "[bf-start] item="; video.id; " mkv remux startTicks="; remuxTicks; " savedTicks="; playbackPosition
+        else
+            m.global.queueManager.callFunc("setForceTranscode", PlaybackMethod.PLAYNORMALLY)
+        end if
+    end if
+
     addAudioStreamsToVideo(video)
     if meta.live
         video.transcodeParams = {
@@ -355,6 +373,7 @@ sub LoadItems_AddVideoContent(video as object, mediaSourceId as dynamic, audio_s
 
     ' 'TODO: allow user selection of subtitle track before playback initiated, for now set to no subtitles
     video.directPlaySupported = m.playbackInfo.MediaSources[0].SupportsDirectPlay
+    if video.mkvRemuxed = true then video.directPlaySupported = false
 
     ' For h264/hevc video, Roku spec states that it supports specfic encoding levels
     ' The device can decode content with a Higher Encoding level but may play it back with certain
@@ -379,6 +398,7 @@ sub LoadItems_AddVideoContent(video as object, mediaSourceId as dynamic, audio_s
     if video.directPlaySupported or (attemptDirectPlaySetting and not m.top.mustTranscode and not meta.live)
         video.isTranscoded = false
         addVideoContentURL(video, mediaSourceId, audio_stream_idx)
+        print "[bf-start] item="; video.id; " streamFormat="; video.content.streamFormat; " container="; video.container; " mode=directplay playStart="; video.content.PlayStart
         setCertificateAuthority(video.content)
         video.content = authRequest(video.content)
         return
@@ -417,6 +437,8 @@ sub LoadItems_AddVideoContent(video as object, mediaSourceId as dynamic, audio_s
     video.transcodeReasons = getTranscodeReasons(m.playbackInfo.MediaSources[0].TranscodingUrl)
     video.content.url = buildURL(m.playbackInfo.MediaSources[0].TranscodingUrl)
     video.isTranscoded = true
+    video.content.streamFormat = "hls"
+    print "[bf-start] item="; video.id; " streamFormat="; video.content.streamFormat; " container="; video.container; " mode=transcode playStart="; video.content.PlayStart
 
     setCertificateAuthority(video.content)
     video.content = authRequest(video.content)
@@ -613,7 +635,11 @@ sub addNextEpisodesToQueue(showID, additionalPartsCount as integer, queueLimit a
 
     if isValid(data) and data.Items.Count() > 1
         for i = 1 to data.Items.Count() - 1
-            data.Items[i].startingPoint = 0
+            ' Keep each queued episode's own saved position. Show-Shuffle still starts at 0.
+            if chainLookupReturn(m.global, "showShufflePlayback", false) = true
+                data.Items[i].startingPoint = 0
+                setPlaybackStartIntent(data.Items[i], "beginning")
+            end if
             m.global.queueManager.callFunc("push", data.Items[i])
         end for
     end if

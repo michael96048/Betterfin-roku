@@ -1,0 +1,850 @@
+' On-device Movies and Series title cache for fast search.
+' Stored as a compact delimited file in cachefs:/ with a tmp:/ fallback.
+' Never written to the channel registry.
+
+import "pkg:/source/api/sdk.bs"
+import "pkg:/source/utils/misc.bs"
+import "pkg:/source/utils/searchMatch.bs"
+
+namespace searchIndex
+    const PAGE_SIZE = 1500
+    const OVERLAP_SECONDS = 60
+    const REMOVAL_CHECK_SECONDS = 86400
+    const HOME_SYNC_SECONDS = 600
+    const CACHE_STALE_SECONDS = 14400
+    const MIN_QUERY_LENGTH = 2
+    const RESULT_LIMIT = 50
+
+    function scopeKey() as string
+        userId = LCase(chainLookupReturn(m.global, "session.user.id", ""))
+        serverId = LCase(chainLookupReturn(m.global, "session.server.id", ""))
+        if serverId = ""
+            serverId = hashText(chainLookupReturn(m.global, "session.server.url", "local"))
+        end if
+        if userId = "" then return ""
+        return hashText(serverId + "|" + userId)
+    end function
+
+    function hashText(value as string) as string
+        hash = 5381
+        for i = 1 to Len(value)
+            hash = (hash * 33 + Asc(Mid(value, i, 1))) mod 1000000007
+        end for
+        return StrI(hash).Trim()
+    end function
+
+    function storageRoot() as string
+        ' cachefs:/ is the preferred root. Do not probe it with roFileSystem:
+        ' that object is invalid on the render thread.
+        return "cachefs:/"
+    end function
+
+    function fallbackRoot() as string
+        return "tmp:/"
+    end function
+
+    function cachePath(scope = "" as string) as string
+        if scope = "" then scope = scopeKey()
+        if scope = "" then return ""
+        return storageRoot() + "betterfin-search-" + scope + ".idx"
+    end function
+
+    function cacheFileName(scope as string) as string
+        return "betterfin-search-" + scope + ".idx"
+    end function
+
+    function metaPath(scope = "" as string) as string
+        path = cachePath(scope)
+        if path = "" then return ""
+        return path + ".meta"
+    end function
+
+    function emptyIndex() as object
+        return {
+            scope: "",
+            ids: [],
+            names: [],
+            sortNames: [],
+            originalTitles: [],
+            years: [],
+            types: [],
+            imageTags: [],
+            lowerNames: [],
+            lowerOriginals: [],
+            lowerSorts: [],
+            lastSyncSeconds: 0,
+            lastRemovalCheckSeconds: 0,
+            partial: false
+        }
+    end function
+
+    function twoDigits(value as integer) as string
+        text = StrI(value).Trim()
+        if Len(text) < 2 then text = "0" + text
+        return text
+    end function
+
+    function utcInstant(epochSeconds as integer) as string
+        if epochSeconds < 0 then epochSeconds = 0
+        stamp = CreateObject("roDateTime")
+        if not isValid(stamp) then return ""
+        stamp.FromSeconds(epochSeconds)
+        ' Build the UTC instant from the clock fields. Do not append a local offset.
+        return StrI(stamp.GetYear()).Trim() + "-" + twoDigits(stamp.GetMonth()) + "-" + twoDigits(stamp.GetDayOfMonth()) + "T" + twoDigits(stamp.GetHours()) + ":" + twoDigits(stamp.GetMinutes()) + ":" + twoDigits(stamp.GetSeconds()) + "Z"
+    end function
+
+    function minDateLastSaved(lastSyncSeconds as integer) as string
+        since = lastSyncSeconds - OVERLAP_SECONDS
+        if since < 0 then since = 0
+        return utcInstant(since)
+    end function
+
+    function escapeField(value as dynamic) as string
+        text = searchValueToString(value)
+        text = text.Replace("\", "\\")
+        text = text.Replace(Chr(9), "\t")
+        text = text.Replace(Chr(10), "\n")
+        text = text.Replace(Chr(13), "")
+        return text
+    end function
+
+    function unescapeField(value as string) as string
+        if value = "" then return ""
+        out = ""
+        i = 1
+        while i <= Len(value)
+            ch = Mid(value, i, 1)
+            if ch = "\" and i < Len(value)
+                nxt = Mid(value, i + 1, 1)
+                if nxt = "t"
+                    out = out + Chr(9)
+                else if nxt = "n"
+                    out = out + Chr(10)
+                else
+                    out = out + nxt
+                end if
+                i = i + 2
+            else
+                out = out + ch
+                i = i + 1
+            end if
+        end while
+        return out
+    end function
+
+    function encodeEntry(entry as object) as string
+        yearText = ""
+        if isValid(entry.year) and entry.year > 0 then yearText = StrI(entry.year).Trim()
+        return escapeField(entry.id) + Chr(9) + escapeField(entry.name) + Chr(9) + escapeField(entry.sortName) + Chr(9) + escapeField(entry.originalTitle) + Chr(9) + yearText + Chr(9) + escapeField(entry.type) + Chr(9) + escapeField(entry.imageTag)
+    end function
+
+    function decodeEntry(line as string) as object
+        if not isValidAndNotEmpty(line) then return invalid
+        parts = line.Split(Chr(9))
+        if parts.count() < 7 then return invalid
+        itemType = unescapeField(parts[5])
+        if LCase(itemType) <> "movie" and LCase(itemType) <> "series" then return invalid
+        year = 0
+        if parts[4] <> "" then year = Int(Val(parts[4]))
+        return {
+            id: unescapeField(parts[0]),
+            name: unescapeField(parts[1]),
+            sortName: unescapeField(parts[2]),
+            originalTitle: unescapeField(parts[3]),
+            year: year,
+            type: itemType,
+            imageTag: unescapeField(parts[6])
+        }
+    end function
+
+    function entryFromItem(item as object) as object
+        if not isValid(item) then return invalid
+        itemType = item.LookupCI("Type") ?? ""
+        if LCase(itemType) <> "movie" and LCase(itemType) <> "series" then return invalid
+        entryId = item.LookupCI("Id") ?? ""
+        if entryId = "" then return invalid
+        year = item.LookupCI("ProductionYear")
+        if not isValid(year) then year = 0
+        imageTag = chainLookupReturn(item, "ImageTags.Primary", "")
+        if imageTag = "" then imageTag = chainLookupReturn(item, "ImageTags.primary", "")
+        return {
+            id: entryId,
+            name: item.LookupCI("Name") ?? "",
+            sortName: item.LookupCI("SortName") ?? "",
+            originalTitle: item.LookupCI("OriginalTitle") ?? "",
+            year: year,
+            type: itemType,
+            imageTag: imageTag
+        }
+    end function
+
+    sub appendEntry(index as object, entry as object)
+        if not isValid(index) or not isValid(entry) then return
+        if not isValidAndNotEmpty(entry.id) then return
+        index.ids.push(entry.id)
+        index.names.push(entry.name ?? "")
+        index.sortNames.push(entry.sortName ?? "")
+        index.originalTitles.push(entry.originalTitle ?? "")
+        index.years.push(entry.year ?? 0)
+        index.types.push(entry.type ?? "")
+        index.imageTags.push(entry.imageTag ?? "")
+        if not isValid(index.lowerNames) then index.lowerNames = []
+        if not isValid(index.lowerOriginals) then index.lowerOriginals = []
+        if not isValid(index.lowerSorts) then index.lowerSorts = []
+        index.lowerNames.push(LCase(entry.name ?? ""))
+        index.lowerOriginals.push(LCase(entry.originalTitle ?? ""))
+        index.lowerSorts.push(LCase(entry.sortName ?? ""))
+    end sub
+
+    function indexFromEntries(entries as object, scope as string, lastSyncSeconds as integer, lastRemovalCheckSeconds as integer) as object
+        index = emptyIndex()
+        index.scope = scope
+        index.lastSyncSeconds = lastSyncSeconds
+        index.lastRemovalCheckSeconds = lastRemovalCheckSeconds
+        if not isValid(entries) then return index
+        seen = {}
+        for each entry in entries
+            if not isValid(entry) or not isValidAndNotEmpty(entry.id) then continue for
+            key = LCase(entry.id)
+            if seen.DoesExist(key) then continue for
+            seen[key] = true
+            appendEntry(index, entry)
+        end for
+        return index
+    end function
+
+    function entriesFromIndex(index as object) as object
+        entries = []
+        if not isValid(index) or not isValid(index.ids) then return entries
+        for i = 0 to index.ids.count() - 1
+            entries.push({
+                id: index.ids[i],
+                name: index.names[i],
+                sortName: index.sortNames[i],
+                originalTitle: index.originalTitles[i],
+                year: index.years[i],
+                type: index.types[i],
+                imageTag: index.imageTags[i]
+            })
+        end for
+        return entries
+    end function
+
+    function readTextIfExists(path as string) as string
+        if path = "" then return ""
+        if Left(path, 5) <> "tmp:/" and Left(path, 9) <> "cachefs:/" then return ""
+        ' Disk reads run on a Task thread. roFileSystem is invalid on the render thread,
+        ' and a missing cache file must not call ReadAsciiFile.
+        fs = CreateObject("roFileSystem")
+        if not isValid(fs) then return ""
+        if not fs.Exists(path) then return ""
+        raw = ReadAsciiFile(path)
+        if not isValid(raw) then return ""
+        return raw
+    end function
+
+    function readScopedText(scope as string, suffix as string) as string
+        if scope = "" then return ""
+        fileName = cacheFileName(scope) + suffix
+        raw = readTextIfExists(storageRoot() + fileName)
+        if raw <> "" then return raw
+        return readTextIfExists(fallbackRoot() + fileName)
+    end function
+
+    function readMeta(scope as string) as object
+        if scope = "" then return invalid
+        raw = readScopedText(scope, ".meta")
+        if not isValidAndNotEmpty(raw) then return invalid
+        parts = raw.Trim().Split(Chr(9))
+        if parts.count() < 2 then return invalid
+        return {
+            lastSyncSeconds: Int(Val(parts[0])),
+            lastRemovalCheckSeconds: Int(Val(parts[1]))
+        }
+    end function
+
+    function readFileIndex(scope as string) as object
+        index = emptyIndex()
+        index.scope = scope
+        if scope = "" then return index
+        raw = readScopedText(scope, "")
+        if isValidAndNotEmpty(raw)
+            lines = raw.Split(Chr(10))
+            seen = {}
+            for each line in lines
+                entry = decodeEntry(line.Trim())
+                if not isValid(entry) then continue for
+                key = LCase(entry.id)
+                if seen.DoesExist(key) then continue for
+                seen[key] = true
+                appendEntry(index, entry)
+            end for
+        end if
+        meta = readMeta(scope)
+        if isValid(meta)
+            index.lastSyncSeconds = meta.lastSyncSeconds
+            index.lastRemovalCheckSeconds = meta.lastRemovalCheckSeconds
+        end if
+        return index
+    end function
+
+    function writeTextAtomically(path as string, text as string) as boolean
+        if path = "" then return false
+        ' Write the final path directly. Rename needs roFileSystem, which must not
+        ' run on the render thread, and a failed cache write must not crash search.
+        if WriteAsciiFile(path, text) then return true
+        return false
+    end function
+
+    function writeScopedText(scope as string, suffix as string, text as string) as boolean
+        if scope = "" then return false
+        fileName = cacheFileName(scope) + suffix
+        if writeTextAtomically(storageRoot() + fileName, text) then return true
+        return writeTextAtomically(fallbackRoot() + fileName, text)
+    end function
+
+    function writeIndex(index as object) as boolean
+        if not isValid(index) or index.scope = "" then return false
+        lines = []
+        for i = 0 to index.ids.count() - 1
+            lines.push(encodeEntry({
+                id: index.ids[i],
+                name: index.names[i],
+                sortName: index.sortNames[i],
+                originalTitle: index.originalTitles[i],
+                year: index.years[i],
+                type: index.types[i],
+                imageTag: index.imageTags[i]
+            }))
+        end for
+        if not writeScopedText(index.scope, "", lines.Join(Chr(10))) then return false
+        meta = StrI(index.lastSyncSeconds).Trim() + Chr(9) + StrI(index.lastRemovalCheckSeconds).Trim()
+        return writeScopedText(index.scope, ".meta", meta)
+    end function
+
+    sub publish(index as object)
+        if not isValid(m.global) then return
+        m.global.searchIndex = index
+    end sub
+
+    function current() as object
+        scope = scopeKey()
+        if scope = "" then return emptyIndex()
+        if isValid(m.global)
+            cached = m.global.searchIndex
+            if isValid(cached) and cached.scope = scope and isValid(cached.ids)
+                return cached
+            end if
+        end if
+        ' Render-thread callers only see the in-memory index. Task threads load the file.
+        return emptyIndex()
+    end function
+
+    function loadFromDisk() as object
+        scope = scopeKey()
+        if scope = "" then return emptyIndex()
+        if isValid(m.global)
+            cached = m.global.searchIndex
+            if isValid(cached) and cached.scope = scope and isValid(cached.ids) and cached.ids.count() > 0
+                return cached
+            end if
+        end if
+        loaded = readFileIndex(scope)
+        if loaded.ids.count() > 0
+            print "search cache load hit "; loaded.ids.count()
+        else
+            print "search cache load miss"
+        end if
+        publish(loaded)
+        return loaded
+    end function
+
+    sub deleteCacheFile(path as string)
+        if path = "" then return
+        if Left(path, 5) <> "tmp:/" and Left(path, 9) <> "cachefs:/" then return
+        DeleteFile(path)
+    end sub
+
+    sub clearScope(scope as string)
+        if scope = "" then return
+        fileName = cacheFileName(scope)
+        roots = [storageRoot(), fallbackRoot()]
+        for each root in roots
+            deleteCacheFile(root + fileName)
+            deleteCacheFile(root + fileName + ".meta")
+            deleteCacheFile(root + fileName + ".tmp")
+            deleteCacheFile(root + fileName + ".meta.tmp")
+        end for
+    end sub
+
+    sub clearCurrent()
+        try
+            cancelSync()
+            scope = scopeKey()
+            clearScope(scope)
+            publish(emptyIndex())
+            if isValid(m.global) then m.global.searchQueryCache = {}
+        catch e
+            print "Search cache clear skipped: "; e.message
+        end try
+    end sub
+
+    sub cancelSync()
+        generation = 0
+        if isValid(m.global.searchIndexGeneration)
+            generation = m.global.searchIndexGeneration
+        end if
+        m.global.searchIndexGeneration = generation + 1
+        ' Generation checks stop the running sync. Do not STOP the Task node
+        ' from the render thread while it may be reading its own fields.
+        m.global.searchIndexSyncing = false
+    end sub
+
+    function syncCancelled(generation as integer) as boolean
+        currentGeneration = 0
+        if isValid(m.global.searchIndexGeneration)
+            currentGeneration = m.global.searchIndexGeneration
+        end if
+        return currentGeneration <> generation
+    end function
+
+    function applyChanges(index as object, upserts as object, removedIds as object) as object
+        removed = {}
+        if isValid(removedIds)
+            for each removedId in removedIds
+                if isValidAndNotEmpty(removedId) then removed[LCase(removedId)] = true
+            end for
+        end if
+        kept = []
+        seen = {}
+        if isValid(index) and isValid(index.ids)
+            for i = 0 to index.ids.count() - 1
+                key = LCase(index.ids[i])
+                if removed.DoesExist(key) then continue for
+                seen[key] = kept.count()
+                kept.push({
+                    id: index.ids[i],
+                    name: index.names[i],
+                    sortName: index.sortNames[i],
+                    originalTitle: index.originalTitles[i],
+                    year: index.years[i],
+                    type: index.types[i],
+                    imageTag: index.imageTags[i]
+                })
+            end for
+        end if
+        if isValid(upserts)
+            for each entry in upserts
+                if not isValid(entry) or not isValidAndNotEmpty(entry.id) then continue for
+                key = LCase(entry.id)
+                if removed.DoesExist(key) then continue for
+                if seen.DoesExist(key)
+                    kept[seen[key]] = entry
+                else
+                    seen[key] = kept.count()
+                    kept.push(entry)
+                end if
+            end for
+        end if
+        nextIndex = indexFromEntries(kept, index.scope, index.lastSyncSeconds, index.lastRemovalCheckSeconds)
+        nextIndex.partial = index.partial = true
+        return nextIndex
+    end function
+
+    function dropMissing(index as object, liveIds as object) as object
+        live = {}
+        if isValid(liveIds)
+            for each liveId in liveIds
+                if isValidAndNotEmpty(liveId) then live[LCase(liveId)] = true
+            end for
+        end if
+        kept = []
+        if isValid(index) and isValid(index.ids)
+            for i = 0 to index.ids.count() - 1
+                if live.DoesExist(LCase(index.ids[i]))
+                    kept.push({
+                        id: index.ids[i],
+                        name: index.names[i],
+                        sortName: index.sortNames[i],
+                        originalTitle: index.originalTitles[i],
+                        year: index.years[i],
+                        type: index.types[i],
+                        imageTag: index.imageTags[i]
+                    })
+                end if
+            end for
+        end if
+        return indexFromEntries(kept, index.scope, index.lastSyncSeconds, index.lastRemovalCheckSeconds)
+    end function
+
+    function bestScore(query as string, entryName as string, originalTitle as string, sortName as string) as integer
+        score = searchTitleScore(query, entryName)
+        originalScore = searchTitleScore(query, originalTitle)
+        if originalScore > score then score = originalScore
+        sortScore = searchTitleScore(query, sortName)
+        if sortScore > score then score = sortScore
+        return score
+    end function
+
+    function cheapTitleScore(queryLower as string, titleLower as string) as integer
+        if titleLower = "" or queryLower = "" then return 0
+        if titleLower = queryLower then return 100
+        if Left(titleLower, Len(queryLower)) = queryLower then return 95
+        if Instr(1, titleLower, " " + queryLower) > 0 then return 90
+        if Instr(1, titleLower, queryLower) > 0 then return 80
+        return 0
+    end function
+
+    function cheapBestScore(queryLower as string, index as object, slot as integer) as integer
+        score = cheapTitleScore(queryLower, index.lowerNames[slot])
+        originalScore = cheapTitleScore(queryLower, index.lowerOriginals[slot])
+        if originalScore > score then score = originalScore
+        sortScore = cheapTitleScore(queryLower, index.lowerSorts[slot])
+        if sortScore > score then score = sortScore
+        return score
+    end function
+
+    sub ensureLowerNames(index as object)
+        if not isValid(index) or not isValid(index.ids) then return
+        if isValid(index.lowerNames) and index.lowerNames.count() = index.ids.count() then return
+        index.lowerNames = []
+        index.lowerOriginals = []
+        index.lowerSorts = []
+        for i = 0 to index.ids.count() - 1
+            index.lowerNames.push(LCase(index.names[i]))
+            index.lowerOriginals.push(LCase(index.originalTitles[i]))
+            index.lowerSorts.push(LCase(index.sortNames[i]))
+        end for
+    end sub
+
+    function localMatches(query as string) as object
+        matches = []
+        trimmed = query.Trim()
+        if Len(trimmed) < MIN_QUERY_LENGTH then return matches
+        index = loadFromDisk()
+        if not isValid(index) or not isValid(index.ids) then return matches
+        ensureLowerNames(index)
+
+        queryLower = LCase(trimmed)
+        shortQuery = Len(queryLower) <= 3
+        scored = []
+        fuzzySlots = []
+        for i = 0 to index.ids.count() - 1
+            score = cheapBestScore(queryLower, index, i)
+            if score < 40 and not shortQuery
+                fuzzySlots.push(i)
+            end if
+            if score < 40 then continue for
+            scored.push({ index: i, score: score })
+        end for
+
+        ' Longer queries may use edit distance, and only on a small leftover set.
+        fuzzyLimit = fuzzySlots.count()
+        if fuzzyLimit > 80 then fuzzyLimit = 80
+        if fuzzyLimit > 0
+            for n = 0 to fuzzyLimit - 1
+                i = fuzzySlots[n]
+                score = bestScore(trimmed, index.names[i], index.originalTitles[i], index.sortNames[i])
+                if score < 40 then continue for
+                scored.push({ index: i, score: score })
+            end for
+        end if
+
+        for i = 1 to scored.count() - 1
+            currentScore = scored[i]
+            j = i - 1
+            while j >= 0 and scored[j].score < currentScore.score
+                scored[j + 1] = scored[j]
+                j = j - 1
+            end while
+            scored[j + 1] = currentScore
+        end for
+
+        limit = RESULT_LIMIT
+        if scored.count() < limit then limit = scored.count()
+        for i = 0 to limit - 1
+            slot = scored[i].index
+            item = {
+                Id: index.ids[slot],
+                Name: index.names[slot],
+                SortName: index.sortNames[slot],
+                OriginalTitle: index.originalTitles[slot],
+                Type: index.types[slot],
+                ImageTags: {}
+            }
+            if index.years[slot] > 0 then item.ProductionYear = index.years[slot]
+            if index.imageTags[slot] <> ""
+                item.ImageTags = { Primary: index.imageTags[slot] }
+            end if
+            matches.push(item)
+        end for
+        return matches
+    end function
+
+    function lookupItemId(item as object) as string
+        if not isValid(item) then return ""
+        found = item.LookupCI("Id")
+        if isValidAndNotEmpty(found) then return found
+        found = item.LookupCI("id")
+        if isValidAndNotEmpty(found) then return found
+        return ""
+    end function
+
+    function mergeResults(localItems as object, serverItems as object, query as string) as object
+        byId = {}
+        order = []
+        if isValid(localItems)
+            for each item in localItems
+                id = lookupItemId(item)
+                if id = "" then continue for
+                key = LCase(id)
+                if not byId.DoesExist(key)
+                    order.push(key)
+                end if
+                byId[key] = item
+            end for
+        end if
+        if isValid(serverItems)
+            for each item in serverItems
+                id = lookupItemId(item)
+                if id = "" then continue for
+                key = LCase(id)
+                if not byId.DoesExist(key)
+                    order.push(key)
+                end if
+                ' Server rows win so posters and metadata stay current.
+                byId[key] = item
+            end for
+        end if
+
+        scored = []
+        for each key in order
+            item = byId[key]
+            name = item.LookupCI("Name") ?? item.LookupCI("title") ?? ""
+            originalTitle = item.LookupCI("OriginalTitle") ?? ""
+            sortName = item.LookupCI("SortName") ?? ""
+            scored.push({ item: item, score: bestScore(query, name, originalTitle, sortName) })
+        end for
+
+        for i = 1 to scored.count() - 1
+            currentScore = scored[i]
+            j = i - 1
+            while j >= 0 and scored[j].score < currentScore.score
+                scored[j + 1] = scored[j]
+                j = j - 1
+            end while
+            scored[j + 1] = currentScore
+        end for
+
+        merged = []
+        for each entry in scored
+            merged.push(entry.item)
+            if merged.count() >= RESULT_LIMIT then exit for
+        end for
+        return merged
+    end function
+
+    function fetchPage(startIndex as integer, minDate as string, idsOnly as boolean) as object
+        params = {
+            "userid": m.global.session.user.id,
+            "IncludeItemTypes": "Movie,Series",
+            "Recursive": true,
+            "StartIndex": startIndex,
+            "Limit": PAGE_SIZE,
+            "EnableTotalRecordCount": false,
+            "EnableUserData": false,
+            "ImageTypeLimit": 0,
+            "EnableImages": false
+        }
+        if not idsOnly
+            params.fields = "SortName,OriginalTitle,ProductionYear"
+            params.EnableImages = true
+            params.EnableImageTypes = "Primary"
+            params.ImageTypeLimit = 1
+        end if
+        if minDate <> ""
+            params.minDateLastSaved = minDate
+        end if
+        return api.items.Get(params)
+    end function
+
+    function pageEntries(data as object, idsOnly as boolean) as object
+        entries = []
+        if not isValid(data) or not isValid(data.Items) then return entries
+        for each item in data.Items
+            if idsOnly
+                itemIdValue = item.LookupCI("Id") ?? ""
+                if itemIdValue <> ""
+                    entries.push({ id: itemIdValue, name: "", sortName: "", originalTitle: "", year: 0, type: "Movie", imageTag: "" })
+                end if
+            else
+                entry = entryFromItem(item)
+                if isValid(entry) then entries.push(entry)
+            end if
+        end for
+        return entries
+    end function
+
+    function collectPages(minDate as string, idsOnly as boolean, generation as integer, publishPartial as boolean, baseIndex as object) as object
+        collected = []
+        startIndex = 0
+        while true
+            if syncCancelled(generation) then return invalid
+            data = fetchPage(startIndex, minDate, idsOnly)
+            if syncCancelled(generation) then return invalid
+            if not isValid(data) or not isValid(data.Items)
+                if startIndex = 0 then return invalid
+                exit while
+            end if
+            page = pageEntries(data, idsOnly)
+            pageCount = data.Items.count()
+            for each entry in page
+                collected.push(entry)
+            end for
+            if publishPartial and not idsOnly
+                partial = applyChanges(baseIndex, collected, [])
+                partial.partial = true
+                partial.scope = scopeKey()
+                publish(partial)
+                partial = invalid
+            end if
+            page = invalid
+            data = invalid
+            if pageCount < PAGE_SIZE then exit while
+            startIndex = startIndex + pageCount
+        end while
+        return collected
+    end function
+
+    function runSync(forceFull as boolean, generation as integer) as boolean
+        scope = scopeKey()
+        if scope = "" then return false
+        if syncCancelled(generation) then return false
+
+        existing = readFileIndex(scope)
+        memory = loadFromDisk()
+        if isValid(memory) and memory.scope = scope and memory.ids.count() > existing.ids.count()
+            existing = memory
+        end if
+        publish(existing)
+
+        clock = CreateObject("roDateTime")
+        if not isValid(clock) then return false
+        startedAt = clock.AsSeconds()
+        if forceFull <> true and existing.ids.count() > 0 and existing.lastSyncSeconds > 0 and (startedAt - existing.lastSyncSeconds) < CACHE_STALE_SECONDS
+            print "search cache fresh "; existing.ids.count()
+            return true
+        end if
+        needsFull = forceFull or existing.lastSyncSeconds <= 0 or existing.ids.count() = 0
+
+        if needsFull
+            working = emptyIndex()
+            working.scope = scope
+            working.partial = true
+            collected = collectPages("", false, generation, true, working)
+            if not isValid(collected) then return false
+            if syncCancelled(generation) then return false
+            nextIndex = indexFromEntries(collected, scope, startedAt, startedAt)
+            if not writeIndex(nextIndex) then return false
+            publish(nextIndex)
+            m.global.searchQueryCache = {}
+            return true
+        end if
+
+        since = minDateLastSaved(existing.lastSyncSeconds)
+        changed = collectPages(since, false, generation, false, existing)
+        if not isValid(changed) then return false
+        if syncCancelled(generation) then return false
+
+        merged = applyChanges(existing, changed, [])
+        removalCheckedAt = existing.lastRemovalCheckSeconds
+        if startedAt - existing.lastRemovalCheckSeconds >= REMOVAL_CHECK_SECONDS
+            liveEntries = collectPages("", true, generation, false, existing)
+            if not isValid(liveEntries) then return false
+            if syncCancelled(generation) then return false
+            liveIds = []
+            for each entry in liveEntries
+                liveIds.push(entry.id)
+            end for
+            merged = dropMissing(merged, liveIds)
+            removalCheckedAt = startedAt
+        end if
+
+        merged.lastSyncSeconds = startedAt
+        merged.lastRemovalCheckSeconds = removalCheckedAt
+        merged.partial = false
+        merged.scope = scope
+        if not writeIndex(merged) then return false
+        publish(merged)
+        m.global.searchQueryCache = {}
+        return true
+    end function
+
+    sub startSync(forceFull as boolean)
+        if scopeKey() = "" then return
+        if m.global.searchIndexSyncing = true and forceFull <> true then return
+
+        if forceFull = true
+            cancelSync()
+        end if
+
+        generation = 1
+        if isValid(m.global.searchIndexGeneration)
+            generation = m.global.searchIndexGeneration + 1
+        end if
+        m.global.searchIndexGeneration = generation
+        m.global.searchIndexSyncing = true
+        clock = CreateObject("roDateTime")
+        if isValid(clock) then m.global.searchIndexLastCheck = clock.AsSeconds()
+
+        task = CreateObject("roSGNode", "SearchIndexTask")
+        if not isValid(task)
+            m.global.searchIndexSyncing = false
+            return
+        end if
+        task.forceFull = forceFull
+        task.generation = generation
+        m.global.searchIndexTask = task
+        task.control = "RUN"
+    end sub
+
+    sub maybeSync(reason as string)
+        try
+            maybeSyncNow(reason)
+        catch e
+            print "Search cache sync skipped: "; e.message
+        end try
+    end sub
+
+    sub maybeSyncNow(reason as string)
+        if scopeKey() = "" then return
+        clock = CreateObject("roDateTime")
+        if not isValid(clock) then return
+        nowSeconds = clock.AsSeconds()
+        lastCheck = 0
+        if isValid(m.global.searchIndexLastCheck)
+            lastCheck = m.global.searchIndexLastCheck
+        end if
+        index = current()
+        needsFull = not isValid(index) or not isValid(index.ids) or index.ids.count() = 0
+        cacheFresh = not needsFull and index.lastSyncSeconds > 0 and (nowSeconds - index.lastSyncSeconds) < CACHE_STALE_SECONDS
+        if cacheFresh then return
+        if reason = "home" and not needsFull and lastCheck > 0 and (nowSeconds - lastCheck) < HOME_SYNC_SECONDS
+            return
+        end if
+        ' The task reads the cache file and chooses a full or incremental sync.
+        ' Do not force a full sync here: the render thread has not loaded the file.
+        startSync(false)
+    end sub
+
+    sub rebuild()
+        try
+            ' Cancel first. The previous cache file stays in place until the new full sync writes successfully.
+            cancelSync()
+            if isValid(m.global) then m.global.searchQueryCache = {}
+            startSync(true)
+        catch e
+            print "Search cache rebuild skipped: "; e.message
+        end try
+    end sub
+end namespace

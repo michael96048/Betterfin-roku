@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="ProfilePicturePicker" extends="JFScreen">
+  <interface>
+    <field id="userId" type="string" value="" />
+    <field id="pictureChosen" type="string" alwaysNotify="true" />
+  </interface>
+  <children>
+    <Rectangle width="1920" height="1080" color="0x070B14FF" />
+    <Label text="Choose a picture" translation="[0, 48]" width="1920" height="56" horizAlign="center" font="font:LargeBoldSystemFont" color="0xFFFFFFFF" />
+    <MarkupGrid
+      id="pictureGrid"
+      translation="[120, 176]"
+      itemComponentName="ProfilePictureItem"
+      itemSize="[160, 160]"
+      itemSpacing="[18, 18]"
+      numColumns="9"
+      numRows="5"
+      drawFocusFeedback="true" />
+    <Label id="groupLabel" text="People" translation="[120, 100]" width="400" height="32" font="font:SmallBoldSystemFont" color="0xD5E4F2FF" />
+  </children>
+</component>

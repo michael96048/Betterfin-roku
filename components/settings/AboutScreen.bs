@@ -1,0 +1,57 @@
+import "pkg:/source/enums/KeyCode.bs"
+import "pkg:/source/utils/misc.bs"
+import "pkg:/source/utils/qrCode.bs"
+import "pkg:/source/utils/rokuPay.bs"
+
+sub init()
+    m.top.optionsAvailable = false
+    m.top.overhangVisible = false
+    m.top.findNode("version").text = "Version " + m.global.app.displayVersion
+    m.top.findNode("storeStatus").text = rokuPayDiagnosticsText()
+    m.storeTask = CreateObject("roSGNode", "ChannelStoreTask")
+    m.storeTask.observeField("done", "onStoreStatusReady")
+    m.storeTask.request = "catalog"
+    m.storeTask.control = "RUN"
+    licenseText = "Profile pictures include Microsoft Fluent Emoji." + Chr(10)
+    licenseText = licenseText + "Copyright (c) Microsoft Corporation." + Chr(10) + Chr(10)
+    licenseText = licenseText + "Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the Software), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:" + Chr(10) + Chr(10)
+    licenseText = licenseText + "The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software." + Chr(10) + Chr(10)
+    licenseText = licenseText + "THE SOFTWARE IS PROVIDED AS IS, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE."
+    m.top.findNode("licenses").text = licenseText
+    drawQr(m.top.findNode("privacyQr"), "https://betterfin.pages.dev/privacy")
+    drawQr(m.top.findNode("termsQr"), "https://betterfin.pages.dev/terms")
+    m.top.setFocus(true)
+end sub
+
+sub onStoreStatusReady()
+    if isValid(m.storeTask) and m.storeTask.done = true
+        m.top.findNode("storeStatus").text = rokuPayDiagnosticsText()
+    end if
+end sub
+
+sub drawQr(group as object, url as string)
+    if not isValid(group) then return
+    encoded = qrEncodeUrl(url)
+    if not isValid(encoded) then return
+    moduleSize = 7
+    for r = 0 to encoded.size - 1
+        for c = 0 to encoded.size - 1
+            if encoded.modules[r][c] = 1
+                cell = group.CreateChild("Rectangle")
+                cell.width = moduleSize
+                cell.height = moduleSize
+                cell.translation = [c * moduleSize, r * moduleSize]
+                cell.color = "0x000000FF"
+            end if
+        end for
+    end for
+end sub
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    if not press then return false
+    if key = KeyCode.BACK
+        m.global.sceneManager.callFunc("popScene")
+        return true
+    end if
+    return false
+end function

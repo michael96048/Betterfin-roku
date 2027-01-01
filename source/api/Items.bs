@@ -135,8 +135,17 @@ sub appendTypedSearchResults(candidates as object, seen as object, query as stri
     appendSearchCandidates(candidates, seen, searchItemsByType(query, "Movie", limit))
 end sub
 
+function searchRequestIsCurrent() as boolean
+    ' Do not read SearchTask fields here. The render thread may stop or replace
+    ' that node while this request is running, and a field lookup can abort.
+    if not isValid(m.global) or not isValid(m.global.searchRequestId) then return true
+    if not isValid(m.activeSearchRequestId) then return true
+    return m.activeSearchRequestId = m.global.searchRequestId
+end function
+
 function searchMedia(query as string)
     if query = "" then return []
+    if not searchRequestIsCurrent() then return invalid
 
     cacheKey = LCase(query.Trim())
     if not isValid(m.global.searchQueryCache)
@@ -149,6 +158,7 @@ function searchMedia(query as string)
     candidates = []
     seen = {}
     appendTypedSearchResults(candidates, seen, query, 50)
+    if not searchRequestIsCurrent() then return invalid
 
     seriesCount = countSearchCandidatesOfType(candidates, "series")
     movieCount = countSearchCandidatesOfType(candidates, "movie")
@@ -160,11 +170,14 @@ function searchMedia(query as string)
 
         tokenCount = 0
         for each token in distinctiveSearchTokens(query)
+            if not searchRequestIsCurrent() then return invalid
             if tokenCount >= 3 then exit for
             tokenCount++
             appendTypedSearchResults(candidates, seen, token, 25)
         end for
     end if
+
+    if not searchRequestIsCurrent() then return invalid
 
     if candidates.count() > 100
         trimmed = []
@@ -764,7 +777,7 @@ function TVEpisodes(showId as string, seasonId as string) as dynamic
             "UserId": m.global.session.user.id,
             ' Add overview to get episode overview without making additional calls
             ' to ItemMetaData, which is very expensive when done for each episode in a season
-            "fields": "MediaStreams,MediaSources,Overview"
+            "fields": "MediaStreams,MediaSources,Overview,UserData"
         })
 
     if data = invalid or data.Items = invalid then return invalid

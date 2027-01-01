@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="ShowShuffleStopTask" extends="Task">
+  <interface>
+    <field id="itemId" type="string" value="" />
+    <field id="seriesId" type="string" value="" />
+    <field id="seasonId" type="string" value="" />
+    <field id="markPlayed" type="boolean" value="false" />
+    <field id="action" type="string" value="stop" />
+  </interface>
+</component>

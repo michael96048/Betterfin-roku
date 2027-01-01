@@ -25,6 +25,12 @@
         "default": "true"
       },
       {
+        "title": "Change Profile Picture",
+        "description": "Choose a picture for the signed-in profile on this Roku. The picture stays on this device.",
+        "settingName": "changeProfilePicture",
+        "type": "action"
+      },
+      {
         "title": "Set Profile PIN",
         "description": "Set an optional 4-digit PIN for the signed-in profile on this Roku.",
         "settingName": "setProfilePin",
@@ -655,8 +661,8 @@
             "description": "Colors specific to the home screen",
             "children": [
               {
-                "title": "My List Icon",
-                "description": "The color of the star icon in the My List library item.",
+                "title": "Watch Later Icon",
+                "description": "The color of the star icon in the Watch Later library item.",
                 "settingName": "colorHomeMyListIcon",
                 "type": "colorgrid",
                 "default": "#FFFFFF"
@@ -886,7 +892,7 @@
         "children": [
           {
             "title": "Use Web Client's Home Section Arrangement",
-            "description": "Make the arrangement of the Roku home view sections match the web client's home screen. Jellyfin will need to be closed and reopened for change to take effect.",
+            "description": "Make the arrangement of the Roku home view sections match the web client's home screen. Betterfin will need to be closed and reopened for change to take effect.",
             "settingName": "ui.home.useWebSectionArrangement",
             "type": "bool",
             "default": "true"
@@ -901,7 +907,7 @@
           {
             "title": "Section 1",
             "visible": false,
-            "description": "Select what to show in section 1. This setting has no effect if \"Use Web Client's Home Section Arrangement\" is enabled. Jellyfin will need to be closed and reopened for change to take effect.",
+            "description": "Select what to show in section 1. This setting has no effect if \"Use Web Client's Home Section Arrangement\" is enabled. Betterfin will need to be closed and reopened for change to take effect.",
             "settingName": "homeScreenSection0",
             "type": "radio",
             "default": "smalllibrarytiles",
@@ -923,7 +929,7 @@
                 "id": "livetv"
               },
               {
-                "title": "My List",
+                "title": "Watch Later",
                 "id": "mylist"
               },
               {
@@ -951,7 +957,7 @@
           {
             "title": "Section 2",
             "visible": false,
-            "description": "Select what to show in section 2. This setting has no effect if \"Use Web Client's Home Section Arrangement\" is enabled. Jellyfin will need to be closed and reopened for change to take effect.",
+            "description": "Select what to show in section 2. This setting has no effect if \"Use Web Client's Home Section Arrangement\" is enabled. Betterfin will need to be closed and reopened for change to take effect.",
             "settingName": "homeScreenSection1",
             "type": "radio",
             "default": "resume",
@@ -973,7 +979,7 @@
                 "id": "livetv"
               },
               {
-                "title": "My List",
+                "title": "Watch Later",
                 "id": "mylist"
               },
               {
@@ -1001,7 +1007,7 @@
           {
             "title": "Section 3",
             "visible": false,
-            "description": "Select what to show in section 3. This setting has no effect if \"Use Web Client's Home Section Arrangement\" is enabled. Jellyfin will need to be closed and reopened for change to take effect.",
+            "description": "Select what to show in section 3. This setting has no effect if \"Use Web Client's Home Section Arrangement\" is enabled. Betterfin will need to be closed and reopened for change to take effect.",
             "settingName": "homeScreenSection2",
             "type": "radio",
             "default": "nextup",
@@ -1023,7 +1029,7 @@
                 "id": "livetv"
               },
               {
-                "title": "My List",
+                "title": "Watch Later",
                 "id": "mylist"
               },
               {
@@ -1051,7 +1057,7 @@
           {
             "title": "Section 4",
             "visible": false,
-            "description": "Select what to show in section 4. This setting has no effect if \"Use Web Client's Home Section Arrangement\" is enabled. Jellyfin will need to be closed and reopened for change to take effect.",
+            "description": "Select what to show in section 4. This setting has no effect if \"Use Web Client's Home Section Arrangement\" is enabled. Betterfin will need to be closed and reopened for change to take effect.",
             "settingName": "homeScreenSection3",
             "type": "radio",
             "default": "latestmedia",
@@ -1073,7 +1079,7 @@
                 "id": "livetv"
               },
               {
-                "title": "My List",
+                "title": "Watch Later",
                 "id": "mylist"
               },
               {
@@ -1101,7 +1107,7 @@
           {
             "title": "Section 5",
             "visible": false,
-            "description": "Select what to show in section 5. This setting has no effect if \"Use Web Client's Home Section Arrangement\" is enabled. Jellyfin will need to be closed and reopened for change to take effect.",
+            "description": "Select what to show in section 5. This setting has no effect if \"Use Web Client's Home Section Arrangement\" is enabled. Betterfin will need to be closed and reopened for change to take effect.",
             "settingName": "homeScreenSection4",
             "type": "radio",
             "default": "livetv",
@@ -1123,7 +1129,7 @@
                 "id": "livetv"
               },
               {
-                "title": "My List",
+                "title": "Watch Later",
                 "id": "mylist"
               },
               {
@@ -1151,7 +1157,7 @@
           {
             "title": "Section 6",
             "visible": false,
-            "description": "Select what to show in section 6. This setting has no effect if \"Use Web Client's Home Section Arrangement\" is enabled. Jellyfin will need to be closed and reopened for change to take effect.",
+            "description": "Select what to show in section 6. This setting has no effect if \"Use Web Client's Home Section Arrangement\" is enabled. Betterfin will need to be closed and reopened for change to take effect.",
             "settingName": "homeScreenSection5",
             "type": "radio",
             "default": "mylist",
@@ -1173,7 +1179,7 @@
                 "id": "livetv"
               },
               {
-                "title": "My List",
+                "title": "Watch Later",
                 "id": "mylist"
               },
               {
@@ -1201,7 +1207,7 @@
           {
             "title": "Section 7",
             "visible": false,
-            "description": "Select what to show in section 7. This setting has no effect if \"Use Web Client's Home Section Arrangement\" is enabled. Jellyfin will need to be closed and reopened for change to take effect.",
+            "description": "Select what to show in section 7. This setting has no effect if \"Use Web Client's Home Section Arrangement\" is enabled. Betterfin will need to be closed and reopened for change to take effect.",
             "settingName": "homeScreenSection6",
             "type": "radio",
             "default": "favorites",
@@ -1223,7 +1229,7 @@
                 "id": "livetv"
               },
               {
-                "title": "My List",
+                "title": "Watch Later",
                 "id": "mylist"
               },
               {
@@ -1251,7 +1257,7 @@
           {
             "title": "Section 8",
             "visible": false,
-            "description": "Select what to show in section 8. This setting has no effect if \"Use Web Client's Home Section Arrangement\" is enabled. Jellyfin will need to be closed and reopened for change to take effect.",
+            "description": "Select what to show in section 8. This setting has no effect if \"Use Web Client's Home Section Arrangement\" is enabled. Betterfin will need to be closed and reopened for change to take effect.",
             "settingName": "homeScreenSection7",
             "type": "radio",
             "default": "none",
@@ -1273,7 +1279,7 @@
                 "id": "livetv"
               },
               {
-                "title": "My List",
+                "title": "Watch Later",
                 "id": "mylist"
               },
               {
@@ -1559,6 +1565,12 @@
     "type": "action"
   },
   {
+    "title": "Rebuild Search Cache",
+    "description": "Clear the on-device Movies and TV title cache and download it again from your server. Search still works while the cache rebuilds.",
+    "settingName": "rebuildSearchCache",
+    "type": "action"
+  },
+  {
     "title": "Automatically Send Error Reports",
     "description": "Send sanitized crash and playback error reports. Server URLs, usernames, tokens, and IP addresses are removed. You can turn this off anytime.",
     "settingName": "ui.autoErrorReports",
@@ -1573,7 +1585,7 @@
   },
   {
     "title": "Free Trial / Unlock",
-    "description": "See free trial status or redeem a single-use unlock code.",
+    "description": "See trial status, buy Betterfin, or restore a purchase on this Roku account.",
     "settingName": "trialStatus",
     "type": "action"
   },

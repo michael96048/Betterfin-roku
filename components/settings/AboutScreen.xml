@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="AboutScreen" extends="JFScreen">
+  <children>
+    <Rectangle width="1920" height="1080" color="0x101010FF" />
+    <Label id="title" text="About Betterfin" translation="[120, 70]" width="1000" height="60" font="font:LargeBoldSystemFont" />
+    <Label id="version" text="" translation="[120, 150]" width="1000" height="40" font="font:MediumSystemFont" />
+    <Label id="blurb" text="Betterfin is an independent client for a media server you configure. It is not affiliated with Jellyfin. Source code is available under GPL-2.0." translation="[120, 200]" width="1000" height="100" wrap="true" font="font:SmallSystemFont" />
+    <Label id="storeStatus" text="" translation="[120, 310]" width="1680" height="70" wrap="true" font="font:SmallSystemFont" />
+    <Group id="privacyPanel" translation="[120, 400]">
+      <Label text="Privacy" translation="[0, 0]" width="360" height="36" font="font:SmallBoldSystemFont" />
+      <Rectangle translation="[0, 48]" width="300" height="300" color="0xFFFFFFFF" />
+      <Group id="privacyQr" translation="[30, 78]" />
+      <Label text="betterfin.pages.dev/privacy" translation="[0, 360]" width="360" height="36" font="font:SmallSystemFont" />
+    </Group>
+    <Group id="termsPanel" translation="[620, 400]">
+      <Label text="Terms" translation="[0, 0]" width="360" height="36" font="font:SmallBoldSystemFont" />
+      <Rectangle translation="[0, 48]" width="300" height="300" color="0xFFFFFFFF" />
+      <Group id="termsQr" translation="[30, 78]" />
+      <Label text="betterfin.pages.dev/terms" translation="[0, 360]" width="360" height="36" font="font:SmallSystemFont" />
+    </Group>
+    <Label id="licenses" text="" translation="[1040, 400]" width="760" height="520" wrap="true" font="font:SmallSystemFont" color="0xD0D0D0FF" />
+    <Label text="Scan a code to open the page on your phone. Back closes this screen." translation="[120, 980]" width="1600" height="36" font="font:SmallSystemFont" color="0xB0B0B0FF" />
+  </children>
+</component>

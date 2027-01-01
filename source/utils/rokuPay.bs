@@ -1,0 +1,290 @@
+import "pkg:/source/utils/config.bs"
+import "pkg:/source/utils/misc.bs"
+
+function rokuPayDevChannel() as boolean
+#if betterfinDevHooks
+    appInfo = CreateObject("roAppInfo")
+    return isValid(appInfo) and appInfo.IsDev() = true
+#end if
+    return false
+end function
+
+function rokuPayFakeCatalogEnabled() as boolean
+#if betterfinDevHooks
+    if not rokuPayDevChannel() then return false
+    return get_setting("betterfin.dev.fakeCatalog", "false") = "true"
+#end if
+    return false
+end function
+
+function rokuPayFakePurchaseOwned() as boolean
+#if betterfinDevHooks
+    if not rokuPayDevChannel() then return false
+    return get_setting("betterfin.dev.fakePurchase", "false") = "true"
+#end if
+    return false
+end function
+
+sub rokuPaySetFakePurchase(owned as boolean)
+#if betterfinDevHooks
+    if not rokuPayDevChannel() then return
+    if owned
+        set_setting("betterfin.dev.fakePurchase", "true")
+    else
+        set_setting("betterfin.dev.fakePurchase", "false")
+    end if
+#end if
+end sub
+
+const BETTERFIN_LIFETIME_PRODUCT = "betterfin_lifetime"
+
+function rokuPayProductCode() as string
+    return BETTERFIN_LIFETIME_PRODUCT
+end function
+
+function rokuPayStore() as object
+    scene = m.global.appScene
+    if not isValid(scene) then return invalid
+    return scene.findNode("channelStore")
+end function
+
+function rokuPayWait(store as object, field as string, command as string, timeoutMs as integer) as object
+    if not isValid(store) then return invalid
+    port = CreateObject("roMessagePort")
+    if not isValid(port) then return invalid
+    store.unobserveField(field)
+    store.observeField(field, port)
+    store.command = command
+    msg = wait(timeoutMs, port)
+    store.unobserveField(field)
+    if type(msg) <> "roSGNodeEvent" then return invalid
+    return store[field]
+end function
+
+function rokuPayPurchaseOwned(purchases as object) as boolean
+    if not isValid(purchases) then return false
+    if isValid(purchases.status) and purchases.status <> 1 then return false
+    for each item in purchases.getChildren(-1, 0)
+        if isValid(item) and item.code = rokuPayProductCode()
+            status = ""
+            if isValid(item.status) then status = LCase(item.status)
+            if status <> "invalid"
+                return true
+            end if
+        end if
+    end for
+    return false
+end function
+
+function rokuPayPurchaseId(purchases as object) as string
+    if not isValid(purchases) then return ""
+    for each item in purchases.getChildren(-1, 0)
+        if isValid(item) and item.code = rokuPayProductCode()
+            purchaseId = item.purchaseId ?? ""
+            if isValidAndNotEmpty(purchaseId) then return purchaseId
+        end if
+    end for
+    return ""
+end function
+
+function rokuPayAwait(request as string, timeoutMs as integer) as object
+    task = CreateObject("roSGNode", "ChannelStoreTask")
+    if not isValid(task) then return invalid
+    port = CreateObject("roMessagePort")
+    task.observeField("done", port)
+    task.request = request
+    task.control = "RUN"
+    msg = wait(timeoutMs, port)
+    if type(msg) <> "roSGNodeEvent" then return invalid
+    return task.result
+end function
+
+sub rokuPaySaveDiagnostics(command as string, result as object)
+    if not isValid(result) then return
+    status = "none"
+    if isValid(result.status) then status = StrI(result.status).Trim()
+    message = result.statusMessage ?? ""
+    count = "0"
+    if isValid(result.count) then count = StrI(result.count).Trim()
+    set_setting("betterfin.store.command", command)
+    set_setting("betterfin.store.status", status)
+    set_setting("betterfin.store.message", message)
+    set_setting("betterfin.store.count", count)
+end sub
+
+function rokuPayDiagnosticsText() as string
+    command = get_setting("betterfin.store.command", "none")
+    status = get_setting("betterfin.store.status", "none")
+    message = get_setting("betterfin.store.message", "")
+    count = get_setting("betterfin.store.count", "0")
+    text = "Store status: catalog count " + count + ", last command " + command + ", status " + status
+    if isValidAndNotEmpty(message) then text = text + ", " + message
+    return text
+end function
+
+function rokuPayCatalogCheckOnTask() as object
+    result = { ok: false, checked: false, productAvailable: false, price: "", status: -3, statusMessage: "Catalog was not checked.", count: 0 }
+#if betterfinDevHooks
+    if rokuPayFakeCatalogEnabled()
+        result.ok = true
+        result.checked = true
+        result.productAvailable = true
+        result.price = "$2.99"
+        result.status = 1
+        result.statusMessage = "Fake catalog"
+        result.count = 1
+        return result
+    end if
+#end if
+    store = rokuPayStore()
+    if not isValid(store)
+        result.statusMessage = "ChannelStore is unavailable."
+        return result
+    end if
+    catalog = rokuPayWait(store, "catalog", "getCatalog", 15000)
+    if not isValid(catalog)
+        result.status = -2
+        result.statusMessage = "Catalog request timed out."
+        return result
+    end if
+    result.status = catalog.status
+    result.statusMessage = catalog.statusMessage ?? ""
+    if catalog.status <> 1 then return result
+
+    result.ok = true
+    result.checked = true
+    result.count = catalog.getChildCount()
+    for each item in catalog.getChildren(-1, 0)
+        if isValid(item) and item.code = rokuPayProductCode()
+            result.productAvailable = true
+            result.price = item.cost ?? ""
+            exit for
+        end if
+    end for
+    return result
+end function
+
+function rokuPayRestoreOnTask() as object
+    result = { ok: false, owned: false, purchaseId: "", checked: false, status: -3, statusMessage: "Purchases were not checked.", count: 0 }
+#if betterfinDevHooks
+    if rokuPayFakeCatalogEnabled() or rokuPayFakePurchaseOwned()
+        result.ok = true
+        result.checked = true
+        result.owned = rokuPayFakePurchaseOwned()
+        result.status = 1
+        result.statusMessage = "Fake purchases"
+        if result.owned then result.purchaseId = "dev-fake-purchase"
+        return result
+    end if
+#end if
+    store = rokuPayStore()
+    if not isValid(store)
+        result.statusMessage = "ChannelStore is unavailable."
+        return result
+    end if
+
+    purchases = rokuPayWait(store, "purchases", "getAllPurchases", 15000)
+    if isValid(purchases) and purchases.status = 1 and not rokuPayPurchaseOwned(purchases)
+        current = rokuPayWait(store, "purchases", "getPurchases", 15000)
+        if isValid(current) and current.status = 1 and rokuPayPurchaseOwned(current)
+            purchases = current
+        end if
+    end if
+    if not isValid(purchases)
+        result.status = -2
+        result.statusMessage = "Purchase request timed out."
+        return result
+    end if
+
+    result.status = purchases.status
+    result.statusMessage = purchases.statusMessage ?? ""
+    result.count = purchases.getChildCount()
+    result.checked = purchases.status = 1
+    result.ok = result.checked
+    result.owned = rokuPayPurchaseOwned(purchases)
+    result.purchaseId = rokuPayPurchaseId(purchases)
+    return result
+end function
+
+function rokuPayBuyOnTask() as object
+    result = { ok: false, cancelled: false, purchaseId: "", message: "", status: -3, statusMessage: "", count: 0 }
+#if betterfinDevHooks
+    if rokuPayFakeCatalogEnabled()
+        result.message = "Use the fake purchase dialog on this sideload build."
+        result.statusMessage = result.message
+        return result
+    end if
+#end if
+    catalog = rokuPayCatalogCheckOnTask()
+    result.status = catalog.status
+    result.statusMessage = catalog.statusMessage
+    result.count = catalog.count
+    if not catalog.checked or not catalog.productAvailable
+        result.message = "Purchases are not available right now. Try again later."
+        return result
+    end if
+
+    store = rokuPayStore()
+    if not isValid(store)
+        result.message = "Purchases are not available right now. Try again later."
+        return result
+    end if
+
+    order = CreateObject("roSGNode", "ContentNode")
+    item = order.createChild("ContentNode")
+    item.addFields({ code: rokuPayProductCode(), qty: 1 })
+    store.order = order
+    status = rokuPayWait(store, "orderStatus", "doOrder", 120000)
+    store.order = invalid
+    if not isValid(status)
+        result.status = -2
+        result.statusMessage = "The purchase did not finish."
+        result.message = result.statusMessage
+        return result
+    end if
+    result.status = status.status
+    result.statusMessage = status.statusMessage ?? ""
+    if status.status = 2
+        result.cancelled = true
+        result.message = "Purchase cancelled."
+        return result
+    end if
+    if status.status <> 1
+        result.message = status.statusMessage ?? "The purchase could not be completed."
+        return result
+    end if
+
+    result.purchaseId = rokuPayPurchaseId(status)
+    result.ok = true
+    return result
+end function
+
+function rokuPayRestore() as object
+    result = rokuPayAwait("purchases", 35000)
+    if not isValid(result) then return { owned: false, purchaseId: "", checked: false }
+    return result
+end function
+
+function rokuPayCatalogCheck() as object
+    result = rokuPayAwait("catalog", 20000)
+    if not isValid(result) then return { checked: false, productAvailable: false, price: "" }
+    return result
+end function
+
+function rokuPayCatalogPrice() as string
+    return rokuPayCatalogCheck().price
+end function
+
+function rokuPayBuy() as object
+    result = rokuPayAwait("order", 140000)
+    if not isValid(result) then return { ok: false, cancelled: false, purchaseId: "", message: "Purchases are not available right now. Try again later." }
+    return result
+end function
+
+function betterfinChannelClientId() as string
+    deviceInfo = CreateObject("roDeviceInfo")
+    if not isValid(deviceInfo) then return ""
+    clientId = deviceInfo.GetChannelClientId()
+    if not isValid(clientId) then return ""
+    return clientId
+end function

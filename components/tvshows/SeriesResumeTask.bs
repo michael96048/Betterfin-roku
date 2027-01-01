@@ -1,0 +1,31 @@
+import "pkg:/source/api/baserequest.bs"
+import "pkg:/source/api/sdk.bs"
+import "pkg:/source/utils/config.bs"
+import "pkg:/source/utils/misc.bs"
+
+sub init()
+    m.top.functionName = "loadSeriesResume"
+end sub
+
+sub loadSeriesResume()
+    hasResume = false
+    seriesId = m.top.seriesId
+    if isValidAndNotEmpty(seriesId)
+        data = api.shows.GetNextUp({
+            seriesId: seriesId,
+            recursive: true,
+            SortBy: "DatePlayed",
+            SortOrder: "Descending",
+            ImageTypeLimit: 1,
+            UserId: m.global.session.user.id,
+            EnableRewatching: m.global.session.user.settings["ui.details.enablerewatchingnextup"],
+            enableResumable: true,
+            DisableFirstEpisode: false,
+            limit: 1,
+            EnableTotalRecordCount: false
+        })
+        if isValid(data) and isValidAndNotEmpty(data.Items) then hasResume = true
+    end if
+    m.top.hasResume = hasResume
+    m.top.done = true
+end sub

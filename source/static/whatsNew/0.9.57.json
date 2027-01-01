@@ -1,0 +1,6 @@
+[
+  {
+    "description": "Betterfin 0.9.13 build 57 corrects only early remux seeks and keeps long resume positions visible in Continue Watching.",
+    "author": "Betterfin"
+  }
+]

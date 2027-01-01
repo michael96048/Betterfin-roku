@@ -1,6 +1,8 @@
 ' needed for SignOut() and ServerInfo()
 import "pkg:/source/utils/misc.bs"
 import "pkg:/source/utils/session.bs"
+import "pkg:/source/utils/searchIndex.bs"
+import "pkg:/source/utils/deviceProfiles.bs"
 
 function get_token(user as string, password as string)
     url = "Users/AuthenticateByName?format=json"
@@ -34,6 +36,7 @@ end function
 sub SignOut(deleteSavedEntry = true as boolean)
     m.global.queueManager.callFunc("clear")
     m.global.audioPlayer.control = "stop"
+    searchIndex.clearCurrent()
 
     if deleteSavedEntry
         unset_user_setting("token")
@@ -165,7 +168,11 @@ function AuthenticateViaQuickConnect(secret)
         userdata.json = jsonResponse
         session.user.Update("id", jsonResponse.User.Id)
         session.user.Update("authToken", jsonResponse.AccessToken)
+        if isValidAndNotEmpty(jsonResponse.User.Name)
+            session.user.Update("name", jsonResponse.User.Name)
+        end if
         userdata.callFunc("saveToRegistry")
+        deviceProfiles.rememberCurrentUser()
 
         return true
     end if

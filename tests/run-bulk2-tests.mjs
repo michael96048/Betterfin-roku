@@ -495,8 +495,12 @@ const seriesDetailsSource = read("components/tvshows/TVSeriesDetails.bs");
 assert(!movieDetailsSource.includes("watchState."), "Movie details route watch-state actions through Main");
 assert(!seriesDetailsSource.includes("watchState."), "Series details route watch-state actions through Main");
 
-assert(read("manifest").includes("build_version=30"), "manifest build version is 30");
-assert(read("source/utils/globals.bs").includes('displayVersion: "v0.1.0-beta.15"'), "About screen displays v0.1.0-beta.15");
+assert(read("manifest").includes("major_version=1"), "manifest major version is 1");
+assert(read("manifest").includes("minor_version=0"), "manifest minor version is 0");
+assert(read("manifest").includes("build_version=5"), "manifest build version is 5");
+assert(read("source/utils/globals.bs").includes('return "1.0.5"'), "About screen displays 1.0.5");
+assert(!read("source/utils/globals.bs").includes("1.0.5 ("), "About screen does not add a separate build counter");
+assert(!read("source/utils/globals.bs").includes("beta"), "About screen no longer shows a beta version");
 assert(read("settings/settings.json").includes(`"settingName": "playback.autoQuality",
             "type": "bool",
             "default": "true"`), "Auto Quality defaults to enabled");
@@ -830,7 +834,9 @@ for (let i = 0; i < 5000; i += 1) {
 assert(Object.values(firstPickCounts).every((count) => count > 700), "each of 5 shows, including recently played ones, keeps roughly equal first-slot odds");
 assert(read("source/utils/showPlaylists.bs").includes("[ShowShuffle] eligible pools:"), "Shuffle Shows logs eligible pool sizes and the first pick");
 assert(read("source/utils/showPlaylists.bs").includes("UserData.Played"), "played episodes with a missing LastPlayedDate still enter the cooldown fallback");
-assert(read("package.json").includes("zip -9 -r ../../betterfin-roku.zip . -x '*.map'"), "sideload packaging uses max compression and omits source maps");
+assert(read("scripts/package-channel.mjs").includes("betterfin-${pkg.version}-roku.zip"), "sideload zip name starts with the version");
+assert(read("scripts/package-channel.mjs").includes('"-9"'), "sideload packaging uses max compression");
+assert(read("scripts/package-channel.mjs").includes("*.map"), "sideload packaging omits source maps");
 assert(read("source/static/whatsNew/0.1.10.json").includes("0.1.0-beta.1"), "What's New includes the beta.1 notes");
 assert(read("source/static/whatsNew/0.1.11.json").includes("0.1.0-beta.2"), "What's New includes the beta.2 notes");
 assert(read("source/static/whatsNew/0.1.12.json").includes("0.1.0-beta.3"), "What's New includes the beta.3 notes");
@@ -855,6 +861,25 @@ assert(read("source/utils/parentsGuide.bs").includes("imdb.com/title/"), "Parent
 assert(read("source/utils/parentsGuide.bs").includes("/parentalguide"), "Parents Guide links to the IMDb parentalguide page");
 assert(!read("source/utils/parentsGuide.bs").toLowerCase().includes("http://") && !read("source/MainActions.bs").includes("parentalguide.com"), "Parents Guide does not scrape IMDb or call a third-party guide API");
 assert(read("source/MainActions.bs").includes("onParentsGuideButtonClicked"), "Parents Guide opens from the details button");
+assert(read("source/MainActions.bs").includes('CreateObject("roSGNode", "ParentsGuideScreen")'), "Parents Guide opens a full in-app screen");
+assert(read("components/movies/ParentsGuideScreen.bs").includes("KeyCode.BACK"), "Parents Guide closes with Back");
+assert(read("components/movies/ParentsGuideScreen.xml").includes("clippingRect"), "Parents Guide content can scroll");
+assert(read("source/utils/parentsGuide.bs").includes("Sex & Nudity"), "Parents Guide includes Sex and Nudity");
+assert(read("source/utils/parentsGuide.bs").includes("Violence & Gore"), "Parents Guide includes Violence and Gore");
+assert(read("source/utils/parentsGuide.bs").includes("Alcohol/Drugs/Smoking"), "Parents Guide includes Alcohol, Drugs, and Smoking");
+assert(read("source/utils/parentsGuide.bs").includes("Frightening & Intense Scenes"), "Parents Guide includes Frightening and Intense Scenes");
+assert(!read("source/utils/parentsGuide.bs").includes("Detailed guide not available"), "Parents Guide does not show empty detail rows");
+assert(read("source/utils/parentsGuide.bs").includes("if details.count() = 0 then continue for"), "Parents Guide omits a category that has no server details");
+assert(read("source/utils/parentsGuide.bs").includes("No parents guide available for this title."), "Parents Guide has one short line when no guide is available");
+assert(read("components/movies/ParentsGuideScreen.bs").includes("emptyText.visible = imdbId = \"\""), "Parents Guide shows the short line when there is no IMDb id");
+assert(read("components/movies/ParentsGuideScreen.bs").includes("ratingHeading.visible = false"), "Parents Guide hides the rating section when no rating is set");
+assert(read("components/movies/ParentsGuideScreen.xml").includes("Scan for the full Parents Guide on your phone"), "Parents Guide labels the phone QR code");
+assert(read("components/movies/ParentsGuideScreen.bs").includes("qrEncodeUrl"), "Parents Guide draws the QR code in the app");
+assert(read("source/utils/qrCode.bs").includes("qrEncodeUrl"), "the QR encoder stays on the device");
+assert(!read("source/utils/qrCode.bs").includes("qrserver") && !read("source/utils/qrCode.bs").includes("chart.googleapis"), "the QR encoder does not call a QR image service");
+assert(read("components/movies/ParentsGuideScreen.xml").includes('width="410"'), "the Parents Guide QR code is at least 300 px with a quiet zone");
+assert(read("components/movies/ParentsGuideScreen.bs").includes("m.qrPanel.visible = false"), "Parents Guide hides the QR code when there is no IMDb id");
+assert(!read("source/utils/parentsGuide.bs").toLowerCase().includes("parentalguide.com"), "Parents Guide does not call a third-party guide site");
 assert(read("components/movies/MovieDetails.bs").includes("criticRatingPercentText"), "Movie details shows CriticRating with a percent suffix");
 assert(read("components/tvshows/TVSeriesDetails.bs").includes("criticRatingPercentText"), "TV Show details shows CriticRating with a percent suffix");
 assert(read("components/tvshows/TVSeriesDetails.xml").includes('id="criticRatingContainer"'), "TV Show details metadata row includes the Rotten Tomatoes score");
@@ -907,13 +932,19 @@ assert(read("source/utils/parentsGuide.bs").includes("PG-13 — Parents strongly
 assert(read("source/utils/parentsGuide.bs").includes("MA15+ — Not suitable for people under 15."), "Parents Guide explains MA15+");
 function imdbParentalGuideUrl(imdbId) {
   if (!imdbId) return "";
-  return `imdb.com/title/${String(imdbId).trim()}/parentalguide`;
+  return `https://www.imdb.com/title/${String(imdbId).trim()}/parentalguide`;
 }
-assert(imdbParentalGuideUrl("tt1234567") === "imdb.com/title/tt1234567/parentalguide", "Parents Guide builds the IMDb parentalguide URL");
-assert(read("source/utils/betterfinTrial.bs").includes('appVersion: "v0.1.0-beta.15"'), "trial status reports v0.1.0-beta.15");
-assert(read("components/SearchBox.xml").includes("VoiceTextEditBox"), "Search uses a native VoiceTextEditBox");
-assert(read("components/SearchBox.xml").includes('voiceEnabled="true"'), "Search VoiceTextEditBox is voice enabled");
-assert(read("components/search/SearchResults.bs").includes("focusVoiceSearch"), "Search focuses the voice text box on launch");
+assert(imdbParentalGuideUrl("tt1234567") === "https://www.imdb.com/title/tt1234567/parentalguide", "Parents Guide builds the IMDb parentalguide URL");
+assert(read("source/utils/parentsGuide.bs").includes("https://www.imdb.com/title/"), "Parents Guide QR uses the full IMDb parentalguide address");
+assert(read("source/utils/parentsGuide.bs").includes("imdbParentalGuideShortUrl"), "Parents Guide shows the short IMDb address under the QR code");
+assert(read("source/utils/betterfinTrial.bs").includes('appVersion: "1.0.5"'), "trial status reports 1.0.5");
+assert(read("source/utils/betterfinTrial.bs").includes("const TRIAL_DAYS = 14"), "the free trial lasts 14 days");
+assert(read("source/utils/betterfinTrial.bs").includes("function earliestTrialStart("), "trial checks merge the earliest local and server start");
+assert(!read("source/utils/betterfinTrial.bs").includes("channelClientId: betterfinChannelClientId()"), "the trial check does not send the raw channel client id");
+assert(!read("components/SearchBox.xml").includes("VoiceTextEditBox"), "Search shows the typed query in one field");
+assert(read("components/SearchBox.xml").includes("DynamicMiniKeyboard"), "Search keeps the existing mini keyboard");
+assert(read("components/SearchBox.bs").includes("textEditBox.voiceEnabled = true"), "Search keyboard text field stays voice enabled");
+assert(read("components/search/SearchResults.bs").includes('findNode("search_Key")'), "Search focuses the keyboard text field on launch");
 assert(!read("components/settings/FeedbackScreen.xml").includes("VoiceTextEditBox"), "Feedback screen has one message field and no inline voice text box");
 assert(!read("components/settings/FeedbackScreen.xml").includes("DynamicMiniKeyboard"), "Feedback screen does not draw an inline keyboard");
 assert(read("components/settings/FeedbackScreen.bs").includes('CreateObject("roSGNode", "StandardKeyboardDialog")'), "Feedback opens a StandardKeyboardDialog for the message");
@@ -922,25 +953,108 @@ assert(read("components/settings/FeedbackScreen.bs").includes('tr("Send")'), "Fe
 assert(read("components/settings/FeedbackScreen.bs").includes('tr("Cancel")'), "Feedback screen has a Cancel button");
 assert(!read("components/settings/FeedbackScreen.xml").includes("RadioButtonList"), "Feedback screen does not use a RadioButtonList that can trap Up and Down");
 assert(!read("components/settings/FeedbackScreen.xml").includes("ButtonGroup"), "Feedback screen uses plain buttons without ButtonGroup icons");
-assert(read("source/utils/betterfinApi.bs").includes('const BETTERFIN_API_BASE_URL = "https://betterfin-api.garner6583.workers.dev"'), "Betterfin API base URL is a single central constant");
+assert(read("source/utils/betterfinApi.bs").includes('const BETTERFIN_API_BASE_URL = "https://betterfin.pages.dev"'), "Betterfin API base URL is a single central constant");
+assert(read("source/utils/betterfinApi.bs").includes("https://betterfin.pages.dev"), "the service hostname is the public pages address");
+assert(read("components/settings/AboutScreen.bs").includes("https://betterfin.pages.dev/privacy"), "About shows the privacy page");
+assert(read("components/settings/AboutScreen.bs").includes("https://betterfin.pages.dev/terms"), "About shows the terms page");
+assert(read("components/settings/AboutScreen.xml").includes("betterfin.pages.dev/privacy"), "About shows the short privacy address");
+assert(read("PRIVACY.md").includes("14-day free trial"), "PRIVACY.md describes the app-managed trial");
+assert(read("TERMS.md").includes("$2.99"), "TERMS.md describes the Lifetime Unlock price");
+assert(read("TERMS.md").includes("[LICENSE](LICENSE)"), "TERMS.md links the GPL license");
+assert(!read("PRIVACY.md").includes("talks only"), "PRIVACY.md does not claim the app talks only to the media server");
+assert(read("PRIVACY.md").includes("hashed-IP rate-limit counters"), "PRIVACY.md lists hashed-IP rate-limit counters");
+assert(read("PRIVACY.md").includes("kept for 90 days"), "PRIVACY.md states a feedback retention period");
+assert(!read("PRIVACY.md").includes("this repository"), "PRIVACY.md links the source page instead of saying this repository");
+assert(!read("TERMS.md").includes("this repository"), "TERMS.md links the source page instead of saying this repository");
 assert(read("source/utils/betterfinApi.bs").includes('GetChannelClientId()'), "device hash uses GetChannelClientId");
 assert(read("source/utils/betterfinApi.bs").includes(":betterfin-roku-v1"), "device hash salts the channel client id");
 assert(read("components/music/PlaylistItems.bs").includes("optionsButtonFocused"), "playlist rows can focus the 3-dot options button");
 assert(read("components/music/PlaylistItem.bs").includes("ItemType.SERIES"), "playlist series rows hide empty runtime labels");
-assert(read("components/video/VideoPlayerView.bs").includes("Show-Shuffle must never write Jellyfin watch state"), "Show-Shuffle playback skips Jellyfin playstate reporting");
+assert(read("components/video/VideoPlayerView.bs").includes("if showShuffleWatch.isActive()"), "Show-Shuffle playback skips periodic Jellyfin playstate reporting");
 assert(read("source/utils/showPlaylists.bs").includes("showShuffleHistory.shuffledAt"), "Show-Shuffle cooldown uses recently-shuffled timestamps");
 assert(read("components/ItemGrid/LoadVideoContentTask.bs").includes("api.MediaSegments.Get(video.id)"), "playback always queries the Media Segments API");
 assert(read("components/video/VideoPlayerView.bs").includes('tr("Skip Recap")'), "Skip Recap is labeled for recap segments");
 assert(read("components/video/VideoPlayerView.bs").includes('tr("Next Episode")'), "Outro segments offer Next Episode");
 assert(read("source/utils/deviceProfiles.bs").includes("listSignedInProfiles"), "Who's watching lists only device-local signed-in profiles");
 assert(!read("source/ShowScenes.bs").includes("GetPublicUsers()") || read("source/ShowScenes.bs").includes("CreateWhosWatchingGroup"), "Who's watching is available from the login flow");
-assert(read("components/profiles/WhosWatching.bs").includes("Add Profile / Sign In"), "Who's watching includes an Add Profile tile");
+assert(read("components/profiles/WhosWatching.bs").includes("Add User"), "Who's watching includes an Add User tile");
+assert(!read("components/profiles/WhosWatching.xml").includes("RowList"), "Change User does not use a RowList that can select on focus changes");
+assert(read("components/profiles/WhosWatching.bs").includes("if key = KeyCode.OK"), "Change User signs in only from the OK key");
+assert(read("components/profiles/WhosWatching.bs").includes("m.focusIndex = m.focusIndex + 1"), "Right on Change User only moves focus");
+assert(!read("components/profiles/WhosWatching.bs").includes("rowItemSelected"), "Change User does not sign in from a list selection field");
+assert(read("source/ShowScenes.bs").includes('set_setting("active_user", selectedProfile)'), "the launch picker signs in only after a profile is chosen");
+assert(!read("source/utils/profilePictures.bs").includes("roFileSystem"), "profile pictures do not list files on the render thread");
+assert(read("source/utils/avatarCatalog.bs").includes("jonna/avatar-001"), "the avatar catalog is generated into BrightScript");
+assert(read("components/UserAvatar.xml").includes("avatarFocusRing"), "the Home badge focus ring is drawn on the badge");
+assert(!read("components/JFOverhang.xml").includes("overlayCurrentUserGlow"), "the Home badge no longer uses a separate focus rectangle");
+assert(!read("source/MainEventHandlers.bs").includes("m.top"), "main-thread event handlers do not call component-only m.top");
+assert(read("source/MainEventHandlers.bs").includes('m.scene.findNode("overhang")'), "profile picture changes update the Home badge through the main scene");
+assert(read("source/MainEventHandlers.bs").includes("refreshUserBadge"), "clearing a profile picture refreshes the Home badge");
+assert(read("components/profiles/ProfilePicturePicker.bs").includes('observeField("itemSelected", "onPictureSelected")'), "the picture picker selects a picture when the grid reports OK");
+assert(read("components/profiles/ProfilePicturePicker.bs").includes('m.pictureIds.push("")'), "the picture picker can clear the device-local picture");
+assert(read("source/ShowScenes.bs").includes("m.forceManualLogin = true"), "Add User starts manual username and password sign-in");
+assert(read("source/ShowScenes.bs").includes("CreateSigninGroup(userSelected"), "manual sign-in still opens the username and password screen");
+assert(read("components/search/SearchResults.bs").includes("popScene"), "Search Back returns to the previous Betterfin screen");
+assert(read("components/SearchBox.bs").includes("popScene"), "Search keyboard Back returns to the previous Betterfin screen");
+assert(read("components/search/SearchResults.bs").includes('optionDialog", "libraryitem"'), "Search result options open the item options menu");
+assert(!read("components/search/SearchResults.bs").includes("Press Back to return to Home."), "Search keyboard options do not show a Back hint dialog");
+assert(!read("source/ShowScenes.bs").includes("user.ImageURL = UserImageURL(user.id)\n"), "saved users without a server picture do not get a blank image URL");
+assert(read("source/utils/profilePictures.bs").includes("function badgeImageUri("), "user badges share one profile picture helper");
+assert(read("components/JFOverhang.bs").includes("refreshUserBadge"), "the overhang badge uses the shared profile picture helper");
+
+function profileTextOrEmpty(value) {
+  return typeof value === "string" && value.trim() !== "" ? value : "";
+}
+function profileBadgeImageUri(userId, imageTag) {
+  const id = profileTextOrEmpty(userId);
+  const tag = profileTextOrEmpty(imageTag);
+  if (id !== "" && tag !== "") return `server:${id}:${tag}`;
+  return "";
+}
+assert(profileBadgeImageUri(undefined, undefined) === "", "a signed-out badge image is empty when the user id is missing");
+assert(profileBadgeImageUri(null, "tag") === "", "a signed-out badge image is empty when the user id is null");
+assert(profileBadgeImageUri("", "") === "", "a signed-out badge image is empty when the user id is blank");
+assert(read("source/utils/profilePictures.bs").includes("function badgeImageUri(userId as dynamic, imageTag as dynamic)"), "badgeImageUri accepts a missing signed-out user id");
+assert(read("source/utils/profilePictures.bs").includes("function chosenId(userId as dynamic)"), "chosenId accepts a missing user id");
+assert(read("source/utils/profilePictures.bs").includes("function packagedUri(pictureId as dynamic)"), "packagedUri accepts a missing picture id");
+assert(read("source/utils/profilePictures.bs").includes("sub saveChoice(userId as dynamic, pictureId as dynamic)"), "saveChoice accepts missing picture input");
+assert(read("source/ShowScenes.bs").includes("profilePictures.badgeImageUri(signInUserId, signInImageTag)"), "sign-in asks for a badge image only after guarding the signed-out user id");
+assert(read("source/ShowScenes.bs").includes("deviceProfiles.rememberCurrentUser()"), "sign-in saves the device profile before Home opens");
+assert(read("source/utils/deviceProfiles.bs").includes('registry_write("token", token, userId)'), "remembering a profile also flushes that user's token");
+assert(read("source/utils/deviceProfiles.bs").includes('registry_write("username", username, userId)'), "remembering a profile also flushes that user's username");
+assert(read("source/utils/config.bs").includes("reg.flush()"), "registry writes are flushed immediately");
+assert(read("source/utils/deviceProfiles.bs").includes("function listSignedInProfiles()"), "the launch picker reads saved profiles from the registry");
+assert(!read("source/utils/deviceProfiles.bs").includes('set_setting(KEY_PROFILES, "[]")'), "startup does not reset the saved profile list");
+assert(read("source/Main.bs").includes("m.forceWhosWatching = true"), "Switch User reopens the saved-user picker");
+assert(read("source/ShowScenes.bs").includes("listSignedInProfilesForServer"), "Switch User lists saved users for the current server");
+assert(read("source/utils/deviceProfiles.bs").includes("profiles.push(entry)"), "remembering the current user adds to the saved list instead of replacing it");
+assert(read("NOTICE.md").includes("Copyright (c) Microsoft Corporation."), "third-party notices include the Fluent Emoji copyright");
 assert(read("source/utils/homeRowsConfig.bs").includes("betterfin.homeRows"), "Home row customization is persisted per user");
 assert(read("components/settings/FeedbackScreen.xml").includes("No personal information, server details, or watch history will ever be transmitted."), "feedback screen shows the required privacy notice");
 assert(read("components/settings/FeedbackScreen.bs").includes("voiceEnabled = true"), "feedback entry supports Roku voice remote input");
-assert(read("PRIVACY.md").includes("one-way anonymous device hash"), "PRIVACY.md documents anonymous trial and unlock verification");
+assert(read("PRIVACY.md").includes("hash of the Roku channel client id"), "PRIVACY.md documents the hashed trial id");
+assert(read("PRIVACY.md").includes("trial start date"), "PRIVACY.md says the service stores the trial start date");
+assert(!read("source/utils/rokuPay.bs").includes("/v1/roku/validate"), "unlock does not require a server purchase validation call");
+assert(read("components/trial/UnlockScreen.bs").includes('tr("Buy ($2.99 one-time)")'), "the Buy button names the one-time price");
+assert(read("components/trial/UnlockScreen.bs").includes('startStoreRequest("catalog")'), "the unlock screen still reads the catalog price");
+assert(read("components/trial/UnlockScreen.bs").includes('startStoreRequest("catalog")'), "the unlock screen shows the catalog price");
+assert(read("components/trial/UnlockScreen.bs").includes('m.buttons.buttons = [tr("Buy ($2.99 one-time)"), tr("Restore my purchase")]'), "the unlock screen uses the ButtonGroup buttons field");
+assert(read("components/trial/UnlockScreen.xml").includes("Already bought Betterfin? Restore it free on any Roku signed in to the same Roku account."), "the lock screen explains restore");
+assert(read("components/trial/UnlockScreen.bs").includes("Purchase restored - Betterfin is unlocked"), "restore success shows a confirmation");
+assert(read("components/trial/UnlockScreen.bs").includes("No purchase found on this Roku account"), "restore reports when no purchase is found");
+assert(read("components/settings/settings.bs").includes('tr("Restore my purchase")'), "Settings offers Restore my purchase");
+assert(read("source/utils/betterfinTrial.bs").includes("betterfin_lifetime restored from getAllPurchases"), "launch restore logs a silent unlock");
+assert(!read("components/trial/UnlockScreen.bs").includes("m.buttons.content"), "the unlock screen does not set ButtonGroup content");
+assert(read("manifest").includes("betterfinDevHooks=true"), "the sideload manifest enables the dev trial hooks");
+assert(read("source/utils/betterfinTrial.bs").includes("#if betterfinDevHooks"), "dev trial hooks are compiled only when the dev flag is on");
+assert(read("source/utils/betterfinTrial.bs").includes("appInfo.IsDev() <> true"), "dev trial hooks also require a sideloaded dev channel");
+assert(read("scripts/package-channel.mjs").includes("betterfinDevHooks=false"), "the store package turns the dev trial hooks off");
+assert(read("scripts/package-channel.mjs").includes("roku-store.zip"), "packaging writes a separate store zip");
 assert(read("source/Main.bs").includes("betterfinTrial.ensureAccess()"), "startup checks trial or unlock status before login");
-assert(read("source/utils/betterfinTrial.bs").includes("rokuPayEntitlementUnlocked"), "Roku Pay entitlement hook is stubbed for v1.0.0");
+assert(read("source/utils/rokuPay.bs").includes('const BETTERFIN_LIFETIME_PRODUCT = "betterfin_lifetime"'), "the unlock product code is a single constant");
+assert(!read("components/trial/UnlockScreen.bs").includes("Redeem Unlock Code"), "the unlock screen has no redeem-code path");
+assert(!read("components/config/SigninScene.xml").includes("Quick Connect"), "sign-in has no Quick Connect button");
+assert(read("source/utils/betterfinApi.bs").includes("timeoutMs = 3000"), "trial and purchase checks use a short timeout");
 
 const keyboardSources = [
   "components/config/FormList.bs",
@@ -1070,10 +1184,6 @@ assert(applyAnimeAnimationItemFilter(mixedLibrary, ["Animation", "Anime"]).lengt
 assert(read("source/utils/genreFilters.bs").includes('options.push("Anime")'), "genre filters expose Anime as its own option");
 assert(read("components/ItemGrid/LoadItemsTask2.bs").includes("applyAnimeAnimationItemFilter"), "library loads apply the Anime versus Animation filter");
 
-function textHasQualityToken(text, token) {
-  const escaped = token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return new RegExp(`(^|[^A-Za-z0-9])${escaped}([^A-Za-z0-9]|$)`, "i").test(text);
-}
 function isLowQualityCamMovie(item) {
   if (String(item?.Type ?? item?.type ?? "").toLowerCase() !== "movie") return false;
   const tokens = ["HDCAM", "HD-CAM", "CAMRIP", "HDTS", "HD-TS", "TELESYNC", "TELECINE", "SCREENER", "DVDSCR", "BDSCR", "WEB-SCR", "WORKPRINT", "CAM", "TS", "TC", "WP", "R5"];
@@ -1084,7 +1194,17 @@ function isLowQualityCamMovie(item) {
       if (String(stream.Type ?? "").toLowerCase() === "video") parts.push(stream.DisplayTitle);
     }
   }
-  return parts.filter(Boolean).some((part) => tokens.some((token) => textHasQualityToken(part, token)));
+  const tagged = parts.filter(Boolean).some((part) => tokens.some((token) => textHasQualityToken(part, token)));
+  if (tagged) return true;
+  return (item.Tags ?? []).some((tag) => tokens.some((token) => textHasQualityToken(tag, token)));
+}
+function textHasQualityToken(text, token) {
+  const escaped = token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  if (!new RegExp(`(^|[^A-Za-z0-9])${escaped}([^A-Za-z0-9]|$)`, "i").test(text)) return false;
+  if (token === "TS" && text.toLowerCase().endsWith(".ts")) {
+    return new RegExp(`(^|[^A-Za-z0-9])${escaped}([^A-Za-z0-9]|$)`, "i").test(text.slice(0, -3));
+  }
+  return true;
 }
 assert(isLowQualityCamMovie({ Type: "Movie", Name: "Camp Rock", Path: "/movies/Camp Rock (2008)/Camp Rock.mkv" }) === false, "Camp Rock is not treated as a CAM release");
 assert(isLowQualityCamMovie({ Type: "Movie", Name: "Camera", Path: "/movies/Camera/Camera.mkv" }) === false, "Camera is not treated as a CAM release");
@@ -1093,6 +1213,10 @@ assert(isLowQualityCamMovie({ Type: "Movie", Name: "The Catch", Path: "/movies/T
 assert(isLowQualityCamMovie({ Type: "Movie", Name: "Camp Rock", Path: "/movies/Camp Rock/Camp.Rock.CAM.mkv" }) === true, "a CAM token in the media path is detected");
 assert(isLowQualityCamMovie({ Type: "Movie", MediaSources: [{ Name: "Movie.HDCAM.x264", Path: "/tmp/file.mkv" }] }) === true, "HDCAM in a media source name is detected");
 assert(isLowQualityCamMovie({ Type: "Series", Path: "/shows/Example.CAM.mkv" }) === false, "CAM detection applies only to movies");
+assert(isLowQualityCamMovie({ Type: "Movie", Name: "MacArthur", Path: "/movies/MacArthur (1977)/MacArthur.mkv" }) === false, "MacArthur Blu-ray is not treated as a CAM release");
+assert(isLowQualityCamMovie({ Type: "Movie", Name: "MacArthur", Path: "/movies/MacArthur (1977)/MacArthur.ts" }) === false, "a .ts container extension is not a telesync release");
+assert(isLowQualityCamMovie({ Type: "Episode", Name: "Door Jam", Path: "/shows/2 Stupid Dogs/Door Jam.mkv" }) === false, "TV episodes never show the CAM warning");
+assert(isLowQualityCamMovie({ Type: "Movie", Name: "Example", Path: "/movies/Example/Example.TS.mkv" }) === true, "a TS release token is detected");
 assert(read("source/utils/camQuality.bs").includes("function isLowQualityCamMovie("), "CAM detector is implemented in BrightScript");
 assert(read("source/utils/qualityWatch.bs").includes('REGISTRY_KEY = "betterfin_quality_watch"'), "quality watch list is stored under betterfin_quality_watch");
 assert(read("components/movies/MovieDetails.xml").includes("camWarningBanner"), "Movie details shows a CAM warning banner");
@@ -1132,9 +1256,35 @@ const playedUpgrade = applyFetchedMovies(
   [{ Id: "cam-1", Type: "Movie", Path: "/movies/Upgraded/Upgraded.1080p.mkv", UserData: { Played: true, LastPlayedDate: "2026-02-01" } }]
 );
 assert(playedUpgrade.pinned.length === 0 && playedUpgrade.remaining.length === 0, "a newly played upgraded movie is removed from the watch list");
-assert(read("README.md").includes("v0.1.0-beta.15"), "README displays v0.1.0-beta.15");
-assert(read("package.json").includes('"version": "0.1.0-beta.15"'), "package version is 0.1.0-beta.15");
-assert(read("CHANGELOG.md").includes("v0.1.0-beta.15"), "CHANGELOG includes beta.15");
+assert(read("README.md").includes("1.0.5"), "README displays 1.0.5");
+assert(read("README.md").includes("14-day free trial"), "README describes the 14-day trial");
+assert(read("package.json").includes('"version": "1.0.5"'), "package version is 1.0.5");
+assert(read("CHANGELOG.md").includes("## 1.0.5"), "CHANGELOG includes 1.0.5");
+assert(read("components/trial/UnlockScreen.bs").includes("m.buttons.visible = false"), "a successful unlock hides Buy and Restore");
+assert(read("components/trial/UnlockScreen.bs").includes("m.restoreTimer.duration = 2"), "the unlock confirmation stays up for about 2 seconds");
+assert(read("source/utils/betterfinTrial.bs").includes("betterfinClearPurchase"), "the sideload build can clear the local purchased flag");
+assert(read("source/static/whatsNew/1.0.0.json").includes("14 days"), "What's New describes the 14-day trial");
+assert(read("settings/settings.json").includes("restore a purchase on this Roku account"), "trial settings describe the trial, unlock, and restore");
+assert(!read("settings/settings.json").includes("redeem a single-use unlock code"), "trial settings no longer mention unlock codes");
+assert(read("components/ItemGrid/LoadVideoContentTask.bs").includes('intent = "beginning"') || read("source/utils/playbackStart.bs").includes('intent = "beginning"'), "playback start honors an explicit start-from-beginning request");
+assert(read("components/ItemGrid/LoadVideoContentTask.bs").includes("[bf-start]"), "playback start prints the chosen start position");
+assert(read("components/video/VideoPlayerView.bs").includes("[bf-start] corrective seek"), "resume playback corrective-seeks when DirectPlay ignores PlayStart");
+assert(read("components/video/VideoPlayerView.bs").includes("[bf-seek] requested="), "seek results are logged after two seconds");
+assert(read("components/ItemGrid/LoadVideoContentTask.bs").includes("mkv remux"), "DirectPlay MKV is remuxed so seeking can work");
+assert(read("source/utils/playbackStart.bs").includes("remuxStartTicks"), "MKV remux backs up the requested start time");
+assert(read("source/utils/deviceCapabilities.bs").includes('Codec: "aac", ChCnt: 2'), "HLS transcoding profiles allow stereo AAC");
+assert(read("components/movies/MovieDetails.bs").includes("clearDetailsArtwork"), "details artwork is cleared when the item changes");
+assert(read("components/movies/MovieDetails.bs").includes("Artwork must be restored"), "movie reloads restore artwork after it is cleared");
+assert(read("components/video/VideoPlayerView.bs").includes("position_after_5s"), "seek logs include the position after five seconds");
+assert(!read("components/WhatsNewDialog.bs").includes("item.author"), "What's New does not append a stray author label");
+assert(read("source/utils/playbackStart.bs").includes("needsCorrectiveResumeSeek"), "corrective seek decision is explicit");
+assert(read("components/data/ShowShuffleStopTask.bs").includes("playbackPositionTicks"), "Show-Shuffle restore keeps the snapshotted position");
+assert(!read("source/ShowScenes.bs").includes("GetResumeItems"), "series and season pages do not call the resume endpoint");
+assert(read("components/tvshows/TVSeriesDetails.bs").includes("SeriesResumeTask"), "series resume state loads in a task after the page opens");
+assert(read("source/api/Items.bs").includes("Overview,UserData"), "season episode lists include resume positions");
+assert(read("source/utils/misc.bs").includes("#if printReg"), "screen-open timings stay behind the debug flag");
+assert(read("components/home/LoadItemsTask.bs").includes("getResumeItemsTimed"), "Home Continue Watching does not wait forever on the resume lookup");
+assert(read("scripts/package-channel.mjs").includes("betterfin-${pkg.version}-roku.zip"), "the sideload zip name uses the package version");
 assert(read("source/static/whatsNew/0.1.24.json").includes("0.1.0-beta.15"), "What's New includes the beta.15 notes");
 assert(read("source/static/whatsNew/0.1.25.json").includes("0.1.0-beta.15"), "What's New includes the 0.1.25 Home crash fix notes");
 assert(read("source/static/whatsNew/0.1.26.json").includes("0.1.0-beta.15"), "What's New includes the 0.1.26 error-report default notes");
@@ -1401,5 +1551,201 @@ for (let i = 0; i < feedbackBoxes.length; i++) {
     assert(!boxesOverlap(feedbackBoxes[i], feedbackBoxes[j]), `${feedbackBoxes[i].id} does not overlap ${feedbackBoxes[j].id}`);
   }
 }
+
+assert(read("components/search/SearchResults.xml").includes('duration="0.3"'), "search waits about 300 ms after typing pauses");
+assert(read("components/search/SearchResults.bs").includes("searchIndex.MIN_QUERY_LENGTH"), "search waits for at least two characters");
+assert(read("components/search/SearchResults.bs").includes("m.searchTask.unobserveField(\"results\")"), "a new search ignores the previous in-flight request");
+assert(!read("source/api/Items.bs").includes("m.top.requestId"), "search cancellation does not look up SearchTask fields");
+assert(read("components/search/SearchResults.bs").includes("results.requestId <> m.searchRequestId"), "search ignores stale results from an older query");
+assert(read("source/utils/searchIndex.bs").includes("cachefs:/"), "title cache prefers cachefs");
+assert(read("source/utils/searchIndex.bs").includes('return "tmp:/"'), "title cache falls back to tmp");
+assert(read("source/utils/searchIndex.bs").includes("if not isValid(fs) then return \"\""), "title cache skips a file read when roFileSystem is unavailable");
+assert(read("source/utils/searchIndex.bs").includes("if not fs.Exists(path) then return \"\""), "title cache checks that the cache file exists before reading");
+assert(read("source/utils/searchIndex.bs").includes("function loadFromDisk()"), "search tasks load the title cache from disk");
+assert(!read("source/Main.bs").includes('CreateObject(universalControlName)'), "Main does not create the universal control event type");
+assert(!read("source/Main.bs").includes("m.universalControl"), "Main does not keep a universal control object");
+assert(!read("components/BaseScene.bs").includes("sharkFin"), "the in-app screensaver is removed");
+assert(read("components/home/Home.bs").includes("Search cache sync skipped"), "Home keeps running if the search cache fails");
+assert(!read("source/utils/searchIndex.bs").includes("registry_write"), "title cache is not stored in the registry");
+assert(read("source/utils/searchIndex.bs").includes("PAGE_SIZE = 1500"), "full title sync uses large pages");
+assert(read("source/utils/searchIndex.bs").includes("EnableUserData"), "title sync does not request user data");
+assert(read("source/utils/searchIndex.bs").includes('twoDigits(stamp.GetSeconds()) + "Z"'), "incremental sync sends a UTC instant ending in Z");
+assert(read("source/utils/searchIndex.bs").includes("OVERLAP_SECONDS = 60"), "incremental sync overlaps by one minute");
+assert(read("source/utils/searchIndex.bs").includes("minDateLastSaved"), "incremental sync uses minDateLastSaved");
+assert(read("source/utils/searchIndex.bs").includes("HOME_SYNC_SECONDS = 600"), "Home checks the title cache at most every 10 minutes");
+assert(read("source/utils/searchIndex.bs").includes("REMOVAL_CHECK_SECONDS = 86400"), "removed titles are checked at most once a day");
+assert(read("components/search/SearchTask.bs").includes("searchIndex.localMatches"), "search shows local title matches before server results");
+assert(read("components/search/SearchResults.bs").includes("searchIndex.mergeResults"), "search merges server results by item id");
+assert(read("components/search/SearchResults.bs").includes("SearchServerTask"), "server search starts in its own task");
+assert(read("source/utils/searchIndex.bs").includes("shortQuery = Len(queryLower) <= 3"), "short searches use only the cheap title match");
+assert(read("source/utils/searchIndex.bs").includes("CACHE_STALE_SECONDS = 14400"), "a fresh title cache is not rebuilt");
+assert(!read("components/movies/ParentsGuideScreen.bs").includes("Detailed guide not available"), "Parents Guide screen does not render empty detail rows");
+assert(read("components/search/SearchIndexTask.bs").includes("syncCancelled"), "search cache sync treats cancellation as normal");
+assert(read("settings/settings.json").includes('"settingName": "rebuildSearchCache"'), "Settings can rebuild the search cache");
+assert(read("source/utils/searchIndex.bs").includes("cancelSync()"), "rebuilding the search cache cancels a running sync first");
+assert(read("source/api/userauth.bs").includes("searchIndex.clearCurrent()"), "sign-out clears the title cache");
+assert(read("PRIVACY.md").includes("on-device title cache"), "PRIVACY.md mentions the on-device title cache");
+
+assert(read("components/video/VideoPlayerView.bs").includes("reportShowShuffleStop"), "Show-Shuffle stop clears the server resume position");
+assert(read("components/data/ShowShuffleStopTask.bs").includes("PlaybackPositionTicks: 0"), "Show-Shuffle stop writes a cleared resume position");
+assert(read("components/data/ShowShuffleStopTask.bs").includes("snapshot.played = true"), "an unfinished Show-Shuffle stop restores the previous played state");
+assert(read("components/data/ShowShuffleStopTask.bs").includes("MarkPlayed"), "a finished Show-Shuffle episode is marked played");
+assert(read("components/video/VideoPlayerView.bs").includes("showShuffleWatch.isActive()"), "Show-Shuffle skips periodic server progress reports");
+assert(!read("components/video/VideoPlayerView.bs").includes("m.global.showShufflePlayback = false"), "stopping one shuffle episode does not end the shuffle session");
+assert(read("components/home/LoadItemsTask.bs").includes("showShuffleWatch.filterContinueWatching"), "Continue Watching filters titles started from shuffle");
+assert(read("source/utils/showShuffleWatch.bs").includes("function resumeTicks(item as object) as longinteger"), "Continue Watching resume ticks use LongInteger");
+assert(read("components/video/VideoPlayerView.bs").includes("m.serverHlsStream"), "seek follow-up is gated on a server HLS stream");
+assert(read("source/utils/showPlaylists.bs").includes("UserData.LastPlayedDate"), "the 30-day shuffle avoid rule can use a played date");
+
+function utcInstantEndsWithZ(iso) {
+  return typeof iso === "string" && iso.endsWith("Z") && !/[+-]\d\d:\d\d$/.test(iso);
+}
+assert(utcInstantEndsWithZ("2026-06-01T12:00:00Z"), "sync timestamps are UTC instants ending in Z");
+assert(!utcInstantEndsWithZ("2026-06-01T12:00:00-06:00"), "a UTC clock time with a local offset is rejected");
+
+function mergeSearchIds(localItems, serverItems) {
+  const byId = new Map();
+  for (const item of localItems) byId.set(String(item.Id).toLowerCase(), item);
+  for (const item of serverItems) byId.set(String(item.Id).toLowerCase(), item);
+  return [...byId.values()];
+}
+assert(mergeSearchIds([{ Id: "A1", Name: "Local" }], [{ Id: "a1", Name: "Server" }, { Id: "B2", Name: "Other" }]).map((item) => item.Name).join(",") === "Server,Other", "server search results replace local matches with the same item id");
+
+function hideShuffleContinueWatching(item, shuffleEpisodes, shuffleSeries) {
+  const id = String(item.Id || "").toLowerCase();
+  const seriesId = String(item.SeriesId || "").toLowerCase();
+  if (shuffleEpisodes.has(id)) return true;
+  const ticks = item.UserData?.PlaybackPositionTicks ?? 0;
+  return Boolean(seriesId && shuffleSeries.has(seriesId) && ticks <= 0);
+}
+assert(hideShuffleContinueWatching({ Id: "ep-1", SeriesId: "s1", UserData: { PlaybackPositionTicks: 500 } }, new Set(["ep-1"]), new Set(["s1"])), "a shuffle-started episode is hidden from Continue Watching");
+assert(hideShuffleContinueWatching({ Id: "ep-2", SeriesId: "s1", UserData: { PlaybackPositionTicks: 0 } }, new Set(["ep-1"]), new Set(["s1"])), "Next Up after a shuffle play stays hidden until a normal play");
+assert(!hideShuffleContinueWatching({ Id: "ep-3", SeriesId: "s2", UserData: { PlaybackPositionTicks: 800 } }, new Set(["ep-1"]), new Set(["s1"])), "a normally played episode stays in Continue Watching");
+
+assert(read("source/utils/searchIndex.bs").includes("entryId = item.LookupCI"), "title cache does not reuse the itemId function name for a local value");
+assert(read("source/utils/searchIndex.bs").includes("ReadAsciiFile(path)"), "title cache reads the cache file after the existence check");
+assert(read("source/utils/searchIndex.bs").includes('return StrI(stamp.GetYear())'), "incremental sync builds a UTC timestamp ending in Z");
+assert(read("source/utils/searchMatch.bs").includes("function searchOneEditMatch("), "search accepts one wrong, missing, or swapped letter");
+assert(read("components/WhatsNewDialog.bs").includes("m.global.app.displayVersion"), "What's New shows the app version");
+assert(read("scripts/write-build-stamp.mjs").includes("America/Chicago"), "build stamp uses Central time");
+assert(read("source/static/whatsNew/0.1.32.json").includes("0.1.0-beta.17"), "What's New includes the beta.17 notes");
+assert(read("source/static/whatsNew/0.9.38.json").includes("0.9.0 (release candidate 1)"), "What's New includes the 0.9.0 release candidate notes");
+assert(read("source/static/whatsNew/0.9.38.json").includes("Detailed guide not available"), "What's New explains the Parents Guide fallback");
+assert(read("source/static/whatsNew/0.9.39.json").includes("build 39"), "What's New includes the build 39 Home crash fix");
+assert(read("source/static/whatsNew/0.9.40.json").includes("build 40"), "What's New includes the build 40 startup fix");
+assert(read("source/static/whatsNew/0.9.41.json").includes("build 41"), "What's New includes the build 41 search and fin fix");
+assert(read("source/utils/searchMatch.bs").includes("Abs(Len(compactQuery) - Len(compactTitle)) <= allowedFull"), "short queries skip a full-title edit distance that cannot match");
+assert(read("components/search/SearchTask.bs").includes("search "), "search prints a timing line");
+assert(read("components/search/SearchTask.bs").includes("publishSearchResults(localItems, requestId, true)"), "local search publishes without waiting for the server");
+assert(read("source/static/whatsNew/0.9.42.json").includes("build 42"), "What's New includes the build 42 search and screensaver fixes");
+assert(read("source/static/whatsNew/0.9.43.json").includes("build 43"), "What's New includes the build 43 Parents Guide simplification");
+assert(read("source/static/whatsNew/0.9.44.json").includes("build 44"), "What's New includes the build 44 screensaver direction fix");
+assert(read("source/static/whatsNew/0.9.45.json").includes("0.9.1 build 45"), "What's New includes the 0.9.1 build 45 notes");
+assert(read("source/static/whatsNew/0.9.46.json").includes("tip-trailing"), "What's New says the idle fin swims tip-trailing");
+assert(read("source/static/whatsNew/0.9.46.json").includes("30 percent bigger"), "What's New mentions the bigger screensaver icon");
+assert(!read("settings/settings.json").includes("Screensaver"), "Settings no longer offers a screensaver");
+assert(read("components/search/SearchResults.bs").includes('tr("No Results Found")'), "an empty finished search shows No Results Found");
+
+function searchOneEditMatch(query, title) {
+  const compact = (value) => String(value ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "");
+  const left = compact(query);
+  const right = compact(title);
+  if (!left || !right) return false;
+  if (left.length < 5 && right.length < 5) return false;
+  if (left === right) return true;
+  if (Math.abs(left.length - right.length) > 1) return false;
+  if (left.length === right.length) {
+    const diffs = [];
+    for (let i = 0; i < left.length; i++) if (left[i] !== right[i]) diffs.push(i);
+    if (diffs.length === 1) return true;
+    if (diffs.length === 2 && diffs[1] === diffs[0] + 1) {
+      return left[diffs[0]] === right[diffs[1]] && left[diffs[1]] === right[diffs[0]];
+    }
+    return false;
+  }
+  const shorter = left.length < right.length ? left : right;
+  const longer = left.length < right.length ? right : left;
+  let shortIndex = 0;
+  let longIndex = 0;
+  let skipped = false;
+  while (shortIndex < shorter.length && longIndex < longer.length) {
+    if (shorter[shortIndex] === longer[longIndex]) {
+      shortIndex++;
+      longIndex++;
+    } else if (skipped) {
+      return false;
+    } else {
+      skipped = true;
+      longIndex++;
+    }
+  }
+  return true;
+}
+assert(searchOneEditMatch("maetsro", "Maestro"), "maetsro matches Maestro by an adjacent transposition");
+assert(searchOneEditMatch("maestro", "Maestro"), "an exact longer title still matches");
+assert(!searchOneEditMatch("maetsro", "Other Show"), "an unrelated title does not match a one-edit query");
+
+function mergeSignedInProfiles(deviceProfiles, registryUsers, availableUsers) {
+  const visible = [];
+  const seen = new Set();
+  const add = (user) => {
+    if (!user?.id || !user?.username || !user?.token) return;
+    const key = `${user.id.toLowerCase()}|${(user.serverId ?? "").toLowerCase()}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    visible.push(user);
+  };
+  for (const profile of deviceProfiles) add(profile);
+  for (const profile of registryUsers) add(profile);
+  for (const profile of availableUsers) add(profile);
+  return visible;
+}
+
+const savedA = { id: "user-a", username: "alpha", token: "token-a", serverId: "server-1" };
+const savedB = { id: "user-b", username: "beta", token: "token-b", serverId: "server-1" };
+const pickerAfterAdd = mergeSignedInProfiles([savedA], [savedA, savedB], [savedA, savedB]);
+assert(pickerAfterAdd.map((user) => user.id).join(",") === "user-a,user-b", "after adding profile B, the picker lists A and B");
+assert(mergeSignedInProfiles([savedA], [savedA, savedB], []).length === 2, "Switch User sees profile B even when the device list was not updated");
+assert(read("source/utils/deviceProfiles.bs").includes("getRegistrySections()"), "the picker merges signed-in registry sections with the device profile list");
+assert(read("source/utils/deviceProfiles.bs").includes("[bf-profile] saved id="), "saving a profile logs the id, server id, and count");
+assert(read("source/utils/deviceProfiles.bs").includes("[bf-profile] picker count="), "loading the picker logs the ids and count");
+assert(read("source/utils/config.bs").includes("reg.flush()"), "registry writes check the flush result");
+
+function tilesForProfiles(profiles) {
+  const tiles = profiles.map((profile) => profile.username || profile.name || profile.id);
+  tiles.push("Add User");
+  return tiles;
+}
+const twoUserTiles = tilesForProfiles([
+  { id: "user-a", username: "alpha" },
+  { id: "user-b", username: "beta" },
+]);
+assert(twoUserTiles.length === 3 && twoUserTiles[0] === "alpha" && twoUserTiles[1] === "beta" && twoUserTiles[2] === "Add User", "a merged list of 2 users yields 2 user tiles plus Add User");
+assert(read("components/profiles/WhosWatching.xml").includes('id="profilesJson"'), "the picker receives the profile list as JSON so every user survives");
+assert(read("components/profiles/WhosWatching.bs").includes("[bf-profile] tiles received="), "the picker logs how many profiles it received");
+assert(read("components/profiles/WhosWatching.bs").includes("[bf-profile] rendered children="), "the picker logs how many tiles it created");
+assert(read("source/ShowScenes.bs").includes("group.profilesJson = FormatJson(launchProfiles)"), "Who's watching and Switch User pass the merged list as JSON");
+
+function renderedProfileTiles(profilesJson) {
+  const profiles = JSON.parse(profilesJson);
+  const children = profiles.map((profile) => profile.username || profile.name || profile.id);
+  children.push("Add User");
+  return children;
+}
+const rendered = renderedProfileTiles(JSON.stringify([
+  { id: "user-a", username: "alpha" },
+  { id: "user-b", username: "beta" },
+]));
+assert(rendered.length === 3 && rendered.join(",") === "alpha,beta,Add User", "2-profile JSON yields 3 rendered children in order A, B, Add User");
+assert(read("components/profiles/WhosWatching.bs").includes("for i = 0 to profiles.count() - 1"), "tile building walks the parsed profile array by index");
+assert(read("components/profiles/WhosWatching.bs").includes("appendProfileTile(addItem, profiles.count())"), "Add User is appended after every user tile");
+assert(read("components/profiles/WhosWatching.bs").includes("[bf-profile] rendered children="), "the picker logs the rendered child count after layout");
+assert(!read("components/profiles/WhosWatching.bs").includes("row.createChild"), "tile building does not use an intermediate content tree");
+
+assert(read("components/data/SceneManager.bs").includes('poppedGroup.isSubType("Home")'), "popping the last login scene does not exit the channel");
+assert(read("source/ShowScenes.bs").includes("getPreviousScene"), "selecting a user does not pop the picker when it is the only scene");
+assert(read("source/ShowScenes.bs").includes("m.switchReturnUserId"), "Back on Switch User restores the previous user");
+assert(read("source/Main.bs").includes("Ignored node event"), "the main loop ignores leftover node events");
+assert(read("components/profiles/ChangeUserItem.xml").includes('maxLines="2"'), "user tile names can wrap onto two lines");
 
 console.log("All bulk build 2 tests passed");

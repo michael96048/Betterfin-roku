@@ -165,12 +165,133 @@ function imdbIdFromItem(itemJson as object) as string
 
     imdbId = providers.LookupCI("Imdb")
     if not isValidAndNotEmpty(imdbId) then return ""
-    return imdbId.Trim()
+    cleaned = LCase(imdbId.Trim())
+    if Left(cleaned, 2) <> "tt" then return ""
+    digits = Mid(cleaned, 3)
+    if digits = "" then return ""
+    for i = 1 to Len(digits)
+        ch = Mid(digits, i, 1)
+        if Instr(1, "0123456789", ch) = 0 then return ""
+    end for
+    return cleaned
 end function
 
 function imdbParentalGuideUrl(imdbId as string) as string
     if not isValidAndNotEmpty(imdbId) then return ""
+    return "https://www.imdb.com/title/" + imdbId.Trim() + "/parentalguide"
+end function
+
+function imdbParentalGuideShortUrl(imdbId as string) as string
+    if not isValidAndNotEmpty(imdbId) then return ""
     return "imdb.com/title/" + imdbId.Trim() + "/parentalguide"
+end function
+
+function parentsGuideUnavailableText() as string
+    return "No parents guide available for this title."
+end function
+
+function parentsGuideCategoryDefs() as object
+    return [
+        { id: "sex", title: "Sex & Nudity", descriptors: ["S", "D"], words: ["sex", "sexual", "nudity", "nude", "suggestive"] },
+        { id: "violence", title: "Violence & Gore", descriptors: ["V", "FV"], words: ["violence", "violent", "gore", "bloody", "blood"] },
+        { id: "profanity", title: "Profanity", descriptors: ["L"], words: ["profanity", "language", "swearing", "cursing"] },
+        { id: "substances", title: "Alcohol/Drugs/Smoking", descriptors: [], words: ["alcohol", "drug", "drugs", "smoking", "substance"] },
+        { id: "frightening", title: "Frightening & Intense Scenes", descriptors: [], words: ["frightening", "intense", "scary", "horror", "terror"] }
+    ]
+end function
+
+function ratingDescriptorCodes(itemJson as object) as object
+    codes = []
+    ratings = [officialRatingFromItem(itemJson), customRatingFromItem(itemJson)]
+    for each rating in ratings
+        key = normalizeRatingKey(rating)
+        if key = "" then continue for
+        bases = ["TV-Y7-FV", "TV-Y7", "TV-MA", "TV-PG", "TV-14", "TV-G", "TV-Y"]
+        for each base in bases
+            if Left(key, Len(base)) = base
+                remainder = Mid(key, Len(base) + 1)
+                if Left(remainder, 1) = "-" then remainder = Mid(remainder, 2)
+                labels = tvDescriptorLabels(remainder)
+                for each label in labels
+                    code = label.Split(" ")[0]
+                    if not inGuideList(codes, code) then codes.push(code)
+                end for
+                if base = "TV-Y7-FV" and not inGuideList(codes, "FV") then codes.push("FV")
+            end if
+        end for
+    end for
+    return codes
+end function
+
+function inGuideList(values as object, wanted as string) as boolean
+    for each value in values
+        if value = wanted then return true
+    end for
+    return false
+end function
+
+function guideTextContains(haystack as string, needle as string) as boolean
+    return Instr(1, LCase(haystack), LCase(needle)) > 0
+end function
+
+function matchingGuideTags(itemJson as object, words as object) as object
+    matches = []
+    if not isValid(itemJson) then return matches
+    tags = itemJson.LookupCI("Tags")
+    if not isValid(tags) then return matches
+    for each tag in tags
+        if not isValidAndNotEmpty(tag) then continue for
+        cleaned = tag.Trim().Replace("<", "").Replace(">", "")
+        for each word in words
+            if guideTextContains(cleaned, word)
+                if not inGuideList(matches, cleaned) then matches.push(cleaned)
+                exit for
+            end if
+        end for
+    end for
+    return matches
+end function
+
+function descriptorDetail(code as string) as string
+    if code = "S" then return "S sexual content"
+    if code = "D" then return "D suggestive dialogue"
+    if code = "L" then return "L coarse language"
+    if code = "V" then return "V violence"
+    if code = "FV" then return "FV fantasy violence"
+    return code
+end function
+
+function parentsGuideCategories(itemJson as object) as object
+    codes = ratingDescriptorCodes(itemJson)
+    categories = []
+    for each def in parentsGuideCategoryDefs()
+        details = []
+        for each code in def.descriptors
+            if inGuideList(codes, code) then details.push(descriptorDetail(code))
+        end for
+        tags = matchingGuideTags(itemJson, def.words)
+        for each tag in tags
+            details.push("Tag: " + tag)
+        end for
+
+        if details.count() = 0 then continue for
+
+        categories.push({
+            id: def.id,
+            title: def.title,
+            severity: "Noted in server metadata",
+            details: details.Join(", "),
+            available: true
+        })
+    end for
+    return categories
+end function
+
+function parentsGuideItemTitle(itemJson as object) as string
+    if not isValid(itemJson) then return ""
+    name = itemJson.LookupCI("Name")
+    if isValidAndNotEmpty(name) then return name.Trim().Replace("<", "").Replace(">", "")
+    return ""
 end function
 
 function parentsGuideDialogLines(itemJson as object) as object
