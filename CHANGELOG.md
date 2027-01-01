@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.22
+
+- Build 66 is version 0.9.22. Who's watching draws every saved user tile, not only the first one.
+
 ## 0.9.21
 
 - Build 65 is version 0.9.21. Who's watching and Switch User list every signed-in user saved on this device, including a user added after the first profile.

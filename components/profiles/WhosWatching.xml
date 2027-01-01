@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <component name="WhosWatching" extends="JFScreen">
   <interface>
-    <field id="profiles" type="array" onChange="onProfilesChanged" />
+    <field id="profilesJson" type="string" value="[]" onChange="onProfilesChanged" />
     <field id="selectedUserId" type="string" alwaysNotify="true" />
     <field id="selectedUserName" type="string" alwaysNotify="true" />
     <field id="addProfile" type="boolean" alwaysNotify="true" />

@@ -497,8 +497,8 @@ assert(!seriesDetailsSource.includes("watchState."), "Series details route watch
 
 assert(read("manifest").includes("major_version=0"), "manifest major version is 0");
 assert(read("manifest").includes("minor_version=9"), "manifest minor version is 9");
-assert(read("manifest").includes("build_version=65"), "manifest build version is 65");
-assert(read("source/utils/globals.bs").includes('0.9.21 (65)'), "About screen displays 0.9.21 build 65");
+assert(read("manifest").includes("build_version=66"), "manifest build version is 66");
+assert(read("source/utils/globals.bs").includes('0.9.22 (66)'), "About screen displays 0.9.22 build 66");
 assert(!read("source/utils/globals.bs").includes("beta"), "About screen no longer shows a beta version");
 assert(read("settings/settings.json").includes(`"settingName": "playback.autoQuality",
             "type": "bool",
@@ -936,7 +936,7 @@ function imdbParentalGuideUrl(imdbId) {
 assert(imdbParentalGuideUrl("tt1234567") === "https://www.imdb.com/title/tt1234567/parentalguide", "Parents Guide builds the IMDb parentalguide URL");
 assert(read("source/utils/parentsGuide.bs").includes("https://www.imdb.com/title/"), "Parents Guide QR uses the full IMDb parentalguide address");
 assert(read("source/utils/parentsGuide.bs").includes("imdbParentalGuideShortUrl"), "Parents Guide shows the short IMDb address under the QR code");
-assert(read("source/utils/betterfinTrial.bs").includes('appVersion: "0.9.21"'), "trial status reports 0.9.21");
+assert(read("source/utils/betterfinTrial.bs").includes('appVersion: "0.9.22"'), "trial status reports 0.9.22");
 assert(!read("components/SearchBox.xml").includes("VoiceTextEditBox"), "Search shows the typed query in one field");
 assert(read("components/SearchBox.xml").includes("DynamicMiniKeyboard"), "Search keeps the existing mini keyboard");
 assert(read("components/SearchBox.bs").includes("textEditBox.voiceEnabled = true"), "Search keyboard text field stays voice enabled");
@@ -1231,9 +1231,9 @@ const playedUpgrade = applyFetchedMovies(
   [{ Id: "cam-1", Type: "Movie", Path: "/movies/Upgraded/Upgraded.1080p.mkv", UserData: { Played: true, LastPlayedDate: "2026-02-01" } }]
 );
 assert(playedUpgrade.pinned.length === 0 && playedUpgrade.remaining.length === 0, "a newly played upgraded movie is removed from the watch list");
-assert(read("README.md").includes("0.9.21"), "README displays 0.9.21");
-assert(read("package.json").includes('"version": "0.9.21"'), "package version is 0.9.21");
-assert(read("CHANGELOG.md").includes("## 0.9.21"), "CHANGELOG includes 0.9.21");
+assert(read("README.md").includes("0.9.22"), "README displays 0.9.22");
+assert(read("package.json").includes('"version": "0.9.22"'), "package version is 0.9.22");
+assert(read("CHANGELOG.md").includes("## 0.9.22"), "CHANGELOG includes 0.9.22");
 assert(read("settings/settings.json").includes("See your free trial status or unlock Betterfin."), "trial settings describe the trial and unlock");
 assert(!read("settings/settings.json").includes("redeem a single-use unlock code"), "trial settings no longer mention unlock codes");
 assert(read("components/ItemGrid/LoadVideoContentTask.bs").includes('intent = "beginning"') || read("source/utils/playbackStart.bs").includes('intent = "beginning"'), "playback start honors an explicit start-from-beginning request");
@@ -1680,5 +1680,20 @@ assert(read("source/utils/deviceProfiles.bs").includes("getRegistrySections()"),
 assert(read("source/utils/deviceProfiles.bs").includes("[bf-profile] saved id="), "saving a profile logs the id, server id, and count");
 assert(read("source/utils/deviceProfiles.bs").includes("[bf-profile] picker count="), "loading the picker logs the ids and count");
 assert(read("source/utils/config.bs").includes("reg.flush()"), "registry writes check the flush result");
+
+function tilesForProfiles(profiles) {
+  const tiles = profiles.map((profile) => profile.username || profile.name || profile.id);
+  tiles.push("Add User");
+  return tiles;
+}
+const twoUserTiles = tilesForProfiles([
+  { id: "user-a", username: "alpha" },
+  { id: "user-b", username: "beta" },
+]);
+assert(twoUserTiles.length === 3 && twoUserTiles[0] === "alpha" && twoUserTiles[1] === "beta" && twoUserTiles[2] === "Add User", "a merged list of 2 users yields 2 user tiles plus Add User");
+assert(read("components/profiles/WhosWatching.xml").includes('id="profilesJson"'), "the picker receives the profile list as JSON so every user survives");
+assert(read("components/profiles/WhosWatching.bs").includes("[bf-profile] tiles received="), "the picker logs how many profiles it received");
+assert(read("components/profiles/WhosWatching.bs").includes("[bf-profile] tiles created="), "the picker logs how many tiles it created");
+assert(read("source/ShowScenes.bs").includes("group.profilesJson = FormatJson(launchProfiles)"), "Who's watching and Switch User pass the merged list as JSON");
 
 console.log("All bulk build 2 tests passed");

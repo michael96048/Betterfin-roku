@@ -277,10 +277,11 @@ end function
 function CreateWhosWatchingGroup() as string
     group = CreateObject("roSGNode", "WhosWatching")
     group.preselectUserId = get_setting("active_user", "")
-    group.profiles = deviceProfiles.listSignedInProfiles()
+    launchProfiles = deviceProfiles.listSignedInProfiles()
     if m.forceWhosWatching = true
-        group.profiles = deviceProfiles.listSignedInProfilesForServer(chainLookupReturn(m.global, "session.server.id", ""))
+        launchProfiles = deviceProfiles.listSignedInProfilesForServer(chainLookupReturn(m.global, "session.server.id", ""))
     end if
+    group.profilesJson = FormatJson(launchProfiles)
     m.global.sceneManager.callFunc("pushScene", group)
 
     port = CreateObject("roMessagePort")
@@ -306,14 +307,14 @@ function CreateWhosWatchingGroup() as string
                 returnValue = show_dialog(tr("Remove this profile from this Roku?"), [tr("Yes"), tr("No, Cancel")], 1)
                 if returnValue = 0
                     deviceProfiles.removeProfileFromDevice(group.removeUserId)
-                    group.profiles = deviceProfiles.listSignedInProfiles()
+                    group.profilesJson = FormatJson(deviceProfiles.listSignedInProfiles())
                 end if
                 group.removeUserId = ""
             end if
             if msg.getField() = "changePictureUserId" and isValidAndNotEmpty(group.changePictureUserId)
                 openProfilePicturePicker(group.changePictureUserId)
                 group.changePictureUserId = ""
-                group.profiles = deviceProfiles.listSignedInProfiles()
+                group.profilesJson = FormatJson(deviceProfiles.listSignedInProfiles())
             end if
             if msg.getField() = "backPressed"
                 return "backPressed"
@@ -562,7 +563,7 @@ function CreateUserSelectGroup(users = [])
             serverId: ""
         })
     end for
-    group.profiles = profileTiles
+    group.profilesJson = FormatJson(profileTiles)
     m.global.sceneManager.callFunc("pushScene", group)
     port = CreateObject("roMessagePort")
     group.observeField("selectedUserName", port)
@@ -595,7 +596,7 @@ function CreateUserSelectGroup(users = [])
                 for each user in users
                     profileTiles.push({ id: user.id, username: user.name, name: user.name, imageUri: user.ImageURL ?? "", serverUrl: "", serverId: "" })
                 end for
-                group.profiles = profileTiles
+                group.profilesJson = FormatJson(profileTiles)
                 registry_delete("token", forgetUserID)
             end if
             group.removeUserId = ""

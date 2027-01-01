@@ -52,13 +52,20 @@ end function
 sub onProfilesChanged()
     content = CreateObject("roSGNode", "ContentNode")
     row = content.createChild("ContentNode")
-    profiles = m.top.profiles
+    profiles = []
+    parsedProfiles = ParseJson(m.top.profilesJson ?? "[]")
+    if type(parsedProfiles) = "roArray" or type(parsedProfiles) = "Array"
+        profiles = parsedProfiles
+    end if
+    print "[bf-profile] tiles received="; profiles.count()
     focusIndex = 0
     index = 0
     if isValid(profiles)
         for each profile in profiles
             item = row.createChild("ContentNode")
-            item.title = profile.LookupCI("username") ?? profile.LookupCI("name") ?? ""
+            displayName = profile.LookupCI("username") ?? profile.LookupCI("name") ?? ""
+            if not isValidAndNotEmpty(displayName) then displayName = profile.LookupCI("id") ?? ""
+            item.title = displayName
             item.id = profile.LookupCI("id") ?? ""
             item.addField("userId", "string", false)
             item.userId = item.id
@@ -101,6 +108,7 @@ sub onProfilesChanged()
         m.tileNodes.push(tile)
     end for
 
+    print "[bf-profile] tiles created="; m.tileNodes.count()
     m.focusIndex = focusIndex
     updateTileFocus()
     m.top.setFocus(true)
