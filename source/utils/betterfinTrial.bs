@@ -108,7 +108,7 @@ namespace betterfinTrial
         body = {
             deviceHash: betterfinDeviceHash(),
             platform: "roku",
-            appVersion: "1.0.4"
+            appVersion: "1.0.5"
         }
         localStart = savedTrialStartSeconds()
         if localStart > 0
@@ -194,6 +194,15 @@ namespace betterfinTrial
             set_setting("betterfin.dev.fakePurchase", "false")
             registry_delete(trialKey(), "Jellyfin")
             print "[bf-dev] trial hooks reset, including the local trial date"
+        end if
+
+        if isValidAndNotEmpty(args.betterfinClearPurchase)
+            clearPurchase = LCase(args.betterfinClearPurchase)
+            if clearPurchase = "1" or clearPurchase = "true"
+                set_setting(KEY_PURCHASED, "false")
+                set_setting("betterfin.dev.fakePurchase", "false")
+                print "[bf-dev] local purchased flag cleared"
+            end if
         end if
 
         if isValidAndNotEmpty(args.betterfinClearLocalTrial)

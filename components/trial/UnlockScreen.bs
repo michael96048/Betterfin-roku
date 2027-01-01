@@ -82,9 +82,7 @@ sub onStoreTaskDone()
             return
         end if
         if betterfinTrial.confirmPurchase(result.purchaseId ?? "")
-            m.status.text = tr("Betterfin is unlocked on this Roku account.")
-            m.top.signalBeacon("AppDialogComplete")
-            m.top.unlocked = true
+            showUnlockSuccess(tr("Betterfin is unlocked on this Roku account."))
             return
         end if
         m.status.text = tr("The purchase could not be confirmed. Try Restore my purchase.")
@@ -122,18 +120,27 @@ sub restoreUnlock()
 end sub
 
 sub showRestoreConfirmation()
-    m.status.text = tr("Purchase restored - Betterfin is unlocked")
+    showUnlockSuccess(tr("Purchase restored - Betterfin is unlocked"))
+end sub
+
+sub showUnlockSuccess(message as string)
+    m.buttons.visible = false
+    m.status.text = message
     m.restoreTimer = CreateObject("roSGNode", "Timer")
-    m.restoreTimer.duration = 1.5
+    m.restoreTimer.duration = 2
     m.restoreTimer.repeat = false
-    m.restoreTimer.observeField("fire", "onRestoreConfirmed")
+    m.restoreTimer.observeField("fire", "onUnlockSuccessDone")
     m.top.appendChild(m.restoreTimer)
     m.restoreTimer.control = "start"
 end sub
 
-sub onRestoreConfirmed()
+sub onUnlockSuccessDone()
     m.top.signalBeacon("AppDialogComplete")
-    m.top.unlocked = true
+    if m.top.exitOnBack
+        m.top.unlocked = true
+    else
+        m.global.sceneManager.callFunc("popScene")
+    end if
 end sub
 
 #if betterfinDevHooks
@@ -155,9 +162,7 @@ sub onFakePurchaseSelected()
     if selected = 0
         rokuPaySetFakePurchase(true)
         betterfinTrial.confirmPurchase("dev-fake-purchase")
-        m.status.text = tr("Betterfin is unlocked on this Roku account.")
-        m.top.signalBeacon("AppDialogComplete")
-        m.top.unlocked = true
+        showUnlockSuccess(tr("Betterfin is unlocked on this Roku account."))
         return
     end if
     m.status.text = "Fake purchase cancelled."

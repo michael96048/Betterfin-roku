@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.5
+
+- After a successful purchase or restore, the unlock screen hides Buy and Restore, shows the confirmation, and returns to Settings or the launch screen.
+
 ## 1.0.4
 
 - Store requests run off the render thread. A missing catalog item shows a clear message and does not start a purchase.
