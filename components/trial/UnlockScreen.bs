@@ -12,7 +12,7 @@ sub init()
     m.buttons = m.top.findNode("buttons")
     m.busy = false
 
-    m.buttons.buttons = [tr("Buy"), tr("Restore purchases")]
+    m.buttons.buttons = [tr("Buy ($2.99 one-time)"), tr("Restore my purchase")]
     m.buttons.observeField("buttonSelected", "onUnlockButton")
     m.buttons.setFocus(true)
 
@@ -61,7 +61,7 @@ sub buyUnlock()
         m.top.unlocked = true
         return
     end if
-    m.status.text = tr("The purchase could not be confirmed. Try Restore purchases.")
+    m.status.text = tr("The purchase could not be confirmed. Try Restore my purchase.")
     m.buttons.setFocus(true)
 end sub
 
@@ -72,9 +72,7 @@ sub restoreUnlock()
     restored = rokuPayRestore()
     m.busy = false
     if restored.owned and betterfinTrial.confirmPurchase(restored.purchaseId)
-        m.status.text = tr("Betterfin is unlocked on this Roku account.")
-        m.top.signalBeacon("AppDialogComplete")
-        m.top.unlocked = true
+        showRestoreConfirmation()
         return
     end if
     if not restored.checked
@@ -82,8 +80,23 @@ sub restoreUnlock()
         m.buttons.setFocus(true)
         return
     end if
-    m.status.text = tr("No unlock purchase was found for this Roku account.")
+    m.status.text = tr("No purchase found on this Roku account")
     m.buttons.setFocus(true)
+end sub
+
+sub showRestoreConfirmation()
+    m.status.text = tr("Purchase restored - Betterfin is unlocked")
+    m.restoreTimer = CreateObject("roSGNode", "Timer")
+    m.restoreTimer.duration = 1.5
+    m.restoreTimer.repeat = false
+    m.restoreTimer.observeField("fire", "onRestoreConfirmed")
+    m.top.appendChild(m.restoreTimer)
+    m.restoreTimer.control = "start"
+end sub
+
+sub onRestoreConfirmed()
+    m.top.signalBeacon("AppDialogComplete")
+    m.top.unlocked = true
 end sub
 
 #if betterfinDevHooks

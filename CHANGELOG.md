@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.3
+
+- Launch checks the Roku account for betterfin_lifetime and unlocks without showing the lock screen when the purchase is already owned.
+- The lock screen labels Restore my purchase and explains that a purchase can be restored on another Roku signed in to the same account.
+
 ## 1.0.2
 
 - A sideload build can show a fake unlock catalog so an expired trial reaches the lock screen. A missing real store product still leaves the app open.

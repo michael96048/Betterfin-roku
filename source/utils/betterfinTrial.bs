@@ -108,7 +108,7 @@ namespace betterfinTrial
         body = {
             deviceHash: betterfinDeviceHash(),
             platform: "roku",
-            appVersion: "1.0.2"
+            appVersion: "1.0.3"
         }
         localStart = savedTrialStartSeconds()
         if localStart > 0
@@ -158,13 +158,16 @@ namespace betterfinTrial
         restored = rokuPayRestore()
         if restored.owned
             persistPurchased()
+            print "betterfin_lifetime restored from getAllPurchases"
             return true
         end if
         if restored.checked and not restored.owned
             clearPurchased()
+            return isLegacyUnlocked()
         end if
-        ' A store error leaves the cached purchase flag in place.
-        return isLegacyUnlocked() or isPurchased()
+        ' A timed-out or failed store query does not unlock from the cached flag.
+        print "getAllPurchases did not finish. Restore stays available on the lock screen."
+        return isLegacyUnlocked()
     end function
 
     function paywallAllowed() as boolean

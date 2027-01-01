@@ -2,7 +2,7 @@
 
 <h1 align="center">Betterfin for Roku</h1>
 <p align="center">A polished, independent Roku streaming app for self-hosted media servers compatible with Jellyfin.</p>
-<p align="center">Current version: <strong>1.0.2</strong></p>
+<p align="center">Current version: <strong>1.0.3</strong></p>
 
 Betterfin for Roku is a living-room client for libraries you already host. Connect the app to your own media server, browse movies and TV, and play them on Roku with Betterfin’s watch-state, playlist, and home-screen tools.
 

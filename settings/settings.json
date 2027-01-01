@@ -1585,7 +1585,7 @@
   },
   {
     "title": "Free Trial / Unlock",
-    "description": "See your free trial status or unlock Betterfin.",
+    "description": "See trial status, buy Betterfin, or restore a purchase on this Roku account.",
     "settingName": "trialStatus",
     "type": "action"
   },

@@ -9,6 +9,7 @@
     <Label id="subtitle" text="Your free trial has ended." translation="[160, 270]" width="1600" height="50" font="font:SmallSystemFont" />
     <Label id="price" text="" translation="[160, 340]" width="1600" height="50" font="font:MediumSystemFont" color="0x9EC9FFFF" />
     <ButtonGroup id="buttons" translation="[160, 440]" />
+    <Label id="restoreHint" text="Already bought Betterfin? Restore it free on any Roku signed in to the same Roku account." translation="[160, 620]" width="1600" height="60" wrap="true" font="font:SmallSystemFont" />
     <Label id="status" text="" translation="[160, 700]" width="1600" height="80" wrap="true" font="font:SmallSystemFont" />
   </children>
 </component>

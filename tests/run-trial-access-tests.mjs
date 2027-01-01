@@ -106,7 +106,9 @@ assert(trialSource.includes("trialActive = localTrialActive()"), "an unreachable
 assert(trialSource.includes("body.trialStartedAt = startedMs * 1000&"), "the trial check sends the local start as a long millisecond timestamp");
 assert(!trialSource.includes("channelClientId:"), "the trial request sends the hash and not the raw channel client id");
 assert(read("source/utils/rokuPay.bs").includes("function rokuPayCatalogCheck()"), "the catalog check reports whether the product exists");
-assert(read("source/utils/rokuPay.bs").includes('rokuPayWait(store, "purchases", "getAllPurchases", 4000)'), "restore checks getAllPurchases first");
+assert(read("source/utils/rokuPay.bs").includes('rokuPayWait(store, "purchases", "getAllPurchases", 4000)'), "restore checks getAllPurchases");
+assert(!read("source/utils/rokuPay.bs").includes('"getPurchases"'), "restore does not fall back to getPurchases");
+assert(read("source/utils/betterfinTrial.bs").includes("A timed-out or failed store query does not unlock from the cached flag."), "a failed store query does not silently unlock from cache");
 assert(read("source/utils/rokuPay.bs").includes("item.cost"), "the catalog price comes from the store cost");
 assert(!trialSource.includes("rokuPayValidateOnServer"), "a purchase does not wait on server validation");
 assert(trialSource.includes("const TRIAL_DAYS = 14"), "trial access uses a 14-day window");

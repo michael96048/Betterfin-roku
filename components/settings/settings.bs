@@ -558,7 +558,7 @@ sub handleSettingsAction(settingName as string)
     if isStringEqual(settingName, "trialStatus")
         buttons = [tr("OK")]
         if not betterfinTrial.isLocallyUnlocked()
-            buttons = [tr("Buy"), tr("Restore purchases"), tr("OK")]
+            buttons = [tr("Buy ($2.99 one-time)"), tr("Restore my purchase"), tr("OK")]
         end if
         m.global.sceneManager.callFunc("optionDialog", "trialStatus", tr("Free Trial / Unlock"), [betterfinTrial.statusLabel()], buttons, { id: "trial" })
         return

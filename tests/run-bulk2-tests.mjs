@@ -497,9 +497,9 @@ assert(!seriesDetailsSource.includes("watchState."), "Series details route watch
 
 assert(read("manifest").includes("major_version=1"), "manifest major version is 1");
 assert(read("manifest").includes("minor_version=0"), "manifest minor version is 0");
-assert(read("manifest").includes("build_version=2"), "manifest build version is 2");
-assert(read("source/utils/globals.bs").includes('return "1.0.2"'), "About screen displays 1.0.2");
-assert(!read("source/utils/globals.bs").includes("1.0.2 ("), "About screen does not add a separate build counter");
+assert(read("manifest").includes("build_version=3"), "manifest build version is 3");
+assert(read("source/utils/globals.bs").includes('return "1.0.3"'), "About screen displays 1.0.3");
+assert(!read("source/utils/globals.bs").includes("1.0.3 ("), "About screen does not add a separate build counter");
 assert(!read("source/utils/globals.bs").includes("beta"), "About screen no longer shows a beta version");
 assert(read("settings/settings.json").includes(`"settingName": "playback.autoQuality",
             "type": "bool",
@@ -937,7 +937,7 @@ function imdbParentalGuideUrl(imdbId) {
 assert(imdbParentalGuideUrl("tt1234567") === "https://www.imdb.com/title/tt1234567/parentalguide", "Parents Guide builds the IMDb parentalguide URL");
 assert(read("source/utils/parentsGuide.bs").includes("https://www.imdb.com/title/"), "Parents Guide QR uses the full IMDb parentalguide address");
 assert(read("source/utils/parentsGuide.bs").includes("imdbParentalGuideShortUrl"), "Parents Guide shows the short IMDb address under the QR code");
-assert(read("source/utils/betterfinTrial.bs").includes('appVersion: "1.0.2"'), "trial status reports 1.0.2");
+assert(read("source/utils/betterfinTrial.bs").includes('appVersion: "1.0.3"'), "trial status reports 1.0.3");
 assert(read("source/utils/betterfinTrial.bs").includes("const TRIAL_DAYS = 14"), "the free trial lasts 14 days");
 assert(read("source/utils/betterfinTrial.bs").includes("function earliestTrialStart("), "trial checks merge the earliest local and server start");
 assert(!read("source/utils/betterfinTrial.bs").includes("channelClientId: betterfinChannelClientId()"), "the trial check does not send the raw channel client id");
@@ -1035,9 +1035,15 @@ assert(read("components/settings/FeedbackScreen.bs").includes("voiceEnabled = tr
 assert(read("PRIVACY.md").includes("hash of the Roku channel client id"), "PRIVACY.md documents the hashed trial id");
 assert(read("PRIVACY.md").includes("trial start date"), "PRIVACY.md says the service stores the trial start date");
 assert(!read("source/utils/rokuPay.bs").includes("/v1/roku/validate"), "unlock does not require a server purchase validation call");
-assert(!read("components/trial/UnlockScreen.bs").includes("$"), "the unlock screen does not hardcode a price");
+assert(read("components/trial/UnlockScreen.bs").includes('tr("Buy ($2.99 one-time)")'), "the Buy button names the one-time price");
+assert(read("components/trial/UnlockScreen.bs").includes("rokuPayCatalogPrice()"), "the unlock screen still reads the catalog price");
 assert(read("components/trial/UnlockScreen.bs").includes("rokuPayCatalogPrice()"), "the unlock screen shows the catalog price");
-assert(read("components/trial/UnlockScreen.bs").includes('m.buttons.buttons = [tr("Buy"), tr("Restore purchases")]'), "the unlock screen uses the ButtonGroup buttons field");
+assert(read("components/trial/UnlockScreen.bs").includes('m.buttons.buttons = [tr("Buy ($2.99 one-time)"), tr("Restore my purchase")]'), "the unlock screen uses the ButtonGroup buttons field");
+assert(read("components/trial/UnlockScreen.xml").includes("Already bought Betterfin? Restore it free on any Roku signed in to the same Roku account."), "the lock screen explains restore");
+assert(read("components/trial/UnlockScreen.bs").includes("Purchase restored - Betterfin is unlocked"), "restore success shows a confirmation");
+assert(read("components/trial/UnlockScreen.bs").includes("No purchase found on this Roku account"), "restore reports when no purchase is found");
+assert(read("components/settings/settings.bs").includes('tr("Restore my purchase")'), "Settings offers Restore my purchase");
+assert(read("source/utils/betterfinTrial.bs").includes("betterfin_lifetime restored from getAllPurchases"), "launch restore logs a silent unlock");
 assert(!read("components/trial/UnlockScreen.bs").includes("m.buttons.content"), "the unlock screen does not set ButtonGroup content");
 assert(read("manifest").includes("betterfinDevHooks=true"), "the sideload manifest enables the dev trial hooks");
 assert(read("source/utils/betterfinTrial.bs").includes("#if betterfinDevHooks"), "dev trial hooks are compiled only when the dev flag is on");
@@ -1250,12 +1256,12 @@ const playedUpgrade = applyFetchedMovies(
   [{ Id: "cam-1", Type: "Movie", Path: "/movies/Upgraded/Upgraded.1080p.mkv", UserData: { Played: true, LastPlayedDate: "2026-02-01" } }]
 );
 assert(playedUpgrade.pinned.length === 0 && playedUpgrade.remaining.length === 0, "a newly played upgraded movie is removed from the watch list");
-assert(read("README.md").includes("1.0.2"), "README displays 1.0.2");
+assert(read("README.md").includes("1.0.3"), "README displays 1.0.3");
 assert(read("README.md").includes("14-day free trial"), "README describes the 14-day trial");
-assert(read("package.json").includes('"version": "1.0.2"'), "package version is 1.0.2");
-assert(read("CHANGELOG.md").includes("## 1.0.2"), "CHANGELOG includes 1.0.2");
+assert(read("package.json").includes('"version": "1.0.3"'), "package version is 1.0.3");
+assert(read("CHANGELOG.md").includes("## 1.0.3"), "CHANGELOG includes 1.0.3");
 assert(read("source/static/whatsNew/1.0.0.json").includes("14 days"), "What's New describes the 14-day trial");
-assert(read("settings/settings.json").includes("See your free trial status or unlock Betterfin."), "trial settings describe the trial and unlock");
+assert(read("settings/settings.json").includes("restore a purchase on this Roku account"), "trial settings describe the trial, unlock, and restore");
 assert(!read("settings/settings.json").includes("redeem a single-use unlock code"), "trial settings no longer mention unlock codes");
 assert(read("components/ItemGrid/LoadVideoContentTask.bs").includes('intent = "beginning"') || read("source/utils/playbackStart.bs").includes('intent = "beginning"'), "playback start honors an explicit start-from-beginning request");
 assert(read("components/ItemGrid/LoadVideoContentTask.bs").includes("[bf-start]"), "playback start prints the chosen start position");

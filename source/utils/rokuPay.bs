@@ -101,9 +101,6 @@ function rokuPayRestore() as object
     if not isValid(store) then return result
 
     purchases = rokuPayWait(store, "purchases", "getAllPurchases", 4000)
-    if not isValid(purchases) or purchases.status <> 1
-        purchases = rokuPayWait(store, "purchases", "getPurchases", 4000)
-    end if
     if not isValid(purchases) then return result
 
     result.checked = purchases.status = 1
