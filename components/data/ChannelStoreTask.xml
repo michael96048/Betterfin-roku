@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="ChannelStoreTask" extends="Task">
+  <interface>
+    <field id="request" type="string" value="" />
+    <field id="result" type="assocarray" />
+    <field id="done" type="boolean" alwaysNotify="true" />
+  </interface>
+</component>

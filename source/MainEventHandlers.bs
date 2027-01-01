@@ -2018,6 +2018,7 @@ sub onDataReturnedEvent(msg)
     if isStringEqual(selectedPopupID, "trialStatus")
         if isStringEqual(selectedPopupButton, tr("Buy ($2.99 one-time)")) or isStringEqual(selectedPopupButton, tr("Restore my purchase"))
             group = CreateObject("roSGNode", "UnlockScreen")
+            group.exitOnBack = false
             m.global.sceneManager.callFunc("pushScene", group)
         end if
         return

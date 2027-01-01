@@ -2,6 +2,7 @@
 <component name="UnlockScreen" extends="JFScreen">
   <interface>
     <field id="unlocked" type="boolean" value="false" alwaysNotify="true" />
+    <field id="exitOnBack" type="boolean" value="true" />
   </interface>
   <children>
     <Rectangle width="1920" height="1080" color="0x070B14FF" />

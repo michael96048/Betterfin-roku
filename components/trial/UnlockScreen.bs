@@ -9,18 +9,86 @@ sub init()
     m.top.signalBeacon("AppDialogInitiate")
     m.price = m.top.findNode("price")
     m.status = m.top.findNode("status")
+    m.subtitle = m.top.findNode("subtitle")
     m.buttons = m.top.findNode("buttons")
     m.busy = false
+    m.storeTask = invalid
+
+    if betterfinTrial.localDaysRemaining() > 0
+        m.subtitle.text = betterfinTrial.statusLabel()
+    else
+        m.subtitle.text = tr("Your free trial has ended.")
+    end if
 
     m.buttons.buttons = [tr("Buy ($2.99 one-time)"), tr("Restore my purchase")]
     m.buttons.observeField("buttonSelected", "onUnlockButton")
     m.buttons.setFocus(true)
+    startStoreRequest("catalog")
+end sub
 
-    price = rokuPayCatalogPrice()
-    if price <> ""
-        m.price.text = price
-    else
-        m.price.text = ""
+sub startStoreRequest(request as string)
+    m.storeTask = CreateObject("roSGNode", "ChannelStoreTask")
+    m.storeTask.observeField("done", "onStoreTaskDone")
+    m.storeTask.request = request
+    m.storeTask.control = "RUN"
+end sub
+
+sub onStoreTaskDone()
+    if not isValid(m.storeTask) or m.storeTask.done <> true then return
+    result = m.storeTask.result
+    request = m.storeTask.request
+    m.busy = false
+    if not isValid(result)
+        m.status.text = tr("Purchases are not available right now. Try again later.")
+        m.buttons.setFocus(true)
+        return
+    end if
+
+    if request = "catalog"
+        if isValidAndNotEmpty(result.price)
+            m.price.text = result.price
+        else
+            m.price.text = ""
+        end if
+        return
+    end if
+
+    if request = "purchases"
+        if result.owned = true and betterfinTrial.confirmPurchase(result.purchaseId ?? "")
+            showRestoreConfirmation()
+            return
+        end if
+        if result.checked <> true
+            m.status.text = tr("Purchases could not be checked. Try again.")
+            m.buttons.setFocus(true)
+            return
+        end if
+        m.status.text = tr("No purchase found on this Roku account")
+        m.buttons.setFocus(true)
+        return
+    end if
+
+    if request = "order"
+        if result.cancelled = true
+            m.status.text = tr("Purchase cancelled.")
+            m.buttons.setFocus(true)
+            return
+        end if
+        if result.ok <> true
+            message = result.message ?? ""
+            if message = "" then message = tr("Purchases are not available right now. Try again later.")
+            m.status.text = message
+            m.buttons.setFocus(true)
+            return
+        end if
+        if betterfinTrial.confirmPurchase(result.purchaseId ?? "")
+            m.status.text = tr("Betterfin is unlocked on this Roku account.")
+            m.top.signalBeacon("AppDialogComplete")
+            m.top.unlocked = true
+            return
+        end if
+        m.status.text = tr("The purchase could not be confirmed. Try Restore my purchase.")
+        m.buttons.setFocus(true)
     end if
 end sub
 
@@ -43,45 +111,14 @@ sub buyUnlock()
 #end if
     m.busy = true
     m.status.text = tr("Waiting for the purchase to finish...")
-    result = rokuPayBuy()
-    m.busy = false
-    if result.cancelled
-        m.status.text = tr("Purchase cancelled.")
-        m.buttons.setFocus(true)
-        return
-    end if
-    if not result.ok
-        m.status.text = result.message
-        m.buttons.setFocus(true)
-        return
-    end if
-    if betterfinTrial.confirmPurchase(result.purchaseId)
-        m.status.text = tr("Betterfin is unlocked on this Roku account.")
-        m.top.signalBeacon("AppDialogComplete")
-        m.top.unlocked = true
-        return
-    end if
-    m.status.text = tr("The purchase could not be confirmed. Try Restore my purchase.")
-    m.buttons.setFocus(true)
+    startStoreRequest("order")
 end sub
 
 sub restoreUnlock()
     if m.busy then return
     m.busy = true
     m.status.text = tr("Checking purchases...")
-    restored = rokuPayRestore()
-    m.busy = false
-    if restored.owned and betterfinTrial.confirmPurchase(restored.purchaseId)
-        showRestoreConfirmation()
-        return
-    end if
-    if not restored.checked
-        m.status.text = tr("Purchases could not be checked. Try again.")
-        m.buttons.setFocus(true)
-        return
-    end if
-    m.status.text = tr("No purchase found on this Roku account")
-    m.buttons.setFocus(true)
+    startStoreRequest("purchases")
 end sub
 
 sub showRestoreConfirmation()
@@ -132,8 +169,10 @@ function onKeyEvent(key as string, press as boolean) as boolean
     if not press then return false
 
     if key = KeyCode.BACK
-        m.top.backPressed = true
-        m.top.signalBeacon("AppDialogComplete")
+        if m.top.exitOnBack
+            m.top.backPressed = true
+            m.top.signalBeacon("AppDialogComplete")
+        end if
         m.global.sceneManager.callFunc("popScene")
         return true
     end if

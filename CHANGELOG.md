@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.4
+
+- Store requests run off the render thread. A missing catalog item shows a clear message and does not start a purchase.
+- Opening Unlock from Settings during the trial shows the days remaining, and Back returns to Settings.
+- About shows the last store status, including catalog count and the last response code.
+
 ## 1.0.3
 
 - Launch checks the Roku account for betterfin_lifetime and unlocks without showing the lock screen when the purchase is already owned.

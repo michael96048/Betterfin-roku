@@ -53,7 +53,7 @@ const unlock = readFileSync(join(root, "components/trial/UnlockScreen.bs"), "utf
 assert(unlock.includes('m.buttons.buttons = [tr("Buy ($2.99 one-time)"), tr("Restore my purchase")]'), "unlock screen sets the ButtonGroup buttons array");
 assert(!unlock.includes("m.buttons.content"), "unlock screen does not set the nonexistent ButtonGroup content field");
 assert(unlock.includes('observeField("buttonSelected", "onUnlockButton")'), "unlock screen handles ButtonGroup buttonSelected");
-assert(unlock.includes("rokuPayCatalogPrice()"), "unlock screen reads the catalog price after the buttons are created");
+assert(unlock.includes('startStoreRequest("catalog")'), "unlock screen reads the catalog price after the buttons are created");
 assert(problems.length === 0, problems.join("; ") || "component scripts do not set content on ButtonGroup nodes");
 
 const trialFiles = [

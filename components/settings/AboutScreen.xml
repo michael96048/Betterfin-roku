@@ -4,7 +4,8 @@
     <Rectangle width="1920" height="1080" color="0x101010FF" />
     <Label id="title" text="About Betterfin" translation="[120, 70]" width="1000" height="60" font="font:LargeBoldSystemFont" />
     <Label id="version" text="" translation="[120, 150]" width="1000" height="40" font="font:MediumSystemFont" />
-    <Label id="blurb" text="Betterfin is an independent client for a media server you configure. It is not affiliated with Jellyfin. Source code is available under GPL-2.0." translation="[120, 210]" width="1000" height="140" wrap="true" font="font:SmallSystemFont" />
+    <Label id="blurb" text="Betterfin is an independent client for a media server you configure. It is not affiliated with Jellyfin. Source code is available under GPL-2.0." translation="[120, 200]" width="1000" height="100" wrap="true" font="font:SmallSystemFont" />
+    <Label id="storeStatus" text="" translation="[120, 310]" width="1680" height="70" wrap="true" font="font:SmallSystemFont" />
     <Group id="privacyPanel" translation="[120, 400]">
       <Label text="Privacy" translation="[0, 0]" width="360" height="36" font="font:SmallBoldSystemFont" />
       <Rectangle translation="[0, 48]" width="300" height="300" color="0xFFFFFFFF" />
