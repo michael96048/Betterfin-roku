@@ -96,7 +96,11 @@ assert(trialSource.includes('const KEY_PURCHASED = "betterfin.purchased"'), "Rok
 assert(trialSource.includes("migrateLegacyUnlock()"), "the first 0.9.4 run migrates the old unlock flag");
 assert(trialSource.includes("clearPurchased()"), "a missing purchase clears the purchase flag");
 assert(!trialSource.includes("clearUnlocked()"), "a Roku Pay check never clears the legacy unlock");
-assert(trialSource.includes("betterfin_lifetime is not in the catalog for this channel"), "a missing catalog product is logged");
+assert(trialSource.includes("betterfin_lifetime is missing from the Roku catalog"), "a missing catalog product is logged");
+assert(trialSource.includes("registry_delete(trialKey(), \"Jellyfin\")"), "reset clears the local trial date");
+assert(read("source/utils/rokuPay.bs").includes("betterfin.dev.fakeCatalog"), "the fake catalog hook is stored separately");
+assert(read("source/utils/rokuPay.bs").includes('result.price = "$2.99"'), "the fake catalog supplies the $2.99 price");
+assert(read("components/trial/UnlockScreen.bs").includes("Confirm fake purchase"), "Buy can confirm a dev-only fake purchase");
 assert(trialSource.includes("if not paywallAllowed() then return true"), "a channel without the product does not show the paywall");
 assert(trialSource.includes("trialActive = localTrialActive()"), "an unreachable backend uses only the local trial window");
 assert(trialSource.includes("body.trialStartedAt = startedMs * 1000&"), "the trial check sends the local start as a long millisecond timestamp");

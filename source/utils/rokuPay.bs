@@ -1,4 +1,40 @@
+import "pkg:/source/utils/config.bs"
 import "pkg:/source/utils/misc.bs"
+
+function rokuPayDevChannel() as boolean
+#if betterfinDevHooks
+    appInfo = CreateObject("roAppInfo")
+    return isValid(appInfo) and appInfo.IsDev() = true
+#end if
+    return false
+end function
+
+function rokuPayFakeCatalogEnabled() as boolean
+#if betterfinDevHooks
+    if not rokuPayDevChannel() then return false
+    return get_setting("betterfin.dev.fakeCatalog", "false") = "true"
+#end if
+    return false
+end function
+
+function rokuPayFakePurchaseOwned() as boolean
+#if betterfinDevHooks
+    if not rokuPayDevChannel() then return false
+    return get_setting("betterfin.dev.fakePurchase", "false") = "true"
+#end if
+    return false
+end function
+
+sub rokuPaySetFakePurchase(owned as boolean)
+#if betterfinDevHooks
+    if not rokuPayDevChannel() then return
+    if owned
+        set_setting("betterfin.dev.fakePurchase", "true")
+    else
+        set_setting("betterfin.dev.fakePurchase", "false")
+    end if
+#end if
+end sub
 
 const BETTERFIN_LIFETIME_PRODUCT = "betterfin_lifetime"
 
@@ -53,6 +89,14 @@ end function
 
 function rokuPayRestore() as object
     result = { owned: false, purchaseId: "", checked: false }
+#if betterfinDevHooks
+    if rokuPayFakeCatalogEnabled() or rokuPayFakePurchaseOwned()
+        result.checked = true
+        result.owned = rokuPayFakePurchaseOwned()
+        if result.owned then result.purchaseId = "dev-fake-purchase"
+        return result
+    end if
+#end if
     store = rokuPayStore()
     if not isValid(store) then return result
 
@@ -70,6 +114,15 @@ end function
 
 function rokuPayCatalogCheck() as object
     result = { checked: false, productAvailable: false, price: "" }
+#if betterfinDevHooks
+    if rokuPayFakeCatalogEnabled()
+        result.checked = true
+        result.productAvailable = true
+        result.price = "$2.99"
+        print "[bf-dev] fake catalog betterfin_lifetime $2.99"
+        return result
+    end if
+#end if
     store = rokuPayStore()
     if not isValid(store) then return result
     catalog = rokuPayWait(store, "catalog", "getCatalog", 4000)
@@ -92,6 +145,12 @@ end function
 
 function rokuPayBuy() as object
     result = { ok: false, cancelled: false, purchaseId: "", message: "" }
+#if betterfinDevHooks
+    if rokuPayFakeCatalogEnabled()
+        result.message = "Use the fake purchase dialog on this sideload build."
+        return result
+    end if
+#end if
     existing = rokuPayRestore()
     if existing.owned
         result.ok = true

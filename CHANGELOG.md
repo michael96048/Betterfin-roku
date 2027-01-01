@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.2
+
+- A sideload build can show a fake unlock catalog so an expired trial reaches the lock screen. A missing real store product still leaves the app open.
+
 ## 1.0.1
 
 - The unlock screen shows Buy and Restore purchases, and the price comes from the Roku catalog.

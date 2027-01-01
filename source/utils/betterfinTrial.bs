@@ -108,7 +108,7 @@ namespace betterfinTrial
         body = {
             deviceHash: betterfinDeviceHash(),
             platform: "roku",
-            appVersion: "1.0.1"
+            appVersion: "1.0.2"
         }
         localStart = savedTrialStartSeconds()
         if localStart > 0
@@ -170,7 +170,7 @@ namespace betterfinTrial
     function paywallAllowed() as boolean
         catalog = rokuPayCatalogCheck()
         if catalog.checked and not catalog.productAvailable
-            print "betterfin_lifetime is not in the catalog for this channel"
+            print "Paywall skipped: betterfin_lifetime is missing from the Roku catalog. Access stays open because the store product is not configured."
             return false
         end if
         return true
@@ -184,7 +184,13 @@ namespace betterfinTrial
 
         if isValidAndNotEmpty(args.betterfinTrialHooks) and LCase(args.betterfinTrialHooks) = "reset"
             set_setting("betterfin.dev.trialOffline", "false")
-            print "[bf-dev] trial hooks reset"
+            set_setting("betterfin.dev.fakeCatalog", "false")
+            if get_setting("betterfin.dev.fakePurchase", "false") = "true"
+                set_setting(KEY_PURCHASED, "false")
+            end if
+            set_setting("betterfin.dev.fakePurchase", "false")
+            registry_delete(trialKey(), "Jellyfin")
+            print "[bf-dev] trial hooks reset, including the local trial date"
         end if
 
         if isValidAndNotEmpty(args.betterfinClearLocalTrial)
@@ -198,6 +204,27 @@ namespace betterfinTrial
                 started = CreateObject("roDateTime").AsSeconds() - (daysAgo * 86400)
                 saveTrialStartSeconds(started)
                 print "[bf-dev] local trial start set "; daysAgo; " days ago"
+            end if
+        end if
+
+        if isValidAndNotEmpty(args.betterfinFakeCatalog)
+            fakeCatalog = LCase(args.betterfinFakeCatalog)
+            if fakeCatalog = "1" or fakeCatalog = "true"
+                set_setting("betterfin.dev.fakeCatalog", "true")
+                print "[bf-dev] fake catalog enabled"
+            else
+                set_setting("betterfin.dev.fakeCatalog", "false")
+            end if
+        end if
+
+        if isValidAndNotEmpty(args.betterfinFakePurchase)
+            fakePurchase = LCase(args.betterfinFakePurchase)
+            if fakePurchase = "1" or fakePurchase = "true"
+                set_setting("betterfin.dev.fakePurchase", "true")
+                set_setting("betterfin.dev.fakeCatalog", "true")
+                print "[bf-dev] fake purchase enabled"
+            else
+                set_setting("betterfin.dev.fakePurchase", "false")
             end if
         end if
 

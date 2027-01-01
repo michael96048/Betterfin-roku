@@ -35,6 +35,12 @@ end sub
 
 sub buyUnlock()
     if m.busy then return
+#if betterfinDevHooks
+    if rokuPayFakeCatalogEnabled()
+        showFakePurchaseDialog()
+        return
+    end if
+#end if
     m.busy = true
     m.status.text = tr("Waiting for the purchase to finish...")
     result = rokuPayBuy()
@@ -79,6 +85,35 @@ sub restoreUnlock()
     m.status.text = tr("No unlock purchase was found for this Roku account.")
     m.buttons.setFocus(true)
 end sub
+
+#if betterfinDevHooks
+sub showFakePurchaseDialog()
+    dialog = CreateObject("roSGNode", "StandardMessageDialog")
+    dialog.title = "Fake purchase"
+    dialog.message = ["Dev only. This does not call Roku Pay."]
+    dialog.buttons = ["Confirm fake purchase", "Cancel"]
+    dialog.observeField("buttonSelected", "onFakePurchaseSelected")
+    m.fakeDialog = dialog
+    m.top.getScene().dialog = dialog
+end sub
+
+sub onFakePurchaseSelected()
+    selected = -1
+    if isValid(m.fakeDialog) then selected = m.fakeDialog.buttonSelected
+    if isValid(m.fakeDialog) then m.fakeDialog.close = true
+    m.fakeDialog = invalid
+    if selected = 0
+        rokuPaySetFakePurchase(true)
+        betterfinTrial.confirmPurchase("dev-fake-purchase")
+        m.status.text = tr("Betterfin is unlocked on this Roku account.")
+        m.top.signalBeacon("AppDialogComplete")
+        m.top.unlocked = true
+        return
+    end if
+    m.status.text = "Fake purchase cancelled."
+    m.buttons.setFocus(true)
+end sub
+#end if
 
 function onKeyEvent(key as string, press as boolean) as boolean
     if not press then return false
