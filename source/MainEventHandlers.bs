@@ -19,6 +19,7 @@ import "pkg:/source/utils/searchIndex.bs"
 import "pkg:/source/utils/showShuffleWatch.bs"
 import "pkg:/source/utils/shuffleResume.bs"
 import "pkg:/source/utils/playbackStart.bs"
+import "pkg:/source/utils/playlistWatch.bs"
 import "pkg:/source/utils/profilePictures.bs"
 
 sub onQuickPlayEvent(msg)
@@ -53,7 +54,16 @@ sub onQuickPlayEvent(msg)
     startLoadingSpinner()
     m.global.queueManager.callFunc("clear") ' empty queue/playlist
     m.global.queueManager.callFunc("resetShuffle") ' turn shuffle off
+    if playlistWatch.isContinueCard(itemNode)
+        if not playlistWatch.resume()
+            stopLoadingSpinner()
+            message_dialog(tr("Unable to resume this playlist"))
+        end if
+        return
+    end if
+
     if not isStringEqual(selectedItemType, ItemType.PLAYLIST)
+        playlistWatch.endPlaybackSession()
         showShuffleWatch.noteNormalPlayback(chainLookupReturn(itemNode, "id", ""), chainLookupReturn(itemNode, "json.SeriesId", ""))
     end if
 
@@ -133,6 +143,9 @@ sub onQuickPlayEvent(msg)
 
     if isStringEqual(selectedItemType, ItemType.PLAYLIST)
         quickplay.playlist(itemNode)
+        playlistName = chainLookupReturn(itemNode, "name", "")
+        if playlistName = "" then playlistName = chainLookupReturn(itemNode, "json.name", "")
+        playlistWatch.beginSession(itemNode.id, playlistName)
         m.global.queueManager.callFunc("playQueue")
         return
     end if
@@ -932,6 +945,11 @@ sub onSelectedItemEvent(msg)
             CreateAlbumView(selectedItem.json)
         else if selectedItemType = "musicvideo"
             CreateMovieDetailsGroup(selectedItem)
+        else if playlistWatch.isContinueCard(selectedItem)
+            if not playlistWatch.resume()
+                stopLoadingSpinner()
+                message_dialog(tr("Unable to resume this playlist"))
+            end if
         else if selectedItemType = "playlist"
             CreatePlaylistView(selectedItem.json)
         else if selectedItemType = "audio"
@@ -1359,6 +1377,10 @@ sub onPlaylistItemSelectedEvent(msg)
     startLoadingSpinner()
     playableItems = getPlayablePlaylistChildren(screenContent.listData)
     playableIndex = getPlayablePlaylistIndex(screenContent.listData, selectedIndex)
+    playlistId = chainLookupReturn(screenContent, "pageContent.id", "")
+    playlistName = chainLookupReturn(screenContent, "pageContent.title", "")
+    if playlistName = "" then playlistName = chainLookupReturn(screenContent, "pageContent.name", "")
+    playlistWatch.beginSession(playlistId, playlistName)
     MainAction.playItem(playableItems, { method: "set", resetShuffle: true, showAudioPlayerView: true, position: playableIndex })
 end sub
 
@@ -1479,6 +1501,11 @@ sub onItemSelectedEvent(msg)
         CreateArtistView(node.json)
     else if isStringEqual(node.type, ItemType.MUSICALBUM)
         CreateAlbumView(node.json)
+    else if playlistWatch.isContinueCard(node)
+        if not playlistWatch.resume()
+            stopLoadingSpinner()
+            message_dialog(tr("Unable to resume this playlist"))
+        end if
     else if isStringEqual(node.type, ItemType.PLAYLIST)
         CreatePlaylistView(node.json)
     else if isStringEqual(node.type, ItemType.MUSICVIDEO)
@@ -2815,6 +2842,7 @@ sub promptRemoveFromContinueWatching(itemID as string, params as object)
         SeriesId: chainLookupReturn(params, "SeriesId", ""),
         kind: "continue",
         resumeTicks: chainLookupReturn(params, "resumeTicks", 1),
+        ContinuePlaylist: chainLookupReturn(params, "ContinuePlaylist", false),
         returnHome: returnHome
     })
 end sub
@@ -2840,6 +2868,14 @@ sub processConfirmWatchRemove(selectedPopupButton as string, itemID as string, p
     homeRows = findHomeRowsNode()
     if isValid(homeRows)
         homeRows.callFunc("removeContinueWatchingItem", itemID)
+    end if
+
+    if chainLookupReturn(params, "ContinuePlaylist", false) = true
+        playlistWatch.clear()
+        if chainLookupReturn(params, "returnHome", false)
+            m.global.sceneManager.callFunc("popToHome")
+        end if
+        return
     end if
 
     removed = false

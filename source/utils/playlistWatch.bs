@@ -1,0 +1,387 @@
+' Remembers the playlist a user is watching so Continue Watching can resume it.
+import "pkg:/source/api/sdk.bs"
+import "pkg:/source/utils/config.bs"
+import "pkg:/source/utils/misc.bs"
+import "pkg:/source/utils/playbackStart.bs"
+import "pkg:/source/utils/playlistArt.bs"
+import "pkg:/source/utils/showPlaylists.bs"
+import "pkg:/source/utils/showShuffleWatch.bs"
+
+namespace playlistWatch
+    const REGISTRY_KEY = "betterfin.playlistWatch"
+
+    function emptyState() as object
+        return {}
+    end function
+
+    function loadState() as object
+        raw = get_user_setting(REGISTRY_KEY)
+        if isValidAndNotEmpty(raw)
+            parsed = ParseJson(raw)
+            if type(parsed) = "roAssociativeArray" or type(parsed) = "AssociativeArray"
+                return parsed
+            end if
+        end if
+        return emptyState()
+    end function
+
+    sub saveState(state as object)
+        set_user_setting(REGISTRY_KEY, FormatJson(state))
+    end sub
+
+    sub clear()
+        unset_user_setting(REGISTRY_KEY)
+        if isValid(m.global)
+            m.global.playlistPlaybackId = ""
+            m.global.playlistPlaybackName = ""
+        end if
+    end sub
+
+    function active() as object
+        state = loadState()
+        playlistId = state.LookupCI("playlistId")
+        itemId = state.LookupCI("currentItemId")
+        if not isValidAndNotEmpty(playlistId) or not isValidAndNotEmpty(itemId) then return invalid
+        return state
+    end function
+
+    function isContinueCard(item as object) as boolean
+        if not isValid(item) then return false
+        if item.LookupCI("ContinuePlaylist") = true then return true
+        return chainLookupReturn(item, "json.ContinuePlaylist", false) = true
+    end function
+
+    function representedItemId() as string
+        state = active()
+        if not isValid(state) then return ""
+        itemId = state.LookupCI("currentItemId")
+        if isValidAndNotEmpty(itemId) then return itemId
+        return ""
+    end function
+
+    sub beginSession(playlistId as string, playlistName as string)
+        if not isValid(m.global) then return
+        if showShuffleWatch.isActive()
+            m.global.playlistPlaybackId = ""
+            m.global.playlistPlaybackName = ""
+            return
+        end if
+        m.global.playlistPlaybackId = playlistId ?? ""
+        m.global.playlistPlaybackName = playlistName ?? ""
+    end sub
+
+    sub endPlaybackSession()
+        if not isValid(m.global) then return
+        m.global.playlistPlaybackId = ""
+        m.global.playlistPlaybackName = ""
+    end sub
+
+    function itemField(item as object, key as string) as string
+        if not isValid(item) then return ""
+        value = item.LookupCI(key)
+        if isValidAndNotEmpty(value) then return value
+        nested = chainLookupReturn(item, "json." + key, "")
+        if isValidAndNotEmpty(nested) then return nested
+        return ""
+    end function
+
+    function itemId(item as object) as string
+        found = itemField(item, "id")
+        if found <> "" then return found
+        return itemField(item, "Id")
+    end function
+
+    function itemTitle(item as object) as string
+        found = itemField(item, "title")
+        if found <> "" then return found
+        found = itemField(item, "name")
+        if found <> "" then return found
+        return itemField(item, "Name")
+    end function
+
+    function itemSeriesName(item as object) as string
+        found = itemField(item, "seriesName")
+        if found <> "" then return found
+        return itemField(item, "SeriesName")
+    end function
+
+    function isVideoItem(item as object) as boolean
+        itemType = LCase(itemField(item, "type"))
+        if itemType = "" then itemType = LCase(itemField(item, "Type"))
+        return itemType = "episode" or itemType = "movie" or itemType = "video" or itemType = "musicvideo" or itemType = "recording"
+    end function
+
+    function queueItems() as object
+        items = []
+        if not isValid(m.global) or not isValid(m.global.queueManager) then return items
+        count = m.global.queueManager.callFunc("getCount")
+        if not isValid(count) or count <= 0 then return items
+        for i = 0 to count - 1
+            item = m.global.queueManager.callFunc("getItemByIndex", i)
+            if isValid(item) then items.push(item)
+        end for
+        return items
+    end function
+
+    function posterUrlsFor(items as object, playlistId as string) as object
+        cache = playlistArt.cached(playlistId)
+        if isValid(cache) and isValid(cache.posters) and cache.posters.count() > 0
+            return cache.posters
+        end if
+
+        artIds = []
+        for each item in items
+            artSource = item
+            if isChainValid(item, "json") then artSource = item.json
+            artId = playlistArt.artId(artSource)
+            if artId = "" then continue for
+            already = false
+            for each existing in artIds
+                if isStringEqual(existing, artId)
+                    already = true
+                    exit for
+                end if
+            end for
+            if already then continue for
+            artIds.push(artId)
+            if artIds.count() >= 4 then exit for
+        end for
+        if artIds.count() > 0 then playlistArt.store(playlistId, artIds)
+        return playlistArt.urlsFor(artIds, false)
+    end function
+
+    sub noteCurrentItem()
+        if showShuffleWatch.isActive() then return
+        playlistId = chainLookupReturn(m.global, "playlistPlaybackId", "")
+        if not isValidAndNotEmpty(playlistId) then return
+
+        items = queueItems()
+        if items.count() = 0 then return
+        position = m.global.queueManager.callFunc("getPosition")
+        if not isValid(position) or position < 0 or position >= items.count() then return
+
+        current = items[position]
+        if not isVideoItem(current) then return
+
+        previous = loadState()
+        samePlaylist = isStringEqual(previous.LookupCI("playlistId") ?? "", playlistId)
+        currentId = itemId(current)
+        if samePlaylist and isValid(previous.LookupCI("queueIds"))
+            inQueue = false
+            for each queuedId in previous.queueIds
+                if isStringEqual(queuedId, currentId)
+                    inQueue = true
+                    exit for
+                end if
+            end for
+            if not inQueue then return
+        end if
+
+        positionSeconds = 0
+        durationSeconds = 0
+        if samePlaylist and isStringEqual(previous.LookupCI("currentItemId") ?? "", currentId)
+            positionSeconds = previous.LookupCI("positionSeconds") ?? 0
+            durationSeconds = previous.LookupCI("durationSeconds") ?? 0
+        end if
+
+        queueIds = []
+        for each queued in items
+            queuedId = itemId(queued)
+            if queuedId <> "" then queueIds.push(queuedId)
+        end for
+
+        playlistName = chainLookupReturn(m.global, "playlistPlaybackName", "")
+        if playlistName = "" then playlistName = previous.LookupCI("playlistName") ?? ""
+        if playlistName = "" then playlistName = "Playlist"
+
+        posters = posterUrlsFor(items, playlistId)
+        if posters.count() = 0 and isValid(previous.LookupCI("posterUrls"))
+            posters = previous.posterUrls
+        end if
+
+        saveState({
+            playlistId: playlistId,
+            playlistName: playlistName,
+            currentItemId: currentId,
+            currentItemIndex: position,
+            totalItems: items.count(),
+            positionSeconds: positionSeconds,
+            durationSeconds: durationSeconds,
+            itemTitle: itemTitle(current),
+            seriesName: itemSeriesName(current),
+            posterUrls: posters,
+            queueIds: queueIds
+        })
+    end sub
+
+    sub noteProgress(positionSeconds as dynamic, durationSeconds as dynamic, state as string)
+        if showShuffleWatch.isActive() then return
+        playlistId = chainLookupReturn(m.global, "playlistPlaybackId", "")
+        if not isValidAndNotEmpty(playlistId) then return
+
+        saved = active()
+        if not isValid(saved)
+            noteCurrentItem()
+            saved = active()
+        end if
+        if not isValid(saved) then return
+        if not isStringEqual(saved.LookupCI("playlistId") ?? "", playlistId) then return
+        currentId = chainLookupReturn(m.global.queueManager.callFunc("getCurrentItem"), "id", "")
+        if currentId = "" then currentId = chainLookupReturn(m.global.queueManager.callFunc("getCurrentItem"), "Id", "")
+        if currentId <> "" and not isStringEqual(saved.LookupCI("currentItemId") ?? "", currentId) then return
+
+        seconds = 0
+        if isValid(positionSeconds) and isNumber(positionSeconds) then seconds = Int(positionSeconds)
+        duration = saved.LookupCI("durationSeconds") ?? 0
+        if isValid(durationSeconds) and isNumber(durationSeconds) and durationSeconds > 0
+            duration = Int(durationSeconds)
+        end if
+
+        finishedItem = false
+        if duration > 0 and seconds > 0 and (seconds / duration) >= 0.9
+            finishedItem = true
+        end if
+        if isStringEqual(state, "finished") then finishedItem = true
+
+        index = saved.LookupCI("currentItemIndex") ?? 0
+        total = saved.LookupCI("totalItems") ?? 0
+        stopping = isStringEqual(state, "stop") or isStringEqual(state, "finished")
+        if stopping and finishedItem and total > 0 and index >= total - 1
+            clear()
+            return
+        end if
+
+        lastWritten = saved.LookupCI("positionSeconds") ?? 0
+        if not stopping and Abs(seconds - lastWritten) < 5 then return
+
+        saved.positionSeconds = seconds
+        saved.durationSeconds = duration
+        saveState(saved)
+    end sub
+
+    function subtitle(state as object) as string
+        index = state.LookupCI("currentItemIndex") ?? 0
+        total = state.LookupCI("totalItems") ?? 0
+        label = ""
+        if total > 0
+            label = "Item " + StrI(index + 1).trim() + " of " + StrI(total).trim()
+        end if
+        title = state.LookupCI("itemTitle") ?? ""
+        seriesName = state.LookupCI("seriesName") ?? ""
+        if isValidAndNotEmpty(seriesName) and isValidAndNotEmpty(title) and not isStringEqual(seriesName, title)
+            title = seriesName + " - " + title
+        end if
+        if label <> "" and isValidAndNotEmpty(title) then return label + "  " + title
+        if label <> "" then return label
+        return title
+    end function
+
+    function playedPercentage(state as object) as float
+        seconds = state.LookupCI("positionSeconds") ?? 0
+        duration = state.LookupCI("durationSeconds") ?? 0
+        if duration <= 0 or seconds <= 0 then return 0
+        percent = (seconds / duration) * 100
+        if percent > 100 then percent = 100
+        return percent
+    end function
+
+    function cardJson() as object
+        state = active()
+        if not isValid(state) then return invalid
+        percent = playedPercentage(state)
+        ticks = 0
+        seconds = state.LookupCI("positionSeconds") ?? 0
+        if seconds > 0 then ticks = seconds * 10000000
+        return {
+            Id: state.playlistId,
+            id: state.playlistId,
+            Name: state.LookupCI("playlistName") ?? "Playlist",
+            name: state.LookupCI("playlistName") ?? "Playlist",
+            Type: "Playlist",
+            type: "Playlist",
+            ContinuePlaylist: true,
+            CurrentItemId: state.LookupCI("currentItemId") ?? "",
+            CurrentItemIndex: state.LookupCI("currentItemIndex") ?? 0,
+            TotalItems: state.LookupCI("totalItems") ?? 0,
+            ItemTitle: state.LookupCI("itemTitle") ?? "",
+            SeriesName: state.LookupCI("seriesName") ?? "",
+            PosterUrls: state.LookupCI("posterUrls") ?? [],
+            ContinueSubtitle: subtitle(state),
+            UserData: {
+                Played: false,
+                PlaybackPositionTicks: ticks,
+                PlayedPercentage: percent
+            }
+        }
+    end function
+
+    function hideRepresented(items as object) as object
+        visible = []
+        if not isValid(items) then return visible
+        hiddenId = representedItemId()
+        for each item in items
+            if isContinueCard(item) then continue for
+            itemKey = item.LookupCI("Id")
+            if not isValidAndNotEmpty(itemKey) then itemKey = item.LookupCI("id")
+            if not isValidAndNotEmpty(itemKey) then itemKey = chainLookupReturn(item, "json.Id", "")
+            if hiddenId <> "" and isValidAndNotEmpty(itemKey) and isStringEqual(itemKey, hiddenId) then continue for
+            visible.push(item)
+        end for
+        return visible
+    end function
+
+    function applyToItems(items as object) as object
+        visible = hideRepresented(items)
+        card = cardJson()
+        if not isValid(card) then return visible
+        visible.unshift(card)
+        return visible
+    end function
+
+    function resume() as boolean
+        state = active()
+        if not isValid(state) then return false
+        playlistId = state.LookupCI("playlistId")
+        if not isValidAndNotEmpty(playlistId) then return false
+
+        data = api.playlists.GetItems(playlistId, {
+            userId: m.global.session.user.id,
+            limit: 2000,
+            Fields: "SeriesId"
+        })
+        if not isChainValid(data, "Items") then return false
+
+        playable = []
+        for each item in data.Items
+            if showPlaylists.isSeriesItem(item) then continue for
+            playable.push(item)
+        end for
+        if playable.count() = 0 then return false
+
+        startIndex = state.LookupCI("currentItemIndex") ?? 0
+        wantedId = state.LookupCI("currentItemId") ?? ""
+        if wantedId <> ""
+            for i = 0 to playable.count() - 1
+                if isStringEqual(playable[i].LookupCI("Id") ?? "", wantedId)
+                    startIndex = i
+                    exit for
+                end if
+            end for
+        end if
+        if startIndex < 0 or startIndex >= playable.count() then startIndex = 0
+
+        seconds = state.LookupCI("positionSeconds") ?? 0
+        if seconds > 0
+            playable[startIndex].startingPoint = seconds * 10000000
+            setPlaybackStartIntent(playable[startIndex], "resume")
+        end if
+
+        beginSession(playlistId, state.LookupCI("playlistName") ?? "")
+        m.global.queueManager.callFunc("clear")
+        m.global.queueManager.callFunc("resetShuffle")
+        m.global.queueManager.callFunc("set", playable)
+        m.global.queueManager.callFunc("setPosition", startIndex)
+        m.global.queueManager.callFunc("playQueue")
+        return true
+    end function
+end namespace

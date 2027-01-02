@@ -71,6 +71,10 @@ sub Main (args as dynamic) as void
     m.global.playlistArtQueue = []
     m.global.addField("playlistArtUpdated", "string", true)
     m.global.playlistArtUpdated = ""
+    m.global.addField("playlistPlaybackId", "string", false)
+    m.global.playlistPlaybackId = ""
+    m.global.addField("playlistPlaybackName", "string", false)
+    m.global.playlistPlaybackName = ""
     m.global.addField("switchUserRequested", "boolean", false)
     m.global.switchUserRequested = false
     m.global.observeField("switchUserRequested", m.port)

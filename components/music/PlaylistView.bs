@@ -8,6 +8,7 @@ import "pkg:/source/utils/misc.bs"
 import "pkg:/source/utils/showPlaylists.bs"
 import "pkg:/source/utils/showShuffleWatch.bs"
 import "pkg:/source/utils/shuffleResume.bs"
+import "pkg:/source/utils/playlistWatch.bs"
 
 sub init()
     m.focuedItem = 0
@@ -362,6 +363,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
                     end if
                     m.global.queueManager.callFunc("set", playableItems)
                     m.global.queueManager.callFunc("setShuffle", true)
+                    playlistWatch.beginSession(chainLookupReturn(m.top.pageContent, "id", ""), chainLookupReturn(m.top.pageContent, "title", ""))
                     m.global.queueManager.callFunc("playQueue", true)
                     return true
                 end if

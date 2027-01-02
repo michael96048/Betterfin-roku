@@ -9,6 +9,7 @@ import "pkg:/source/utils/homeRowsConfig.bs"
 import "pkg:/source/utils/misc.bs"
 import "pkg:/source/utils/homeSnapshots.bs"
 import "pkg:/source/utils/showShuffleWatch.bs"
+import "pkg:/source/utils/playlistWatch.bs"
 import "pkg:/source/utils/recommendations.bs"
 
 const LOADING_WAIT_TIME = 2
@@ -617,12 +618,16 @@ function homeSnapshotHomeData(kind as string) as object
         snapshotSource = homeSnapshots.readSnapshot(kind)
         if kind = "continue"
             snapshotSource = showShuffleWatch.filterContinueWatching(snapshotSource)
+            snapshotSource = playlistWatch.applyToItems(snapshotSource)
         end if
         for each item in snapshotSource
             tmp = CreateObject("roSGNode", "HomeData")
             tmp.json = item
             if LCase(item.LookupCI("Type") ?? "") = "episode"
                 tmp.coverArtOnly = true
+            end if
+            if item.LookupCI("ContinuePlaylist") = true
+                tmp.PlayedPercentage = chainLookupReturn(item, "UserData.PlayedPercentage", 0)
             end if
             if kind = "recommended"
                 tmp.usePoster = true

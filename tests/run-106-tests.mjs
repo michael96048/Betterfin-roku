@@ -64,6 +64,31 @@ assert(read("components/Libraries/OtherLibrary.xml").includes("playlistFocusTime
 assert(read("components/Libraries/OtherLibrary.bs").includes("showPlaylistMosaic"), "a focused playlist shows a dimmed poster mosaic");
 assert(read("manifest").includes("build_version=6"), "playlist art stays on version 1.0.6");
 
+assert(read("source/utils/playlistWatch.bs").includes("betterfin.playlistWatch"), "playlist watching is remembered per user");
+assert(read("components/video/VideoPlayerView.bs").includes("playlistWatch.noteCurrentItem()"), "starting a playlist item records the current playlist position");
+assert(read("components/video/VideoPlayerView.bs").includes("playlistWatch.noteProgress"), "playlist progress, stop, and next item update the saved playlist");
+assert(read("components/home/LoadItemsTask.bs").includes("playlistWatch.applyToItems"), "Continue Watching adds the playlist card from local state");
+assert(read("source/utils/playlistWatch.bs").includes("function hideRepresented"), "the episode shown by the playlist card stays out of Continue Watching");
+assert(read("source/utils/showShuffleWatch.bs").includes("function filterContinueWatching"), "Show-Shuffle titles still stay out of Continue Watching");
+assert(read("source/utils/playlistWatch.bs").includes("showShuffleWatch.isActive()"), "Show-Shuffle playback is not saved as a Continue Watching playlist");
+assert(read("source/MainEventHandlers.bs").includes("playlistWatch.resume()"), "selecting the playlist card resumes the saved item");
+assert(read("source/MainEventHandlers.bs").includes("ContinuePlaylist"), "removing the playlist card uses the Continue Watching remove option");
+assert(read("components/home/HomeItem.bs").includes("showPlaylistCollage"), "the Continue Watching playlist card uses the poster collage");
+assert(read("source/utils/playlistWatch.bs").includes("api.playlists.GetItems"), "resuming a playlist fetches that playlist once");
+assert(read("manifest").includes("build_version=6"), "playlist Continue Watching stays on version 1.0.6");
+
+function applyPlaylistContinueWatching(items, playlist) {
+  const hidden = String(playlist.currentItemId || "").toLowerCase();
+  const visible = items.filter((item) => String(item.Id || "").toLowerCase() !== hidden);
+  visible.unshift({ Id: playlist.playlistId, Type: "Playlist", ContinuePlaylist: true });
+  return visible;
+}
+const playlistRow = applyPlaylistContinueWatching(
+  [{ Id: "ep-1" }, { Id: "ep-2" }],
+  { playlistId: "pl-1", currentItemId: "ep-1" }
+);
+assert(playlistRow.map((item) => item.Id).join(",") === "pl-1,ep-2", "Continue Watching shows the playlist and hides the episode it represents");
+
 function uniqueArtIds(items) {
   const ids = [];
   const seen = new Set();

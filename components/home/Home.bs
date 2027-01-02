@@ -216,6 +216,10 @@ sub onMyListLoaded()
         dialogData.unshift(tr("Remove from Continue Watching"))
         paramData.SeriesId = chainLookupReturn(focusedItem, "json.SeriesId", "")
         paramData.resumeTicks = chainLookupReturn(focusedItem, "json.UserData.PlaybackPositionTicks", 0)
+        if chainLookupReturn(focusedItem, "json.ContinuePlaylist", false) = true
+            paramData.ContinuePlaylist = true
+            paramData.resumeTicks = 1
+        end if
     end if
 
     if isStringEqual(focusedItem.LookupCI("type"), ItemType.PLAYLIST) and showPlaylists.hasShowsLocal(focusedItem.LookupCI("id"))
