@@ -16,7 +16,7 @@ const main = read("source/Main.bs");
 const handlers = read("source/MainEventHandlers.bs");
 const scenes = read("source/ShowScenes.bs");
 
-assert(read("manifest").includes("build_version=18"), "manifest build version is 18");
+assert(read("manifest").includes("build_version=19"), "manifest build version is 18");
 assert(!playlistView.includes("playlistWatch.resume()"), "playlist screen does not resume on the render thread");
 assert(playlistView.includes("m.top.resumeSavedPlaylist = not m.top.resumeSavedPlaylist"), "playlist Resume notifies the main loop");
 assert(playlistXml.includes('id="resumeSavedPlaylist"'), "playlist screen exposes the resume field");
@@ -28,4 +28,4 @@ assert(handlers.includes('if not playlistWatch.resume()'), "Continue Watching ti
 assert(!playlistView.includes("api."), "playlist screen has no direct API calls");
 assert(playlistView.includes("getFirstPlayableIndex()"), "playlist Resume still starts from the first playable item when nothing is saved");
 
-console.log("All 1.0.18 tests passed");
+console.log("All 1.0.19 tests passed");

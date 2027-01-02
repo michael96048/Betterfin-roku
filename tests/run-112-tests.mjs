@@ -67,7 +67,7 @@ assert(card && card.ContinuePlaylist === true, "saving a real playlist position 
 assert(card.UserData.PlaybackPositionTicks === 200000000, "the Continue Watching card keeps the saved position");
 assert(card.UserData.PlayedPercentage > 0, "the Continue Watching card keeps the saved duration");
 
-assert(read("manifest").includes("build_version=18"), "manifest build version is 12");
+assert(read("manifest").includes("build_version=19"), "manifest build version is 12");
 assert(read("components/data/LetterIndexTask.bs").includes("NameLessThan"), "a letter jump asks the server with NameLessThan");
 assert(read("components/data/LetterIndexTask.bs").includes("query.Limit = 1"), "the letter index query uses Limit=1");
 assert(read("components/Libraries/VisualLibraryScene.bs").includes("m.loadItemsTask.limit = needed"), "a letter jump loads through the target index in one go");
@@ -80,4 +80,4 @@ assert(!read("source/utils/playlistWatch.bs").includes("isValidAndNotEmpty(itemI
 assert(read("source/utils/playlistWatch.bs").includes("[bf-cw] progress playlist="), "playlist playback writes position and duration");
 assert(read("components/video/VideoPlayerView.bs").includes("playlistWatch.noteProgress"), "stopping playlist playback writes the saved position");
 
-console.log("All 1.0.18 tests passed");
+console.log("All 1.0.19 tests passed");

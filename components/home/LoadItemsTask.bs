@@ -33,6 +33,25 @@ function loadLibraries() as object
 
     if not isChainValid(data, "items") then return results
 
+    hasLiveTvLibrary = false
+    for each viewItem in data.items
+        if isStringEqual(LCase(viewItem.LookupCI("CollectionType") ?? ""), "livetv")
+            hasLiveTvLibrary = true
+            exit for
+        end if
+    end for
+
+    if not hasLiveTvLibrary and liveTvChannelsAvailable()
+        data.items.push({
+            Id: "betterfin-live-tv",
+            id: "betterfin-live-tv",
+            Name: "Live TV",
+            name: "Live TV",
+            Type: "UserView",
+            CollectionType: "livetv"
+        })
+    end if
+
     listData = loadMyList()
 
     if isValidAndNotEmpty(listData)
@@ -54,11 +73,27 @@ function loadLibraries() as object
             UserData: item.LookupCI("UserData")
         }
         json.Append(ItemImageFields(item))
+        if isStringEqual(LCase(json.CollectionType ?? ""), "livetv")
+            json.name = "Live TV"
+            json.Name = "Live TV"
+        end if
         tmp.json = json
         results.push(tmp)
     end for
 
     return results
+end function
+
+function liveTvChannelsAvailable() as boolean
+    data = api.liveTV.GetChannels({
+        userId: m.global.session.user.id,
+        limit: 1,
+        enableTotalRecordCount: true
+    })
+    if not isValid(data) then return false
+    total = data.LookupCI("TotalRecordCount")
+    if isValid(total) and total > 0 then return true
+    return isChainValid(data, "Items") and data.Items.count() > 0
 end function
 
 function loadLatestMedia() as object

@@ -75,7 +75,13 @@ sub OnScreenShown()
         overhang.callFunc("refreshUserBadge")
     end if
 
-    if isValid(m.top.lastFocus)
+    restoreLiveTvFocus = chainLookupReturn(m.global, "restoreLiveTvHomeFocus", false) = true
+    if restoreLiveTvFocus
+        m.global.restoreLiveTvHomeFocus = false
+        m.homeRows.setFocus(true)
+        m.homeRows.callFunc("focusLiveTvTile")
+        setLastFocus(m.homeRows)
+    else if isValid(m.top.lastFocus)
         if LCase(m.top.lastFocus.id) = "overhang"
             overhang.callFunc("highlightUser")
         end if
@@ -102,6 +108,12 @@ sub OnScreenShown()
             m.homeRows.callFunc("refreshContinueWatching")
             print "[bf-cw] Home refreshed Continue Watching"
         end if
+    end if
+
+    if restoreLiveTvFocus
+        m.homeRows.setFocus(true)
+        m.homeRows.callFunc("focusLiveTvTile")
+        setLastFocus(m.homeRows)
     end if
 
     ' post the device profile the first time this screen is loaded

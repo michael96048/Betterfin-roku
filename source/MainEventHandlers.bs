@@ -680,6 +680,17 @@ sub onDeepLinkingEvent(args)
     stopLoadingSpinner()
 end sub
 
+sub openLiveTvGuide(selectedItem as object)
+    if isValid(selectedItem.json) then selectedItem.json.OpenLiveTvGuide = true
+    m.global.restoreLiveTvHomeFocus = true
+    group = CreateLiveTVLibraryView(selectedItem)
+    if isValid(group)
+        m.global.sceneManager.callFunc("pushScene", group)
+    else
+        stopLoadingSpinner()
+    end if
+end sub
+
 sub onLibrarySelection(selectedItem)
     if isStringEqual(selectedItem.collectionType, CollectionType.MOVIES)
         group = CreateVisualLibraryScene(selectedItem, ItemType.MOVIE)
@@ -733,6 +744,11 @@ sub onLibrarySelection(selectedItem)
     if isStringEqual(selectedItem.collectionType, CollectionType.MYLIST)
         group = CreateVisualLibraryScene(selectedItem, ITEMTYPE.MYLIST)
         m.global.sceneManager.callFunc("pushScene", group)
+        return
+    end if
+
+    if isStringEqual(LCase(selectedItem.collectionType ?? ""), "livetv")
+        openLiveTvGuide(selectedItem)
         return
     end if
 
@@ -947,9 +963,8 @@ sub onSelectedItemEvent(msg)
         else if selectedItemType = "folder" and LCase(type(selectedItem.json.type)) = "rostring" and isStringEqual(selectedItem.json.type, "musicgenre")
             group = CreateMusicLibraryView(selectedItem)
             m.global.sceneManager.callFunc("pushScene", group)
-        else if selectedItemType = "userview" and isStringEqual(selectedItem.json.collectiontype, "livetv")
-            group = CreateLiveTVLibraryView(selectedItem)
-            m.global.sceneManager.callFunc("pushScene", group)
+        else if (selectedItemType = "userview" or selectedItemType = "collectionfolder") and isStringEqual(LCase(chainLookupReturn(selectedItem, "json.collectiontype", "")), "livetv")
+            openLiveTvGuide(selectedItem)
         else if selectedItemType = "userview" or selectedItemType = "folder" or selectedItemType = "channel"
             group = CreateOtherLibrary(selectedItem)
             m.global.sceneManager.callFunc("pushScene", group)

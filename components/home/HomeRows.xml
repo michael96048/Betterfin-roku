@@ -13,5 +13,6 @@
     <function name="removeContinueWatchingItem" />
     <function name="applyHomeWatchedState" />
     <function name="refreshPinnedShowPlaylists" />
+    <function name="focusLiveTvTile" />
   </interface>
 </component>

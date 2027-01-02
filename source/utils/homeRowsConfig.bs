@@ -10,7 +10,6 @@ namespace homeRowsConfig
             { id: "recommended", title: "Recommended For You", visible: true },
             { id: "pinnedshowplaylists", title: "Pinned Playlists", visible: true },
             { id: "latestmedia", title: "Latest Media", visible: true },
-            { id: "livetv", title: "Live TV", visible: true },
             { id: "mylist", title: "Watch Later", visible: true },
             { id: "favorites", title: "Favorites", visible: true },
             { id: "resumeaudio", title: "Continue Listening", visible: true },
@@ -40,7 +39,7 @@ namespace homeRowsConfig
 
         for each row in saved
             rowId = LCase(row.LookupCI("id") ?? "")
-            if rowId = "" or seen.DoesExist(rowId) then continue for
+            if rowId = "" or rowId = "livetv" or seen.DoesExist(rowId) then continue for
             title = row.LookupCI("title")
             if not isValidAndNotEmpty(title) or (rowId = "mylist" and title = "My List")
                 title = titleForId(rowId)

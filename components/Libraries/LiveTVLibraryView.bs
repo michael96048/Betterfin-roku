@@ -166,12 +166,20 @@ sub loadInitialItems()
     ' For LiveTV, we want to "Fit" the item images, not zoom
     m.top.imageDisplayMode = "scaleToFit"
 
-    if m.global.session.user.settings["display.livetv.landing"] = "guide" and m.options.view <> "livetv"
+    openGuideDirectly = chainLookupReturn(m.top.parentItem, "json.OpenLiveTvGuide", false) = true
+    if openGuideDirectly or (m.global.session.user.settings["display.livetv.landing"] = "guide" and m.options.view <> "livetv")
+        m.view = "tvGuide"
+        m.itemGrid.opacity = 0
+        m.alpha.visible = false
+        searchButton = m.top.findNode("searchButton")
+        if isValid(searchButton) then searchButton.visible = false
         showTvGuide()
     end if
 
     startLoadingSpinner(false)
-    m.loadItemsTask.control = "RUN"
+    if not openGuideDirectly
+        m.loadItemsTask.control = "RUN"
+    end if
 
     SetUpOptions()
 end sub

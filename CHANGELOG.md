@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.19
+
+- Home replaces the On Now row with a Live TV tile in My Media. The tile opens the TV Guide, and Back returns focus to that tile.
+
 ## 1.0.18
 
 - Playlist Resume uses the same main-loop path as the Continue Watching playlist card, so item lookup does not run on the render thread.

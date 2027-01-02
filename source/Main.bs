@@ -71,6 +71,8 @@ sub Main (args as dynamic) as void
     m.global.playlistArtQueue = []
     m.global.addField("playlistArtUpdated", "string", true)
     m.global.playlistArtUpdated = ""
+    m.global.addField("restoreLiveTvHomeFocus", "boolean", false)
+    m.global.restoreLiveTvHomeFocus = false
     m.global.addField("playlistPlaybackId", "string", false)
     m.global.playlistPlaybackId = ""
     m.global.addField("playlistPlaybackName", "string", false)

@@ -41,7 +41,7 @@ assert(result.passwordPrompt === true, "selecting a saved profile with no valid 
 assert(result.home === false, "Home does not open when the selected profile has no auth token");
 assert(result.sessionToken === "", "a leftover session token is cleared before the password prompt");
 
-assert(read("manifest").includes("build_version=18"), "manifest build version is 9");
+assert(read("manifest").includes("build_version=19"), "manifest build version is 9");
 assert(read("source/ShowScenes.bs").includes("goto password_prompt"), "a profile with no valid token goes to the password screen");
 assert(read("source/ShowScenes.bs").includes("No auth token found in registry"), "a missing registry token is detected before Home");
 assert(read("source/ShowScenes.bs").includes("session.user.Logout()"), "selecting a profile clears any leftover session token");
