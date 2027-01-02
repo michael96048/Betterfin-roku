@@ -458,6 +458,7 @@ sub setOnScreenTextValues(json)
     else
         setFieldTextValue("song", `${json.name.trim()}`)
     end if
+    setScrollingLabelFocus(m.song, true)
 end sub
 
 ' Remove focus from mini player

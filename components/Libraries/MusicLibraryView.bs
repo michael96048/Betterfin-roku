@@ -14,6 +14,8 @@ import "pkg:/source/enums/TaskControl.bs"
 import "pkg:/source/utils/config.bs"
 import "pkg:/source/utils/deviceCapabilities.bs"
 import "pkg:/source/utils/misc.bs"
+import "pkg:/source/utils/libraryLetterJump.bs"
+import "pkg:/source/utils/searchScope.bs"
 
 sub setupNodes()
     m.toggleDropdownOptionsAnimation = m.top.findNode("toggleDropdownOptionsAnimation")
@@ -33,6 +35,7 @@ sub setupNodes()
     m.selectedArtistAlbumCount = m.top.findNode("selectedArtistAlbumCount")
     m.selectedArtistGenres = m.top.findNode("selectedArtistGenres")
     m.artistLogo = m.top.findNode("artistLogo")
+    m.pendingLetterJump = ""
     m.alpha = m.top.findNode("alpha")
     m.alphaMenu = m.alpha.findNode("alphaMenu")
     m.overhang = m.top.getScene().findNode("overhang")
@@ -725,6 +728,7 @@ sub ItemDataLoaded(msg)
     end if
 
     stopLoadingSpinner()
+    if isValidAndNotEmpty(m.pendingLetterJump) then jumpLibraryToLetter(m.pendingLetterJump)
 end sub
 
 '
@@ -1187,41 +1191,56 @@ sub onSearchTermChanged()
     loadInitialItems()
 end sub
 
+sub jumpLibraryToLetter(letter as string)
+    index = libraryLetterIndex(m.itemGrid.content, letter)
+    if index >= 0
+        m.pendingLetterJump = ""
+        m.itemGrid.jumpToItem = index
+        m.itemGrid.setFocus(true)
+        return
+    end if
+    if isValid(m.loadItemsTask.totalRecordCount) and m.loadedItems < m.loadItemsTask.totalRecordCount
+        m.pendingLetterJump = letter
+        loadMoreData()
+        return
+    end if
+    m.pendingLetterJump = ""
+end sub
+
 sub alphaSelectedChanged()
-    ' Prevent voicebox change double firing
-    if isStringEqual(m.top.searchTerm, string.EMPTY)
-        ' Allow user to toggle by clicking letter twice
-        if isStringEqual(m.loadItemsTask.nameStartsWith, m.top.alphaSelected)
-            m.top.alphaSelected = string.EMPTY
-        end if
+    letter = m.top.alphaSelected
+    if not isValidAndNotEmpty(letter) then return
+    m.chipsRow@.removeChip("startswith")
+    if isValidAndNotEmpty(m.loadItemsTask.nameStartsWith) or isValidAndNotEmpty(m.top.searchTerm)
+        m.loadItemsTask.nameStartsWith = ""
+        m.top.searchTerm = ""
+        m.pendingLetterJump = letter
+        loadInitialItems()
+        return
     end if
-
-    clearSelectedArtistDetails()
-    clearSelectedArtistCounts()
-    m.loadItemsTask.control = TaskControl.STOP
-    m.loadedRows = 0
-    m.loadedItems = 0
-
-    m.data = CreateObject("roSGNode", "ContentNode")
-    m.itemGrid.content = m.data
-
-    m.genreData = CreateObject("roSGNode", "ContentNode")
-    m.genreList.content = m.genreData
-
-    if isValidAndNotEmpty(m.top.alphaSelected)
-        m.chipsRow@.addChip("startswith", tr("Starts With"), m.top.alphaSelected)
-    else
-        m.chipsRow@.removeChip("startswith")
-    end if
-
-    m.loadItemsTask.nameStartsWith = m.top.alphaSelected
-    m.dropdownOptionGroup@.setText("voiceBox", string.EMPTY)
-    m.top.searchTerm = string.EMPTY
-    loadInitialItems()
+    jumpLibraryToLetter(letter)
 end sub
 
 function onKeyEvent(key as string, press as boolean) as boolean
     if not press then return false
+
+    searchButton = m.top.findNode("searchButton")
+    if isValid(searchButton) and searchButton.hasFocus()
+        if isStringEqual(key, KeyCode.OK)
+            openStandardSearch("Search " + chainLookupReturn(m.top.parentItem, "name", "Music"), "library", chainLookupReturn(m.top.parentItem, "id", ""))
+            return true
+        end if
+        if isStringEqual(key, KeyCode.DOWN) or isStringEqual(key, KeyCode.BACK)
+            searchButton.focus = false
+            m.dropdownOptionGroup@.setFocus("sortButton", true)
+            return true
+        end if
+    end if
+    if isStringEqual(key, KeyCode.UP) and m.dropdownOptionGroup.isInFocusChain()
+        searchButton.focus = true
+        searchButton.setFocus(true)
+        return true
+    end if
 
     if isStringEqual(key, KeyCode.UP)
         if m.itemGrid.isinFocusChain() or m.genreList.isinFocusChain()

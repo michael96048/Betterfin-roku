@@ -562,7 +562,8 @@ namespace quickplay
         ' get playlist items
         myPlaylist = api.playlists.GetItems(itemNode.id, {
             "userId": m.global.session.user.id,
-            "limit": 2000
+            "limit": 2000,
+            "Fields": "SeriesId"
         })
 
         if isValid(myPlaylist) and isValidAndNotEmpty(myPlaylist.Items)

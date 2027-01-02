@@ -20,6 +20,7 @@ import "pkg:/source/utils/config.bs"
 import "pkg:/source/utils/misc.bs"
 import "pkg:/source/utils/showShuffleWatch.bs"
 import "pkg:/source/utils/playbackStart.bs"
+import "pkg:/source/utils/playlistWatch.bs"
 
 const REPLAY_RETRIES = 3
 const BUFFERING_LOGO_RIGHT_PADDING = 30
@@ -52,6 +53,7 @@ sub init()
     m.top.getScene().findNode("overhang").visible = false
     currentItem = m.global.queueManager.callFunc("getCurrentItem")
     m.top.id = currentItem.id
+    playlistWatch.noteCurrentItem()
 
     m.top.seekMode = "accurate"
     m.top.playbackSpeed = m.global.sceneManager.currentSpeed
@@ -1086,6 +1088,7 @@ sub onVideoContentLoaded()
 
     m.osd.itemTitleText = m.top.content.title
     m.bufferingItemTitle.text = m.top.content.title
+    setScrollingLabelFocus(m.bufferingItemTitle, true)
     m.osd.playbackSpeed = m.top.playbackSpeed
 
     m.trickplayDataFinal = invalid
@@ -2162,10 +2165,16 @@ sub reportShowShuffleStop()
         ' Marking played clears the resume point. It can also advance Jellyfin Next Up
         ' for that series; Continue Watching hides those Next Up rows until a normal play.
         showShuffleWatch.clearLocalResume(m.top.id)
+        playlistId = chainLookupReturn(m.global, "showShufflePlaylistId", "")
+        if isValidAndNotEmpty(playlistId) then showShuffleWatch.clearPlaylistResume(playlistId)
     else
         positionSeconds = 0
         if isValid(m.top.position) then positionSeconds = Int(m.top.position)
         showShuffleWatch.saveLocalResume(m.top.id, positionSeconds)
+        playlistId = chainLookupReturn(m.global, "showShufflePlaylistId", "")
+        if isValidAndNotEmpty(playlistId)
+            showShuffleWatch.savePlaylistResume(playlistId, m.top.id, positionSeconds)
+        end if
     end if
 
     ' Never leave a server resume position from Show-Shuffle playback.
@@ -2205,6 +2214,8 @@ sub ReportPlayback(state = "update" as string)
         end if
         return
     end if
+
+    playlistWatch.noteProgress(m.top.position, m.top.duration, state)
 
     if m.top.position = invalid and not isValid(paramsPosition) then return
 

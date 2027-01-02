@@ -1,0 +1,134 @@
+import "pkg:/source/api/baserequest.bs"
+import "pkg:/source/api/sdk.bs"
+import "pkg:/source/utils/misc.bs"
+import "pkg:/source/utils/playlistArt.bs"
+import "pkg:/source/utils/showPlaylists.bs"
+
+sub init()
+    m.top.functionName = "loadPlaylistArt"
+end sub
+
+function fetchJson(path as string, params as object) as object
+    req = APIRequest(path, params)
+    if not isValid(req) then return { code: 0, body: invalid }
+    port = CreateObject("roMessagePort")
+    req.setMessagePort(port)
+    if req.AsyncGetToString()
+        msg = wait(30000, port)
+        if type(msg) = "roUrlEvent"
+            raw = msg.GetString()
+            body = invalid
+            if isValid(raw) and raw <> ""
+                body = ParseJson(raw)
+            end if
+            return { code: msg.GetResponseCode(), body: body }
+        end if
+    end if
+    return { code: 0, body: invalid }
+end function
+
+function itemsFrom(body as object) as object
+    if not isValid(body) then return []
+    bodyType = type(body)
+    if bodyType = "roArray" or bodyType = "Array" then return body
+    if isValid(body.Items) then return body.Items
+    return []
+end function
+
+function recordCount(body as object, items as object) as integer
+    if isValid(body)
+        total = body.LookupCI("TotalRecordCount")
+        if isValid(total) then return Int(total)
+    end if
+    if isValid(items) then return items.count()
+    return 0
+end function
+
+sub loadPlaylistArt()
+    playlistId = m.top.playlistId
+    m.top.posterUrls = []
+    m.top.mosaicUrls = []
+    if not isValidAndNotEmpty(playlistId)
+        m.top.done = true
+        return
+    end if
+
+    cached = playlistArt.cached(playlistId)
+    if isValid(cached)
+        m.top.posterUrls = cached.posters
+        m.top.mosaicUrls = cached.mosaic
+        m.top.done = true
+        return
+    end if
+
+    userId = m.global.session.user.id
+    nodeResponse = fetchJson("/Users/" + userId + "/Items/" + playlistId, { Fields: "ChildCount" })
+    nodeType = ""
+    childCount = -1
+    if isValid(nodeResponse.body)
+        nodeType = nodeResponse.body.LookupCI("Type") ?? ""
+        countedChildren = nodeResponse.body.LookupCI("ChildCount")
+        if isValid(countedChildren) then childCount = Int(countedChildren)
+    end if
+
+    fields = "SeriesId,ImageTags,SeriesPrimaryImageTag,PrimaryImageAspectRatio"
+    playlistResponse = fetchJson("/Playlists/" + playlistId + "/Items", {
+        userId: userId,
+        Fields: fields,
+        EnableImages: true,
+        Limit: 2000
+    })
+    items = itemsFrom(playlistResponse.body)
+    status = playlistResponse.code
+    playlistCount = recordCount(playlistResponse.body, items)
+    choices = playlistArt.uniqueArtChoices(items)
+
+    ' Keep the first successful source. Do not replace a picked list with a later empty response.
+    if choices.count() = 0 and playlistResponse.code <> 200
+        parentResponse = fetchJson("/Items", {
+            ParentId: playlistId,
+            Recursive: true,
+            UserId: userId,
+            Fields: fields,
+            EnableImages: true,
+            Limit: 2000
+        })
+        parentItems = itemsFrom(parentResponse.body)
+        print "[bf-tile] playlist="; playlistId; " type="; nodeType; " status="; status; " items="; items.count(); " parentStatus="; parentResponse.code; " parentItems="; parentItems.count()
+        parentChoices = playlistArt.uniqueArtChoices(parentItems)
+        if parentChoices.count() > 0
+            items = parentItems
+            choices = parentChoices
+            status = parentResponse.code
+            playlistCount = recordCount(parentResponse.body, parentItems)
+        end if
+    end if
+
+    ' Show-shuffle playlists can be empty on the server and still have locally saved series.
+    if choices.count() = 0
+        seriesIds = showPlaylists.getSeriesIds(playlistId)
+        seen = {}
+        for each seriesId in seriesIds
+            if choices.count() >= 12 then exit for
+            if isValidAndNotEmpty(seriesId) and not seen.DoesExist(LCase(seriesId))
+                seen[LCase(seriesId)] = true
+                choices.push({ id: seriesId, imageType: "Primary" })
+            end if
+        end for
+    end if
+
+    picked = []
+    for each choice in choices
+        picked.push(choice.id)
+    end for
+    playlistArt.storeChoices(playlistId, choices)
+    cached = playlistArt.cached(playlistId)
+    posterCount = 0
+    if isValid(cached) and isValid(cached.posters) then posterCount = cached.posters.count()
+    print "[bf-tile] playlist="; playlistId; " type="; nodeType; " status="; status; " items="; items.count(); " picked=["; picked.join(","); "] posters="; posterCount
+    if isValid(cached)
+        m.top.posterUrls = cached.posters
+        m.top.mosaicUrls = cached.mosaic
+    end if
+    m.top.done = true
+end sub

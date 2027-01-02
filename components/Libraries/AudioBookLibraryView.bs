@@ -4,6 +4,7 @@ import "pkg:/source/enums/TaskControl.bs"
 import "pkg:/source/utils/config.bs"
 import "pkg:/source/utils/deviceCapabilities.bs"
 import "pkg:/source/utils/misc.bs"
+import "pkg:/source/utils/searchScope.bs"
 
 sub init()
     m.top.imageDisplayMode = "scaleToZoom"
@@ -361,6 +362,24 @@ end function
 
 function onKeyEvent(key as string, press as boolean) as boolean
     if not press then return false
+
+    searchButton = m.top.findNode("searchButton")
+    if isValid(searchButton) and searchButton.hasFocus()
+        if key = "OK"
+            openStandardSearch("Search " + chainLookupReturn(m.top.parentItem, "title", "Audiobooks"), "library", chainLookupReturn(m.top.parentItem, "id", ""))
+            return true
+        end if
+        if key = "down" or key = "back"
+            searchButton.focus = false
+            m.itemGrid.setFocus(true)
+            return true
+        end if
+    end if
+    if key = "up" and m.itemGrid.isInFocusChain()
+        searchButton.focus = true
+        searchButton.setFocus(true)
+        return true
+    end if
 
     if key = "options"
         if m.options.visible = true

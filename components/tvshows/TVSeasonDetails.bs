@@ -192,6 +192,8 @@ end sub
 sub populateOnScreenText()
     setFieldText("title", m.top.seasonData.json.name)
     setFieldText("subtitle", m.top.seasonData.json.LookupCI("SeriesName"))
+    setScrollingLabelFocus(m.top.findNode("title"), true)
+    setScrollingLabelFocus(m.top.findNode("subtitle"), true)
 
     if isChainValid(m.top.seasonData.json, "RecursiveItemCount")
         setFieldText("numberofepisodes", stri(m.top.seasonData.json.RecursiveItemCount) + " episodes")

@@ -47,6 +47,45 @@ function isYouTubeTrailerUrl(url as string) as boolean
     return Instr(1, lowered, "youtube.com/") > 0 or Instr(1, lowered, "youtu.be/") > 0
 end function
 
+function youtubeVideoId(url as string) as string
+    if not isYouTubeTrailerUrl(url) then return ""
+    marker = Instr(1, url, "v=")
+    if marker > 0
+        rest = Mid(url, marker + 2)
+        amp = Instr(1, rest, "&")
+        if amp > 0 then rest = Left(rest, amp - 1)
+        return rest
+    end if
+    for each prefix in ["youtu.be/", "/embed/", "/shorts/"]
+        at = Instr(1, LCase(url), prefix)
+        if at > 0
+            rest = Mid(url, at + Len(prefix))
+            cut = Instr(1, rest, "?")
+            if cut > 0 then rest = Left(rest, cut - 1)
+            slash = Instr(1, rest, "/")
+            if slash > 0 then rest = Left(rest, slash - 1)
+            return rest
+        end if
+    end for
+    return ""
+end function
+
+function trailerShortUrl(url as string) as string
+    videoId = youtubeVideoId(url)
+    if videoId <> "" then return "https://youtu.be/" + videoId
+    return url
+end function
+
+function trailerAction(localCount as integer, remoteTrailers as object) as string
+    if localCount > 0 then return "local"
+    if isValid(remoteTrailers) and remoteTrailers.count() > 0
+        url = remoteTrailers[0].LookupCI("url") ?? ""
+        if isDirectPlayableTrailerUrl(url) then return "direct"
+        return "qr"
+    end if
+    return "none"
+end function
+
 function isDirectPlayableTrailerUrl(url as string) as boolean
     if not isValidAndNotEmpty(url) then return false
     if isYouTubeTrailerUrl(url) then return false

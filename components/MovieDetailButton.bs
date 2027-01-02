@@ -48,6 +48,7 @@ sub onFocusChanged()
         m.buttonText.color = m.textColor
         m.buttonIcon.uri = m.icon
     end if
+    setScrollingLabelFocus(m.buttonText, m.top.focus = true)
 end sub
 
 sub setIconSize()

@@ -55,6 +55,8 @@ sub itemContentChanged()
         poster.uri = itemData.posterUrl
     end if
 
+    focusChanged()
+
     playlistItemType = chainLookupReturn(itemData, "type", string.EMPTY)
     runtimeTicks = itemData.LookupCI("RunTimeTicks")
     hasRuntime = isValid(runtimeTicks) and runtimeTicks > 0 and not isStringEqual(playlistItemType, ItemType.SERIES)
@@ -85,6 +87,11 @@ sub itemContentChanged()
             played: chainLookupReturn(itemData, "played", false)
         }
     end if
+end sub
+
+sub focusChanged()
+    setScrollingLabelFocus(m.title, m.top.itemHasFocus = true)
+    setScrollingLabelFocus(m.subtitle, m.top.itemHasFocus = true)
 end sub
 
 function getSubtitleText(itemData as object) as string

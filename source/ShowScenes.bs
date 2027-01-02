@@ -1,4 +1,5 @@
 import "pkg:/source/enums/ImageType.bs"
+import "pkg:/source/utils/autoSignIn.bs"
 import "pkg:/source/utils/deviceProfiles.bs"
 import "pkg:/source/utils/profilePictures.bs"
 import "pkg:/source/utils/misc.bs"
@@ -7,6 +8,57 @@ import "pkg:/source/utils/trailers.bs"
 
 const minimumServerVersion = [10, 9, 0]
 const minimumRokuOSVersion = [15, 1, 0]
+
+function tryAutoSignIn() as boolean
+    serverId = chainLookupReturn(m.global, "session.server.id", "")
+    userId = autoSignIn.savedUserId(serverId)
+    if not isValidAndNotEmpty(userId) then return false
+    if deviceProfiles.hasPin(userId) then return false
+
+    profile = deviceProfiles.profileById(userId)
+    if not isValid(profile)
+        autoSignIn.clearServer(serverId)
+        return false
+    end if
+
+    set_setting("active_user", userId)
+    session.user.Update("id", userId)
+    token = get_user_setting("token")
+    username = get_user_setting("username")
+    if not isValid(token) or not isValid(username)
+        autoSignIn.clearServer(serverId)
+        return false
+    end if
+
+    session.user.Update("authToken", token)
+    session.user.Update("name", username)
+    currentUserResponse = AboutMe()
+    ' A 401 can still parse as JSON. Home must not open unless AboutMe returned this user.
+    aboutMeId = ""
+    if isValid(currentUserResponse.body)
+        aboutMeId = currentUserResponse.body.LookupCI("Id") ?? currentUserResponse.body.LookupCI("id") ?? ""
+    end if
+    if currentUserResponse.code <> 200 or not isValidAndNotEmpty(aboutMeId) or not isStringEqual(aboutMeId, userId)
+        session.user.Logout()
+        return false
+    end if
+
+    session.user.Login(currentUserResponse.body, true)
+    if not isValidAndNotEmpty(m.global.session.user.id) or not isValidAndNotEmpty(m.global.session.user.authToken)
+        session.user.Logout()
+        return false
+    end if
+    deviceProfiles.rememberCurrentUser()
+    LoadUserAbilities()
+    m.whosWatchingHandled = true
+    return true
+end function
+
+function sessionReadyForHome() as boolean
+    userId = chainLookupReturn(m.global, "session.user.id", "")
+    token = chainLookupReturn(m.global, "session.user.authToken", "")
+    return isValidAndNotEmpty(userId) and isValidAndNotEmpty(token)
+end function
 
 function LoginFlow()
     'Collect Jellyfin server and user information
@@ -41,6 +93,10 @@ function LoginFlow()
     serverVersion = ServerInfo().LookupCI("version")
     if isValidAndNotEmpty(serverVersion)
         ServerVersionCheck(serverVersion)
+    end if
+
+    if m.forceManualLogin <> true and m.forceWhosWatching <> true and tryAutoSignIn()
+        return true
     end if
 
     deepLinkLaunch = isValidAndNotEmpty(m.global.deepLinkMediaType) and isValidAndNotEmpty(m.global.deepLinkContentId)
@@ -83,6 +139,8 @@ function LoginFlow()
         end if
     end if
 
+    userSelected = ""
+    numPubUsers = 0
     activeUser = get_setting("active_user")
     if activeUser = invalid
         user_select:
@@ -182,6 +240,7 @@ function LoginFlow()
                         end if
                     else
                         session.user.Login(currentUserResponse.body, true)
+                        if not sessionReadyForHome() then return false
                         deviceProfiles.rememberCurrentUser()
                         LoadUserAbilities()
                         return true
@@ -194,6 +253,7 @@ function LoginFlow()
                 userData = get_token(userSelected, "")
                 if isValid(userData)
                     session.user.Login(userData, true)
+                    if not sessionReadyForHome() then return false
                     deviceProfiles.rememberCurrentUser()
                     LoadUserAbilities()
                     return true
@@ -206,6 +266,7 @@ function LoginFlow()
         end if
 
         stopLoadingSpinner()
+        password_prompt:
         SendPerformanceBeacon("AppDialogInitiate")
         signInUserId = ""
         if isValid(m.global.session) and isValid(m.global.session.user) and isValidAndNotEmpty(m.global.session.user.id)
@@ -224,44 +285,59 @@ function LoginFlow()
             end if
         end if
     else
+        ' A previous user can leave a token on the session. Only this user's registry token may be used.
+        session.user.Logout()
         session.user.Update("id", activeUser)
 
         myUsername = get_user_setting("username")
         myAuthToken = get_user_setting("token")
-        if isValid(myAuthToken) and isValid(myUsername)
+        if isValidAndNotEmpty(myAuthToken) and isValidAndNotEmpty(myUsername)
             session.user.Update("authToken", myAuthToken)
             session.user.Update("name", myUsername)
 
             currentUserResponse = AboutMe()
-            if currentUserResponse.body = invalid
-                if currentUserResponse.code = 401
-                    'Try to login without password. If the token is valid, we're done
-                    userData = get_token(myUsername, "")
-                    if isValid(userData)
-                        session.user.Login(userData, true)
-                        deviceProfiles.rememberCurrentUser()
-                        LoadUserAbilities()
-                        return true
-                    else
-                        print "Auth failed. Password required"
-                        print "delete token and restart login flow"
-                        unset_user_setting("token")
-                        unset_user_setting("username")
-                        goto start_login
-                    end if
+            aboutMeId = ""
+            if isValid(currentUserResponse.body)
+                aboutMeId = currentUserResponse.body.LookupCI("Id") ?? currentUserResponse.body.LookupCI("id") ?? ""
+            end if
+            if currentUserResponse.code = 200 and isValidAndNotEmpty(aboutMeId) and isStringEqual(aboutMeId, activeUser)
+                session.user.Login(currentUserResponse.body, true)
+            else if currentUserResponse.code = 401 or currentUserResponse.body = invalid
+                'Try to login without password. If the token is valid, we're done
+                userData = get_token(myUsername, "")
+                if isValid(userData)
+                    session.user.Login(userData, true)
+                    if not sessionReadyForHome() then return false
+                    deviceProfiles.rememberCurrentUser()
+                    LoadUserAbilities()
+                    return true
                 else
-                    handleAboutMeFailure(currentUserResponse.code)
-                    goto start_login
+                    print "Auth failed. Password required"
+                    print "delete token and restart login flow"
+                    unset_user_setting("token")
+                    session.user.Logout()
+                    session.user.Update("id", activeUser)
+                    userSelected = myUsername
+                    goto password_prompt
                 end if
             else
-                session.user.Login(currentUserResponse.body, true)
+                handleAboutMeFailure(currentUserResponse.code)
+                goto start_login
             end if
         else
             print "No auth token found in registry"
+            session.user.Logout()
+            session.user.Update("id", activeUser)
+            userSelected = myUsername
+            if not isValidAndNotEmpty(userSelected)
+                profile = deviceProfiles.profileById(activeUser)
+                if isValid(profile) then userSelected = profile.LookupCI("username") ?? ""
+            end if
+            goto password_prompt
         end if
     end if
 
-    if m.global.session.user.id = invalid or m.global.session.user.authToken = invalid
+    if not sessionReadyForHome()
         unset_setting("active_user")
         session.user.Logout()
         goto start_login
@@ -726,6 +802,7 @@ function CreateSigninGroup(user = "", profileImageUri = "")
 
     ' Add checkbox for saving credentials
     saveCredentials = group.findNode("saveCredentials")
+    autoSignInBox = group.findNode("autoSignIn")
 
     button = group.findNode("submit")
     button.observeField("selected", port)
@@ -756,6 +833,11 @@ function CreateSigninGroup(user = "", profileImageUri = "")
                 if not isValid(signInPassword) then signInPassword = ""
                 activeUser = get_token(signInName, signInPassword)
                 if isValid(activeUser)
+                    autoChecked = false
+                    if isValid(autoSignInBox) and isValid(autoSignInBox.checkedState) and autoSignInBox.checkedState[0] = true
+                        autoChecked = true
+                    end if
+                    if autoChecked then saveCredentials.checkedState = [true]
                     set_setting("saveCredentials", saveCredentials.checkedState[0].toStr())
 
                     if saveCredentials.checkedState[0] = true
@@ -767,6 +849,7 @@ function CreateSigninGroup(user = "", profileImageUri = "")
                         session.user.Login(activeUser)
                     end if
                     deviceProfiles.rememberCurrentUser()
+                    autoSignIn.rememberIfChecked(autoChecked, chainLookupReturn(m.global, "session.user.id", ""))
                     return "true"
                 end if
                 stopLoadingSpinner()
@@ -1164,6 +1247,7 @@ sub CreatePlaylistView(playlist as object)
     group.observeField("shuffleShowPlaylist", m.port)
     group.observeField("cancelShuffleShowPlaylist", m.port)
     group.observeField("togglePlaylistPin", m.port)
+    group.observeField("resumeSavedPlaylist", m.port)
 end sub
 
 function CreateSeasonDetailsGroup(series as object, season as object) as dynamic
@@ -1308,6 +1392,7 @@ function CreateSearchPage()
     ' Search + Results Page
     group = CreateObject("roSGNode", "searchResults")
     group.observeField("quickPlayNode", m.port)
+    group.observeFieldScoped("selectedItem", m.port)
     options = group.findNode("searchRow")
     options.observeField("itemSelected", m.port)
 

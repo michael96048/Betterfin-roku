@@ -1,4 +1,5 @@
 import "pkg:/source/enums/ColorPalette.bs"
+import "pkg:/source/utils/misc.bs"
 
 sub init()
     m.top.iconSide = "left"
@@ -52,6 +53,7 @@ sub onFocusChanged()
         m.buttonBackground.blendColor = m.top.background
         m.buttonIcon.uri = m.top.icon
     end if
+    setScrollingLabelFocus(m.buttonText, m.top.focus = true)
 end sub
 
 sub onDisabledChanged()

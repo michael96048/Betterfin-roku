@@ -52,14 +52,14 @@ sub onItemFocused()
 
     focusedNameLine = focusedChild.focusedChild.findNode(`name${focusedChild.id}`)
     if isValid(focusedNameLine)
-        focusedNameLine.repeatCount = -1
+        setScrollingLabelFocus(focusedNameLine, true)
         focusedNameLine.color = chainLookupReturn(m.global.session, "user.settings.colorDialogSelectedText", ColorPalette.WHITE)
         m.focusedNameLine = focusedNameLine
     end if
 
     focusedCommentLine = focusedChild.focusedChild.findNode(`comment${focusedChild.id}`)
     if isValid(focusedCommentLine)
-        focusedCommentLine.repeatCount = -1
+        setScrollingLabelFocus(focusedCommentLine, true)
         focusedCommentLine.color = chainLookupReturn(m.global.session, "user.settings.colorDialogSelectedText", ColorPalette.WHITE)
         m.focusedCommentLine = focusedCommentLine
     end if

@@ -1,0 +1,73 @@
+' In-progress episode helpers for series, season, and Show-Shuffle.
+import "pkg:/source/utils/misc.bs"
+import "pkg:/source/utils/playbackStart.bs"
+import "pkg:/source/utils/showShuffleWatch.bs"
+
+namespace shuffleResume
+    const MIN_RESUME_TICKS = 50000000
+
+    function episodeId(item as object) as string
+        if not isValid(item) then return ""
+        found = item.LookupCI("Id")
+        if isValidAndNotEmpty(found) then return found
+        found = item.LookupCI("id")
+        if isValidAndNotEmpty(found) then return found
+        return chainLookupReturn(item, "json.Id", "")
+    end function
+
+    function resumeTicks(item as object) as longinteger
+        ticks = chainLookupReturn(item, "UserData.PlaybackPositionTicks", invalid)
+        if not isValid(ticks) then ticks = chainLookupReturn(item, "json.UserData.PlaybackPositionTicks", 0)
+        if not isValid(ticks) or not isNumber(ticks) then return 0
+        return ticks
+    end function
+
+    function findInProgress(items as object) as object
+        if not isValid(items) then return invalid
+        best = invalid
+        bestTicks = 0
+        for each item in items
+            ticks = resumeTicks(item)
+            if ticks > MIN_RESUME_TICKS and ticks > bestTicks
+                best = item
+                bestTicks = ticks
+            end if
+        end for
+        return best
+    end function
+
+    function withoutEpisode(items as object, episode as object) as object
+        kept = []
+        skipId = LCase(episodeId(episode))
+        if not isValid(items) then return kept
+        for each item in items
+            if skipId <> "" and isStringEqual(LCase(episodeId(item)), skipId) then continue for
+            kept.push(item)
+        end for
+        if kept.count() = 0 then return items
+        return kept
+    end function
+
+    function resumeFirst(items as object, episode as object) as object
+        queue = [episode]
+        skipId = LCase(episodeId(episode))
+        if isValid(items)
+            for each item in items
+                if skipId <> "" and isStringEqual(LCase(episodeId(item)), skipId) then continue for
+                queue.push(item)
+            end for
+        end if
+        ticks = resumeTicks(episode)
+        episode.startingPoint = ticks
+        setPlaybackStartIntent(episode, "resume")
+        return queue
+    end function
+
+    sub startFromBeginning(items as object)
+        if not isValid(items) then return
+        for each item in items
+            item.startingPoint = 0
+            setPlaybackStartIntent(item, "beginning")
+        end for
+    end sub
+end namespace

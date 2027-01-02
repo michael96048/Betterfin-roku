@@ -1,0 +1,6 @@
+[
+  {
+    "description": "Betterfin 1.0.9 asks for the password when a saved profile has no valid token, and opens Home only after sign-in succeeds.",
+    "author": "Betterfin"
+  }
+]

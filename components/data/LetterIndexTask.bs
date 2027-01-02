@@ -1,0 +1,177 @@
+' Asks the server where a library letter starts.
+' Limit=1 still returns TotalRecordCount, which is the index of the first title at that letter.
+import "pkg:/source/api/baserequest.bs"
+import "pkg:/source/utils/misc.bs"
+
+sub init()
+    m.top.functionName = "findLetterIndex"
+end sub
+
+function nextLetter(letter as string) as string
+    if letter = "#" then return "A"
+    code = Asc(UCase(letter))
+    if code < 65 or code >= 90 then return ""
+    return Chr(code + 1)
+end function
+
+function readJsonResponse(req as object) as object
+    if not isValid(req) then return { code: 0, body: invalid }
+    port = CreateObject("roMessagePort")
+    req.setMessagePort(port)
+    if req.AsyncGetToString()
+        msg = wait(30000, port)
+        if type(msg) = "roUrlEvent"
+            raw = msg.GetString()
+            body = invalid
+            if isValid(raw) and raw <> ""
+                body = ParseJson(raw)
+            end if
+            return { code: msg.GetResponseCode(), body: body }
+        end if
+    end if
+    return { code: 0, body: invalid }
+end function
+
+function queryText(params as object) as string
+    parts = []
+    for each key in ["ParentId", "parentid", "Recursive", "recursive", "IncludeItemTypes", "SortBy", "SortOrder", "NameLessThan", "Limit", "StartIndex", "UserId"]
+        value = params.LookupCI(key)
+        if isValid(value) and value.ToStr() <> ""
+            parts.push(key + "=" + value.ToStr())
+        end if
+    end for
+    return parts.join("&")
+end function
+
+function countItems(params as object, label as string) as integer
+    query = {}
+    query.append(params)
+    query.Limit = 1
+    query.EnableTotalRecordCount = true
+    response = readJsonResponse(APIRequest("Items", query))
+    code = 0
+    body = invalid
+    if isValid(response)
+        code = response.code
+        body = response.body
+    end if
+
+    total = -1
+    bodyType = "invalid"
+    if isValid(body)
+        bodyType = type(body)
+        if bodyType = "roArray" or bodyType = "Array"
+            print "[bf-az] count "; label; " status="; code; " body=array query="; queryText(query)
+            return -1
+        end if
+        counted = body.LookupCI("TotalRecordCount")
+        if isValid(counted) then total = Int(counted)
+    end if
+    print "[bf-az] count "; label; " status="; code; " TotalRecordCount="; total; " query="; queryText(query)
+    return total
+end function
+
+sub findLetterIndex()
+    letter = UCase(m.top.letter)
+    if letter = ""
+        m.top.letterIndex = -1
+        m.top.resultReady = true
+        m.top.done = true
+        return
+    end if
+
+    sortOrder = "Ascending"
+    if m.top.sortAscending <> true then sortOrder = "Descending"
+
+    parentId = m.top.itemId
+    params = {
+        ParentId: parentId,
+        SortBy: m.top.sortField,
+        SortOrder: sortOrder,
+        Recursive: true,
+        UserId: m.global.session.user.id
+    }
+    if m.top.recursive = false then params.Recursive = false
+
+    if isValidAndNotEmpty(m.top.searchTerm)
+        params.searchTerm = m.top.searchTerm
+    end if
+    if isValidAndNotEmpty(m.top.studioIds)
+        params.StudioIds = m.top.studioIds
+    end if
+    if isValidAndNotEmpty(m.top.genreIds)
+        params.genreIds = m.top.genreIds
+    end if
+
+    filter = LCase(m.top.filter)
+    if filter = "favorites"
+        params.Filters = "IsFavorite"
+        params.isFavorite = true
+    else if filter = "unplayed"
+        params.Filters = "IsUnplayed"
+    else if filter = "played"
+        params.Filters = "IsPlayed"
+    else if filter = "resumable"
+        params.Filters = "IsResumable"
+    end if
+
+    if filter <> "features" and isValid(m.top.filterOptions)
+        if m.top.filterOptions.count() > 0
+            params.append(m.top.filterOptions)
+        end if
+    end if
+
+    if isValidAndNotEmpty(m.top.itemType)
+        params.IncludeItemTypes = m.top.itemType
+    end if
+
+    total = countItems(params, "library")
+    m.top.totalRecordCount = total
+
+    if letter = "#" and m.top.sortAscending = true
+        m.top.letterIndex = 0
+        m.top.resultReady = true
+        m.top.done = true
+        return
+    end if
+
+    beforeParams = {}
+    beforeParams.append(params)
+    if letter = "#"
+        beforeParams.NameLessThan = "A"
+    else
+        beforeParams.NameLessThan = letter
+    end if
+    before = countItems(beforeParams, "letter")
+    if before < 0
+        m.top.letterIndex = -1
+        m.top.resultReady = true
+        m.top.done = true
+        return
+    end if
+
+    index = before
+    if m.top.sortAscending <> true
+        following = nextLetter(letter)
+        after = total
+        if following <> ""
+            afterParams = {}
+            afterParams.append(params)
+            afterParams.NameLessThan = following
+            after = countItems(afterParams, "next")
+        end if
+        if after < 0 or total < 0
+            m.top.letterIndex = -1
+            m.top.resultReady = true
+            m.top.done = true
+            return
+        end if
+        index = total - after
+        if index < 0 then index = 0
+    end if
+
+    if total >= 0 and index >= total and total > 0 then index = total - 1
+    m.top.letterIndex = index
+    m.top.resultReady = true
+    m.top.done = true
+end sub

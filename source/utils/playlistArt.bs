@@ -1,0 +1,157 @@
+' Playlist tile collages and focus backgrounds. Image URLs stay small and are cached by playlist.
+import "pkg:/source/api/Image.bs"
+import "pkg:/source/utils/misc.bs"
+
+namespace playlistArt
+    const POSTER_LIMIT = 4
+    const MOSAIC_LIMIT = 12
+
+    ' Same selection as the Android phone build: movies and series use their own id,
+    ' and an episode uses its series id. Primary image only.
+    function artId(item as object) as string
+        if not isValid(item) then return ""
+        itemType = LCase(item.LookupCI("Type") ?? item.LookupCI("type") ?? "")
+        if itemType = "series" or itemType = "movie" or itemType = "video" or itemType = "musicvideo"
+            artItemId = item.LookupCI("Id") ?? item.LookupCI("id") ?? ""
+            if isValidAndNotEmpty(artItemId) then return artItemId
+        end if
+        if itemType = "episode" or itemType = "season"
+            seriesId = item.LookupCI("SeriesId") ?? item.LookupCI("seriesId") ?? ""
+            if isValidAndNotEmpty(seriesId) then return seriesId
+            if itemType = "season"
+                seasonId = item.LookupCI("Id") ?? item.LookupCI("id") ?? ""
+                if isValidAndNotEmpty(seasonId) then return seasonId
+            end if
+        end if
+        return ""
+    end function
+
+    function hasPrimaryImage(item as object) as boolean
+        if not isValid(item) then return false
+        tags = item.LookupCI("ImageTags")
+        if isValid(tags) and isValidAndNotEmpty(tags.LookupCI("Primary")) then return true
+        if isValidAndNotEmpty(item.LookupCI("SeriesPrimaryImageTag")) then return true
+        return false
+    end function
+
+    function backdropId(item as object) as string
+        if not isValid(item) then return ""
+        parentId = item.LookupCI("ParentBackdropItemId")
+        if isValidAndNotEmpty(parentId) then return parentId
+        tags = item.LookupCI("BackdropImageTags")
+        if isValid(tags) and tags.count() > 0
+            itemId = item.LookupCI("Id")
+            if isValidAndNotEmpty(itemId) then return itemId
+        end if
+        seriesId = item.LookupCI("SeriesId")
+        if isValidAndNotEmpty(seriesId) then return seriesId
+        return ""
+    end function
+
+    function uniqueArtIds(items as object) as object
+        ids = []
+        seen = {}
+        if not isValid(items) then return ids
+        for each item in items
+            itemId = artId(item)
+            if itemId = "" then continue for
+            key = LCase(itemId)
+            if seen.DoesExist(key) then continue for
+            seen[key] = true
+            ids.push(itemId)
+            if ids.count() >= MOSAIC_LIMIT then exit for
+        end for
+        return ids
+    end function
+
+    function artChoice(item as object) as object
+        itemId = artId(item)
+        if itemId = "" then return invalid
+        return { id: itemId, imageType: "Primary" }
+    end function
+
+    function uniqueArtChoices(items as object) as object
+        choices = []
+        seen = {}
+        if not isValid(items) then return choices
+        for each item in items
+            choice = artChoice(item)
+            if not isValid(choice) then continue for
+            key = LCase(choice.id)
+            if seen.DoesExist(key) then continue for
+            seen[key] = true
+            choices.push(choice)
+            if choices.count() >= MOSAIC_LIMIT then exit for
+        end for
+        return choices
+    end function
+
+    function posterUrl(itemId as string, imageType = "Primary" as string) as string
+        if not isValidAndNotEmpty(itemId) then return ""
+        return ImageURL(itemId, imageType, { maxHeight: 180, maxWidth: 120, quality: 80 })
+    end function
+
+    function mosaicUrl(itemId as string, imageType = "Primary" as string) as string
+        if not isValidAndNotEmpty(itemId) then return ""
+        return ImageURL(itemId, imageType, { maxHeight: 220, maxWidth: 146, quality: 70 })
+    end function
+
+    function urlsForChoices(choices as object, mosaic as boolean) as object
+        urls = []
+        seen = {}
+        if not isValid(choices) then return urls
+        limit = POSTER_LIMIT
+        if mosaic then limit = MOSAIC_LIMIT
+        for each choice in choices
+            if urls.count() >= limit then exit for
+            url = posterUrl(choice.id, choice.imageType)
+            if mosaic then url = mosaicUrl(choice.id, choice.imageType)
+            if not isValidAndNotEmpty(url) then continue for
+            key = LCase(url)
+            if seen.DoesExist(key) then continue for
+            seen[key] = true
+            urls.push(url)
+        end for
+        return urls
+    end function
+
+    function urlsFor(ids as object, mosaic as boolean) as object
+        choices = []
+        if isValid(ids)
+            for each itemId in ids
+                choices.push({ id: itemId, imageType: "Primary" })
+            end for
+        end if
+        return urlsForChoices(choices, mosaic)
+    end function
+
+    function cached(playlistId as string) as object
+        if not isValidAndNotEmpty(playlistId) then return invalid
+        if not isValid(m.global) or not isValid(m.global.playlistArtCache) then return invalid
+        return m.global.playlistArtCache.LookupCI(playlistId)
+    end function
+
+    sub storeChoices(playlistId as string, choices as object)
+        if not isValidAndNotEmpty(playlistId) or not isValid(m.global) then return
+        cache = m.global.playlistArtCache
+        if not isValid(cache) then cache = {}
+        posters = urlsForChoices(choices, false)
+        mosaic = urlsForChoices(choices, true)
+        cache[LCase(playlistId)] = {
+            posters: posters,
+            mosaic: mosaic,
+            empty: (not isValid(choices) or choices.count() = 0)
+        }
+        m.global.playlistArtCache = cache
+    end sub
+
+    sub store(playlistId as string, artIds as object)
+        choices = []
+        if isValid(artIds)
+            for each itemId in artIds
+                choices.push({ id: itemId, imageType: "Primary" })
+            end for
+        end if
+        storeChoices(playlistId, choices)
+    end sub
+end namespace

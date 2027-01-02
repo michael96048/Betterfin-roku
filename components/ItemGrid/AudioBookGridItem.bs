@@ -91,11 +91,8 @@ end sub
 
 'Display or hide title Visibility on focus change
 sub focusChanged()
-    if m.top.itemHasFocus = true
-        m.posterText.repeatCount = -1
-    else
-        m.posterText.repeatCount = 0
-    end if
+    setScrollingLabelFocus(m.posterText, m.top.itemHasFocus = true)
+    setScrollingLabelFocus(m.subText, m.top.itemHasFocus = true)
 end sub
 
 'Hide backdrop and text when poster loaded

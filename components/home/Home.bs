@@ -75,7 +75,13 @@ sub OnScreenShown()
         overhang.callFunc("refreshUserBadge")
     end if
 
-    if isValid(m.top.lastFocus)
+    restoreLiveTvFocus = chainLookupReturn(m.global, "restoreLiveTvHomeFocus", false) = true
+    if restoreLiveTvFocus
+        m.global.restoreLiveTvHomeFocus = false
+        m.homeRows.setFocus(true)
+        m.homeRows.callFunc("focusLiveTvTile")
+        setLastFocus(m.homeRows)
+    else if isValid(m.top.lastFocus)
         if LCase(m.top.lastFocus.id) = "overhang"
             overhang.callFunc("highlightUser")
         end if
@@ -98,7 +104,16 @@ sub OnScreenShown()
             m.homeRows.callFunc("reloadFavorites")
         else
             refresh()
+            m.homeRows.callFunc("reloadLibrariesIfEmpty")
+            m.homeRows.callFunc("refreshContinueWatching")
+            print "[bf-cw] Home refreshed Continue Watching"
         end if
+    end if
+
+    if restoreLiveTvFocus
+        m.homeRows.setFocus(true)
+        m.homeRows.callFunc("focusLiveTvTile")
+        setLastFocus(m.homeRows)
     end if
 
     ' post the device profile the first time this screen is loaded
@@ -216,6 +231,10 @@ sub onMyListLoaded()
         dialogData.unshift(tr("Remove from Continue Watching"))
         paramData.SeriesId = chainLookupReturn(focusedItem, "json.SeriesId", "")
         paramData.resumeTicks = chainLookupReturn(focusedItem, "json.UserData.PlaybackPositionTicks", 0)
+        if chainLookupReturn(focusedItem, "json.ContinuePlaylist", false) = true
+            paramData.ContinuePlaylist = true
+            paramData.resumeTicks = 1
+        end if
     end if
 
     if isStringEqual(focusedItem.LookupCI("type"), ItemType.PLAYLIST) and showPlaylists.hasShowsLocal(focusedItem.LookupCI("id"))
@@ -287,6 +306,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
 
         if isStringEqual(key, KeyCode.OK)
             if m.searchButton.hasFocus()
+                m.global.searchScope = { title: "Search", kind: "all", libraryId: "" }
                 m.top.getScene().jumpTo = {
                     selectionType: "search"
                 }

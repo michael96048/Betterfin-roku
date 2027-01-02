@@ -7,6 +7,8 @@ import "pkg:/source/enums/ViewLoadStatus.bs"
 import "pkg:/source/utils/misc.bs"
 import "pkg:/source/utils/showPlaylists.bs"
 import "pkg:/source/utils/showShuffleWatch.bs"
+import "pkg:/source/utils/shuffleResume.bs"
+import "pkg:/source/utils/playlistWatch.bs"
 
 sub init()
     m.focuedItem = 0
@@ -109,6 +111,7 @@ sub pageContentChanged()
     if isValid(title)
         title.font.size = 60
         title.text = item.title
+        setScrollingLabelFocus(title, true)
     end if
 
     runtime = m.top.findNode("runtime")
@@ -331,7 +334,19 @@ function onKeyEvent(key as string, press as boolean) as boolean
                 if not isValid(selectedButton) then return false
 
                 if isStringEqual(chainLookup(selectedButton, "id"), "resume")
-                    m.top.playlistItemSelected = getFirstUnplayedItem(m.top.listData)
+                    playlistId = chainLookupReturn(m.top.pageContent, "id", "")
+                    saved = playlistWatch.active()
+                    if isValid(saved) and isStringEqual(saved.LookupCI("playlistId") ?? "", playlistId)
+                        ' Resume fetches playlist items. Hand that to the main loop, same as the Continue Watching tile.
+                        m.top.resumeSavedPlaylist = not m.top.resumeSavedPlaylist
+                        return true
+                    end if
+
+                    ' No saved playlist position: start from the first playable item.
+                    firstPlayableIndex = getFirstPlayableIndex()
+                    firstItem = m.top.listData.getChild(firstPlayableIndex)
+                    if isValid(firstItem) then firstItem.startingPoint = 0
+                    m.top.playlistItemSelected = firstPlayableIndex
                     return true
                 end if
 
@@ -360,6 +375,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
                     end if
                     m.global.queueManager.callFunc("set", playableItems)
                     m.global.queueManager.callFunc("setShuffle", true)
+                    playlistWatch.beginSession(chainLookupReturn(m.top.pageContent, "id", ""), chainLookupReturn(m.top.pageContent, "title", ""))
                     m.global.queueManager.callFunc("playQueue", true)
                     return true
                 end if
@@ -645,6 +661,7 @@ sub startShowShuffle()
     m.isShufflingShows = true
     startLoadingSpinner(false)
 
+    m.global.showShufflePlaylistId = playlistId
     m.shuffleShowPlaylistTask = createObject("roSGNode", "ShuffleShowPlaylistTask")
     m.shuffleShowPlaylistTask.playlistId = playlistId
     m.shuffleShowPlaylistTask.observeFieldScoped("done", "onShowShuffleTaskDone")
@@ -686,7 +703,61 @@ sub onShowShuffleTaskDone()
         return
     end if
 
-    showShuffleWatch.beginSession()
+    playlistId = chainLookupReturn(m.top.pageContent, "id", chainLookupReturn(m.global, "showShufflePlaylistId", ""))
+    resumePoint = showShuffleWatch.playlistResume(playlistId)
+    if isValid(resumePoint)
+        m.pendingShowShuffleQueue = queue
+        m.pendingShowShuffleResume = resumePoint
+        dialog = CreateObject("roSGNode", "StandardMessageDialog")
+        dialog.title = tr("Shuffle Shows")
+        dialog.message = [tr("This shuffle has an episode in progress.")]
+        dialog.buttons = [tr("Resume episode"), tr("Start a new episode")]
+        dialog.observeField("buttonSelected", "onShowShuffleResumeChoice")
+        m.showShuffleResumeDialog = dialog
+        m.top.getScene().dialog = dialog
+        return
+    end if
+
+    showShuffleWatch.beginSession(playlistId)
+    m.global.queueManager.callFunc("resetShuffle")
+    m.global.queueManager.callFunc("set", queue)
+    m.global.queueManager.callFunc("playQueue")
+end sub
+
+sub onShowShuffleResumeChoice()
+    if not isValid(m.showShuffleResumeDialog) then return
+    choice = m.showShuffleResumeDialog.buttonSelected
+    m.showShuffleResumeDialog.close = true
+    m.showShuffleResumeDialog = invalid
+    queue = m.pendingShowShuffleQueue
+    resumePoint = m.pendingShowShuffleResume
+    m.pendingShowShuffleQueue = invalid
+    m.pendingShowShuffleResume = invalid
+    if not isValid(queue) then return
+
+    playlistId = chainLookupReturn(m.global, "showShufflePlaylistId", "")
+    if choice = 0 and isValid(resumePoint)
+        resumeItem = invalid
+        for each item in queue
+            if isStringEqual(shuffleResume.episodeId(item), resumePoint.episodeId)
+                resumeItem = item
+                exit for
+            end if
+        end for
+        if isValid(resumeItem) then queue = shuffleResume.resumeFirst(queue, resumeItem)
+    else
+        showShuffleWatch.clearPlaylistResume(playlistId)
+        if isValid(resumePoint)
+            kept = []
+            for each item in queue
+                if not isStringEqual(shuffleResume.episodeId(item), resumePoint.episodeId) then kept.push(item)
+            end for
+            if kept.count() > 0 then queue = kept
+        end if
+        shuffleResume.startFromBeginning(queue)
+    end if
+
+    showShuffleWatch.beginSession(playlistId)
     m.global.queueManager.callFunc("resetShuffle")
     m.global.queueManager.callFunc("set", queue)
     m.global.queueManager.callFunc("playQueue")

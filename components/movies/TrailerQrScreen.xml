@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="TrailerQrScreen" extends="JFScreen">
+  <interface>
+    <field id="trailerUrl" type="string" onChange="onTrailerUrlChanged" />
+    <field id="trailerTitle" type="string" value="Trailer" />
+  </interface>
+  <children>
+    <Rectangle id="background" width="1920" height="1080" color="0x101010FF" />
+    <Label id="title" text="Trailer" translation="[120, 80]" width="1200" height="56" font="font:LargeBoldSystemFont" />
+    <Label id="itemTitle" text="" translation="[120, 150]" width="1200" height="44" font="font:MediumSystemFont" color="0xD0D0D0FF" />
+    <Label id="help" text="Scan this code to open the trailer on your phone." translation="[120, 230]" width="900" height="80" wrap="true" font="font:SmallSystemFont" />
+    <Label id="shortUrl" text="" translation="[120, 330]" width="900" height="80" wrap="true" font="font:MediumSystemFont" color="0xD0D0D0FF" />
+    <Label id="hint" text="Back closes this screen." translation="[120, 990]" width="1200" height="36" font="font:SmallSystemFont" color="0xB0B0B0FF" />
+    <Group id="qrPanel" translation="[1280, 220]">
+      <Rectangle id="qrQuiet" width="410" height="410" color="0xFFFFFFFF" />
+      <Group id="qrModules" translation="[40, 40]" />
+    </Group>
+  </children>
+</component>

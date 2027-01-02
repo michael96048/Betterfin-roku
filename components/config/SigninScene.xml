@@ -23,7 +23,8 @@
     <CheckList
       id="saveCredentials"
       checkedState="[true]"
-      translation="[560, 771]"
+      numRows="1"
+      translation="[560, 756]"
       focusFootprintBitmapUri=""
       drawFocusFeedback="false">
       <ContentNode role="content">
@@ -31,9 +32,21 @@
       </ContentNode>
     </CheckList>
 
+    <CheckList
+      id="autoSignIn"
+      checkedState="[false]"
+      numRows="1"
+      translation="[560, 816]"
+      focusFootprintBitmapUri=""
+      drawFocusFeedback="false">
+      <ContentNode role="content">
+        <ContentNode title="Stay signed in with this user" />
+      </ContentNode>
+    </CheckList>
+
     <StandardButton
       id="submit"
-      text="Submit"
+      text="Sign In"
       height="85"
       width="350"
       translation="[785,900]" />
@@ -42,5 +55,6 @@
     <field id="user" type="string" onchange="onUserChange" value="" />
     <field id="profileImageUri" type="string" onchange="onProfileImageUriChange" value="" alwaysNotify="true" />
     <field id="alert" type="string" onchange="onAlertChange" value="" />
+    <field id="autoSignInChecked" type="boolean" value="false" alwaysNotify="true" />
   </interface>
 </component>

@@ -1,0 +1,57 @@
+' Remember one signed-in account per server and open it on the next launch.
+import "pkg:/source/utils/config.bs"
+import "pkg:/source/utils/misc.bs"
+
+namespace autoSignIn
+    const KEY_PREFIX = "betterfin.autoSignIn."
+
+    function serverKey(serverId as string) as string
+        if not isValidAndNotEmpty(serverId) then return ""
+        return KEY_PREFIX + LCase(serverId)
+    end function
+
+    function currentServerId() as string
+        serverId = chainLookupReturn(m.global, "session.server.id", "")
+        if not isValidAndNotEmpty(serverId) then serverId = chainLookupReturn(m.global, "session.server.Id", "")
+        return serverId
+    end function
+
+    function savedUserId(serverId = "" as string) as string
+        if serverId = "" then serverId = currentServerId()
+        key = serverKey(serverId)
+        if key = "" then return ""
+        saved = get_setting(key, "")
+        if not isValid(saved) then return ""
+        return saved
+    end function
+
+    function isEnabled(serverId as string, userId as string) as boolean
+        if not isValidAndNotEmpty(userId) then return false
+        return isStringEqual(savedUserId(serverId), userId)
+    end function
+
+    sub enable(serverId as string, userId as string)
+        key = serverKey(serverId)
+        if key = "" or not isValidAndNotEmpty(userId) then return
+        set_setting(key, userId)
+    end sub
+
+    sub clear()
+        clearServer(currentServerId())
+    end sub
+
+    sub clearServer(serverId as string)
+        key = serverKey(serverId)
+        if key = "" then return
+        unset_setting(key)
+    end sub
+
+    sub rememberIfChecked(checked as boolean, userId as string)
+        serverId = currentServerId()
+        if checked = true
+            enable(serverId, userId)
+        else if isEnabled(serverId, userId)
+            clearServer(serverId)
+        end if
+    end sub
+end namespace

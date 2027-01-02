@@ -61,6 +61,24 @@ sub Main (args as dynamic) as void
     m.global.searchIndexLastCheck = 0
     m.global.addField("searchIndexTask", "node", false)
     m.global.addField("showShufflePlayback", "boolean", false)
+    m.global.addField("showShufflePlaylistId", "string", false)
+    m.global.showShufflePlaylistId = ""
+    m.global.addField("librarySetupNotice", "integer", true)
+    m.global.librarySetupNotice = 0
+    m.global.addField("playlistArtCache", "assocarray", false)
+    m.global.playlistArtCache = {}
+    m.global.addField("playlistArtQueue", "array", false)
+    m.global.playlistArtQueue = []
+    m.global.addField("playlistArtUpdated", "string", true)
+    m.global.playlistArtUpdated = ""
+    m.global.addField("restoreLiveTvHomeFocus", "boolean", false)
+    m.global.restoreLiveTvHomeFocus = false
+    m.global.addField("playlistPlaybackId", "string", false)
+    m.global.playlistPlaybackId = ""
+    m.global.addField("playlistPlaybackName", "string", false)
+    m.global.playlistPlaybackName = ""
+    m.global.addField("searchScope", "assocarray", false)
+    m.global.searchScope = { title: "Search", kind: "all", libraryId: "" }
     m.global.addField("switchUserRequested", "boolean", false)
     m.global.switchUserRequested = false
     m.global.observeField("switchUserRequested", m.port)
@@ -80,8 +98,10 @@ sub Main (args as dynamic) as void
     app_start:
     m.global.addField("deepLinkMediaType", "string", false)
     m.global.addField("deepLinkContentId", "string", false)
+    m.global.addField("pendingDeepLink", "assocarray", false)
     m.global.deepLinkMediaType = ""
     m.global.deepLinkContentId = ""
+    m.global.pendingDeepLink = invalid
     if isValid(args)
         if isValidAndNotEmpty(args.mediaType) then m.global.deepLinkMediaType = args.mediaType
         if isValidAndNotEmpty(args.contentId) then m.global.deepLinkContentId = args.contentId
@@ -93,6 +113,10 @@ sub Main (args as dynamic) as void
 
     ' First thing to do is validate the ability to use the API
     if not LoginFlow() then return
+    if not isValidAndNotEmpty(chainLookupReturn(m.global, "session.user.id", "")) or not isValidAndNotEmpty(chainLookupReturn(m.global, "session.user.authToken", ""))
+        print "Home blocked because the signed-in session has no auth token"
+        return
+    end if
 
     ' Set user's chosen colors
     setUserColors()
@@ -163,6 +187,9 @@ sub Main (args as dynamic) as void
 
     ' Check if we were sent content to play with the startup command (Deep Link)
     onDeepLinkingEvent(args)
+    if isValid(m.global.pendingDeepLink)
+        onDeepLinkingEvent(m.global.pendingDeepLink)
+    end if
 
     while true
         msg = wait(0, m.port)
@@ -179,7 +206,6 @@ sub Main (args as dynamic) as void
 
         if isNodeEvent(msg, "switchUserRequested") and m.global.switchUserRequested = true
             m.global.switchUserRequested = false
-            searchIndex.clearCurrent()
             m.switchReturnUserId = chainLookupReturn(m.global, "session.user.id", "")
             SignOut(false)
             setUserColors()
@@ -245,6 +271,8 @@ sub Main (args as dynamic) as void
             onSubtitleLanguageButtonSelectedEvent()
         else if isNodeEvent(msg, "playlistItemSelected")
             onPlaylistItemSelectedEvent(msg)
+        else if isNodeEvent(msg, "resumeSavedPlaylist")
+            onResumeSavedPlaylistEvent(msg)
         else if isNodeEvent(msg, "playArtistSelected")
             onPlayArtistSelectedEvent(msg)
         else if isNodeEvent(msg, "instantMixSelected")
@@ -269,14 +297,12 @@ sub Main (args as dynamic) as void
                 sceneManager.callFunc("clearScenes")
                 goto app_start
             else if isStringEqual(button.id, "whos_watching")
-                searchIndex.clearCurrent()
                 SignOut(false)
                 setUserColors()
                 sceneManager.callFunc("clearScenes")
                 m.whosWatchingHandled = false
                 goto app_start
             else if isStringEqual(button.id, "change_user")
-                searchIndex.clearCurrent()
                 SignOut(false)
                 ' Reset colors to defaults
                 setUserColors()

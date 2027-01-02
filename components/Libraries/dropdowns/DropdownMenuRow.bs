@@ -62,6 +62,9 @@ sub init()
     m.viewButton.focusBackground = chainLookupReturn(m.global.session, "user.settings.colorCursor", ColorPalette.HIGHLIGHT)
 
     setSearchBackground(SearchButtonState.INACTIVE)
+    searchOption = m.top.findNode("searchOption")
+    if isValid(searchOption) then searchOption.visible = false
+    m.voiceBox.visible = false
 end sub
 
 sub onMicIconBlendColorChange()
@@ -123,11 +126,12 @@ end sub
 ' Using the user's cursor position, determine which dropdown is above them
 function getOverhangingButton(numColumns as integer, currFocusColumn as integer)
     if numColumns = 4
-        shortButtonList = [m.voiceBox, m.sortButton, m.filterButton, m.viewButton]
+        shortButtonList = [m.sortButton, m.filterButton, m.viewButton]
+        if currFocusColumn >= shortButtonList.count() then currFocusColumn = shortButtonList.count() - 1
         return shortButtonList[currFocusColumn]
     end if
 
-    buttonList = [m.voiceBox, m.sortButton, m.sortOrderButton, m.filterButton, m.viewButton]
+    buttonList = [m.sortButton, m.sortOrderButton, m.filterButton, m.viewButton]
 
     columnDisplacement = (numColumns / buttonList.count())
 
@@ -224,12 +228,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
         end if
 
         if m.sortButton.isinFocusChain()
-            m.voiceBox.setFocus(true)
-            setSearchBackground(SearchButtonState.ACTIVE)
-            m.sortButton.focus = false
-            group = m.global.sceneManager.callFunc("getActiveScene")
-            group.lastFocus = m.voiceBox
-            return true
+            return false
         end if
 
         if m.sortOrderButton.isinFocusChain()

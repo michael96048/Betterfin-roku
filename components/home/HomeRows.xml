@@ -7,10 +7,12 @@
     <function name="isFocusOnFavoriteRow" />
     <function name="reloadFavorites" />
     <function name="loadLibraries" />
+    <function name="reloadLibrariesIfEmpty" />
     <function name="refreshContinueWatching" />
     <function name="refreshNextUp" />
     <function name="removeContinueWatchingItem" />
     <function name="applyHomeWatchedState" />
     <function name="refreshPinnedShowPlaylists" />
+    <function name="focusLiveTvTile" />
   </interface>
 </component>

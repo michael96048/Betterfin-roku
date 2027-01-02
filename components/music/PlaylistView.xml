@@ -4,7 +4,7 @@
     <LayoutGroup id="toplevel" layoutDirection="vert" translation="[100, 100]" itemSpacings="[20]">
       <LayoutGroup layoutDirection="horiz" itemSpacings="[15]">
         <LayoutGroup layoutDirection="vert" itemSpacings="[25]">
-          <ScrollingText id="title" horizAlign="left" font="font:MediumBoldSystemFont" maxWidth="1380" height="45" />
+          <ScrollingText id="title" horizAlign="left" font="font:MediumBoldSystemFont" maxWidth="1380" height="45" repeatCount="0" />
 
           <LayoutGroup layoutDirection="horiz" itemSpacings="[25]">
             <LayoutGroup layoutDirection="horiz" itemSpacings="[15]">
@@ -101,6 +101,7 @@
     <field id="shuffleShowPlaylist" type="bool" alwaysNotify="true" />
     <field id="cancelShuffleShowPlaylist" type="bool" alwaysNotify="true" />
     <field id="togglePlaylistPin" type="bool" alwaysNotify="true" />
+    <field id="resumeSavedPlaylist" type="bool" alwaysNotify="true" />
     <field id="playlistPinned" type="bool" value="false" onChange="updatePinPlaylistButton" />
     <field id="emptyPlaylistMessage" type="string" value="" />
   </interface>

@@ -9,6 +9,7 @@
     <field id="changePictureUserId" type="string" alwaysNotify="true" />
     <field id="serverUserMode" type="boolean" value="false" />
     <field id="preselectUserId" type="string" value="" />
+    <field id="autoSignInChecked" type="boolean" value="false" alwaysNotify="true" />
   </interface>
   <children>
     <Rectangle width="1920" height="1080" color="0x070B14FF" />
@@ -16,7 +17,23 @@
     <Poster id="finLogo" uri="pkg:/images/logo.png" translation="[860, 36]" width="200" height="90" loadDisplayMode="scaleToFit" />
     <Label id="title" text="Who's watching?" translation="[0, 140]" width="1920" height="70" horizAlign="center" font="font:LargeBoldSystemFont" color="0xFFFFFFFF" />
     <Label id="help" text="Press * on a profile to remove it or change its picture." translation="[160, 214]" width="1600" height="40" horizAlign="center" font="font:SmallSystemFont" color="0xD5E4F2FF" />
-    <Group id="profileTiles" translation="[80, 300]" />
+    <CheckList
+      id="autoSignIn"
+      checkedState="[false]"
+      translation="[560, 258]"
+      focusFootprintBitmapUri=""
+      drawFocusFeedback="false">
+      <ContentNode role="content">
+        <ContentNode title="Stay signed in with this user" />
+      </ContentNode>
+    </CheckList>
+    <StandardButton
+      id="signInButton"
+      text="Sign In"
+      height="70"
+      width="280"
+      translation="[820, 318]" />
+    <Group id="profileTiles" translation="[80, 410]" />
     <Label id="status" text="" translation="[160, 920]" width="1600" height="50" horizAlign="center" font="font:SmallSystemFont" color="0xFFFFFFFF" />
   </children>
 </component>

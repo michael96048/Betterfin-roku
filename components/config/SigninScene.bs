@@ -85,6 +85,35 @@ sub init()
 
     saveCredentials.uncheckedIconUri = "pkg:/images/icons/checkboxUnchecked.png"
     saveCredentials.focusedUncheckedIconUri = "pkg:/images/icons/checkboxUnchecked.png"
+
+    autoSignInBox = m.top.findNode("autoSignIn")
+    autoSignInBox.focusedColor = ColorPalette.HIGHLIGHT
+    autoSignInBox.font.size = 30
+    autoSignInBox.focusedFont.size = 30
+    autoSignInBox.checkedIconUri = "pkg:/images/icons/checkboxChecked.png"
+    autoSignInBox.focusedCheckedIconUri = "pkg:/images/icons/checkboxChecked.png"
+    autoSignInBox.uncheckedIconUri = "pkg:/images/icons/checkboxUnchecked.png"
+    autoSignInBox.focusedUncheckedIconUri = "pkg:/images/icons/checkboxUnchecked.png"
+    autoSignInBox.observeField("checkedState", "onAutoSignInChanged")
+    sizeSignInCheckboxLabel(autoSignInBox, "Stay signed in with this user")
+end sub
+
+sub sizeSignInCheckboxLabel(checkList as object, label as string)
+    if not isValid(checkList) then return
+    probe = CreateObject("roSGNode", "Label")
+    if isValid(checkList.font) then probe.font = checkList.font
+    probe.text = label
+    bounds = probe.boundingRect()
+    textWidth = 420
+    if isValid(bounds) and bounds.width > 0 then textWidth = Int(bounds.width) + 8
+    itemWidth = textWidth + 72
+    checkList.itemSize = [itemWidth, 48]
+    checkList.numRows = 1
+end sub
+
+sub onAutoSignInChanged()
+    autoSignInBox = m.top.findNode("autoSignIn")
+    m.top.autoSignInChecked = autoSignInBox.checkedState[0] = true
 end sub
 
 sub onAlertChange()
@@ -121,6 +150,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
 
     list = m.top.findNode("configOptions")
     saveCredentials = m.top.findNode("saveCredentials")
+    autoSignInBox = m.top.findNode("autoSignIn")
 
     if key = KeyCode.BACK
         m.top.backPressed = true
@@ -139,7 +169,15 @@ function onKeyEvent(key as string, press as boolean) as boolean
         return false
     end if
 
-    if key = KeyCode.DOWN and saveCredentials.isInFocusChain()
+    if key = KeyCode.DOWN and (saveCredentials.hasFocus() or saveCredentials.isInFocusChain())
+        autoSignInBox.setFocus(true)
+        group = m.global.sceneManager.callFunc("getActiveScene")
+        group.lastFocus = autoSignInBox
+        return true
+    end if
+
+    if key = KeyCode.DOWN and (autoSignInBox.hasFocus() or autoSignInBox.isInFocusChain())
+        autoSignInBox.setFocus(false)
         m.submit.setFocus(true)
         m.submit.focus = true
 
@@ -151,6 +189,13 @@ function onKeyEvent(key as string, press as boolean) as boolean
     if key = KeyCode.UP and m.submit.hasFocus()
         m.submit.focus = false
 
+        autoSignInBox.setFocus(true)
+        group = m.global.sceneManager.callFunc("getActiveScene")
+        group.lastFocus = autoSignInBox
+        return true
+    end if
+
+    if key = KeyCode.UP and autoSignInBox.isInFocusChain()
         saveCredentials.setFocus(true)
         group = m.global.sceneManager.callFunc("getActiveScene")
         group.lastFocus = saveCredentials

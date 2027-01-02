@@ -237,6 +237,7 @@ end sub
 '
 sub onItemTitleTextChanged()
     m.itemTitle.text = m.top.itemTitleText
+    setScrollingLabelFocus(m.itemTitle, true)
 end sub
 
 sub onItemSubtitleTextChanged()

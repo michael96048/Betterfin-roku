@@ -2,6 +2,7 @@
 import "pkg:/source/utils/misc.bs"
 import "pkg:/source/utils/session.bs"
 import "pkg:/source/utils/searchIndex.bs"
+import "pkg:/source/utils/autoSignIn.bs"
 import "pkg:/source/utils/deviceProfiles.bs"
 
 function get_token(user as string, password as string)
@@ -12,6 +13,7 @@ function get_token(user as string, password as string)
 
     if json = invalid then return invalid
 
+    print "AuthenticateByName succeeded"
     userdata = CreateObject("roSGNode", "UserData")
     userdata.json = json
     userdata.callFunc("saveToRegistry")
@@ -36,9 +38,9 @@ end function
 sub SignOut(deleteSavedEntry = true as boolean)
     m.global.queueManager.callFunc("clear")
     m.global.audioPlayer.control = "stop"
-    searchIndex.clearCurrent()
-
     if deleteSavedEntry
+        searchIndex.clearCurrent()
+        autoSignIn.clear()
         unset_user_setting("token")
         unset_user_setting("username")
     end if

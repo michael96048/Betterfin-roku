@@ -1,0 +1,55 @@
+' Letter keys scroll the full library list. They do not filter it.
+import "pkg:/source/utils/misc.bs"
+
+function librarySortKey(name as string) as string
+    if not isValidAndNotEmpty(name) then return ""
+    key = name.Trim()
+    lower = LCase(key)
+    if Left(lower, 4) = "the "
+        key = Mid(key, 5).Trim()
+    else if Left(lower, 3) = "an "
+        key = Mid(key, 4).Trim()
+    else if Left(lower, 2) = "a "
+        key = Mid(key, 3).Trim()
+    end if
+    return key
+end function
+
+function libraryItemSortName(item as object) as string
+    if not isValid(item) then return ""
+    sortName = chainLookupReturn(item, "json.SortName", "")
+    if isValidAndNotEmpty(sortName) then return librarySortKey(sortName)
+    name = chainLookupReturn(item, "json.Name", "")
+    if isValidAndNotEmpty(name) then return librarySortKey(name)
+    title = item.LookupCI("title")
+    if isValidAndNotEmpty(title) then return librarySortKey(title)
+    name = item.LookupCI("name")
+    if isValidAndNotEmpty(name) then return librarySortKey(name)
+    return ""
+end function
+
+function libraryLetterMatches(name as string, letter as string) as boolean
+    if not isValidAndNotEmpty(name) or not isValidAndNotEmpty(letter) then return false
+    first = UCase(Left(name.Trim(), 1))
+    if letter = "#"
+        code = Asc(first)
+        return code < 65 or code > 90
+    end if
+    return first = UCase(letter)
+end function
+
+function libraryLetterIndex(content as object, letter as string) as integer
+    if not isValid(content) or not isValidAndNotEmpty(letter) then return -1
+    count = content.getChildCount()
+    fallback = -1
+    wanted = UCase(letter)
+    for i = 0 to count - 1
+        name = libraryItemSortName(content.getChild(i))
+        if libraryLetterMatches(name, letter) then return i
+        if fallback < 0 and letter <> "#" and isValidAndNotEmpty(name)
+            first = UCase(Left(name.Trim(), 1))
+            if first > wanted then fallback = i
+        end if
+    end for
+    return fallback
+end function

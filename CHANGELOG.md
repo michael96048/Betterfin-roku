@@ -1,5 +1,90 @@
 # Changelog
 
+## 1.0.19
+
+- Home replaces the On Now row with a Live TV tile in My Media. The tile opens the TV Guide, and Back returns focus to that tile.
+
+## 1.0.18
+
+- Playlist Resume uses the same main-loop path as the Continue Watching playlist card, so item lookup does not run on the render thread.
+
+## 1.0.17
+
+- Playlist Resume starts the saved playlist item at the saved position, and starts from the first playable item when nothing is saved.
+
+## 1.0.16
+
+- Trailer opens a QR code and short link for a YouTube trailer, plays a local trailer when Jellyfin has one, and says No trailer available when neither exists.
+
+## 1.0.15
+
+- A show-shuffle playlist uses its locally saved series for the tile and faded background, even when the server playlist is empty.
+- An empty playlist tile shows the fin icon fitted inside the tile.
+
+## 1.0.14
+
+- A library letter jump waits for the server index before moving the grid, and fallback paging continues until that letter is loaded.
+- Playlist tiles keep the first successful poster list. An empty playlist shows the fin art and no faded poster background.
+- The first playlist progress event after a resume keeps the saved start position.
+
+## 1.0.13
+
+- A library letter jump reads the server count with Limit=1, logs the request status, and pages to the letter if the count is unavailable.
+- Playlist art logs the node type and fetch status, then falls back to items under that id. One poster stays a single tile image.
+- The playlist background fills the screen again, and unfocused playlist tiles keep their labels.
+- Resuming a playlist Continue Watching card starts at the saved position, and the progress bar stays visible.
+
+## 1.0.12
+
+- A library letter jump asks the server for the SortName index, then loads through that title and focuses it.
+- Playlist tiles include series and season items, and one series stays a single poster on the tile and the faded background.
+- Playlist Continue Watching saves the playback position and shows the card after a real watch position is stored.
+
+## 1.0.11
+
+- A library letter jump keeps loading until the target title is on screen, then focuses it.
+- Playlist tiles use the same series and movie posters as the Android phone build.
+- Returning Home refreshes Continue Watching, including a playlist that was just played.
+- Back from a TV library returns to Home and does not close the channel.
+
+## 1.0.10
+
+- Playing a playlist no longer crashes. The episode jump check now runs only for a single episode.
+- A library letter jump focuses the first title for that letter in SortName order, ignoring a leading The, A, or An.
+- Playlist tiles fall back to series, primary, or backdrop art, then the Betterfin logo. One series shows as a single poster.
+- A successful password sign-in logs one line and does not log the token.
+
+## 1.0.9
+
+- Selecting a saved profile with no valid token opens the password screen. Home opens only after the session has a validated auth token.
+- An empty server response no longer stops sign-in while the reply is being read.
+- The Who's watching Sign In button uses the same colors as the other sign-in buttons.
+
+## 1.0.8
+
+- Auto sign-in opens Home only after the server confirms the saved user and token. A rejected token no longer leaves library, item, and playback requests failing.
+- Home reloads My Media if the first library load came back empty.
+- Select on a search result opens that title.
+- Who's watching has a Sign In button. Down from Stay signed in with this user moves to Sign In, and Select on a profile signs that user in.
+
+## 1.0.7
+
+- The sign-in checkbox says Stay signed in with this user, and the full label stays on one line.
+- Choosing a letter in a library scrolls the full list to that letter. The list is no longer filtered.
+- Search uses the same Search screen everywhere. Home searches the library, TV Shows searches series, Movies searches movies, and other libraries stay inside that library.
+- Playlist tiles keep each poster whole, show one poster when a playlist has one series, and fall back to series or backdrop art before a blank name card.
+- Focusing a playlist shows a faded grid of its series posters behind the library.
+- A series deep link starts the resume episode, the next episode, or the first episode.
+
+## 1.0.6
+
+- Episode, poster, and row titles scroll only on the focused item, and only when the title is too long to fit. Other titles stay still and end with an ellipsis.
+- Episode descriptions wrap as one paragraph with a single ellipsis at the end.
+- Shuffle on a show or Show-Shuffle playlist asks Resume episode or Start a new episode when an episode is in progress.
+- The library setup banner appears only for a first download, a cache rebuild, or a new library download. A normal launch keeps the saved title list.
+- Sign-in can remember one account per server with Sign in automatically. Down from that checkbox moves to the sign-in button.
+- Playlist tiles show a collage of the shows or movies in the playlist, and focusing a playlist shows those posters as a dimmed backdrop.
+
 ## 1.0.5
 
 - After a successful purchase or restore, the unlock screen hides Buy and Restore, shows the confirmation, and returns to Settings or the launch screen.

@@ -2,7 +2,7 @@
 <component name="DropdownMenuRow" extends="Group">
   <children>
     <LayoutGroup id="dropdownOptions" layoutDirection="horiz" itemSpacings="[15]">
-      <LayoutGroup layoutDirection="vert" itemSpacings="[10]">
+      <LayoutGroup id="searchOption" layoutDirection="vert" itemSpacings="[10]" visible="false">
         <Text font="font:SmallSystemFont" text="Search" />
         <Poster id="voiceBoxBackground" uri="pkg:/images/white.9.png" blendColor="#FFFFFF" height="75" width="335">
           <VoiceTextEditBox

@@ -6,6 +6,12 @@
     <Poster id="itemPoster" width="464" height="261" loadDisplayMode="scaleToZoom">
       <PlayedCheckmark id="playedIndicator" translation="[375, 0]" />
     </Poster>
+    <Group id="playlistCollage" visible="false">
+      <Poster id="collage0" loadDisplayMode="scaleToFit" />
+      <Poster id="collage1" loadDisplayMode="scaleToFit" />
+      <Poster id="collage2" loadDisplayMode="scaleToFit" />
+      <Poster id="collage3" loadDisplayMode="scaleToFit" />
+    </Group>
 
     <Rectangle id="progressBackground" visible="false" width="464" height="8" translation="[0,253]">
       <Rectangle id="progress" width="0" height="8" />

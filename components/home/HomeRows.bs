@@ -9,6 +9,7 @@ import "pkg:/source/utils/homeRowsConfig.bs"
 import "pkg:/source/utils/misc.bs"
 import "pkg:/source/utils/homeSnapshots.bs"
 import "pkg:/source/utils/showShuffleWatch.bs"
+import "pkg:/source/utils/playlistWatch.bs"
 import "pkg:/source/utils/recommendations.bs"
 
 const LOADING_WAIT_TIME = 2
@@ -50,9 +51,6 @@ sub init()
     m.LoadNextUpTask = createObject("roSGNode", "LoadItemsTask")
     m.LoadNextUpTask.itemsToLoad = "nextUp"
 
-    m.LoadOnNowTask = createObject("roSGNode", "LoadItemsTask")
-    m.LoadOnNowTask.itemsToLoad = "onNow"
-
     m.LoadFavoritesTask = createObject("roSGNode", "LoadItemsTask")
     m.LoadFavoritesTask.itemsToLoad = "favorites"
 
@@ -67,6 +65,14 @@ sub init()
 end sub
 
 sub loadLibraries()
+    m.LoadLibrariesTask.control = "RUN"
+end sub
+
+sub reloadLibrariesIfEmpty()
+    if isValidAndNotEmpty(m.libraryData) then return
+    m.libraryLoadRetried = false
+    m.LoadLibrariesTask.unobserveField("content")
+    m.LoadLibrariesTask.observeField("content", "onLibrariesLoaded")
     m.LoadLibrariesTask.control = "RUN"
 end sub
 
@@ -246,6 +252,13 @@ sub onLibrariesLoaded()
     m.libraryData = m.LoadLibrariesTask.content
     m.LoadLibrariesTask.unobserveField("content")
     m.LoadLibrariesTask.content = []
+
+    if not isValidAndNotEmpty(m.libraryData) and m.libraryLoadRetried <> true
+        m.libraryLoadRetried = true
+        m.LoadLibrariesTask.observeField("content", "onLibrariesLoaded")
+        m.LoadLibrariesTask.control = "RUN"
+        return
+    end if
 
     processUserSections()
 end sub
@@ -442,9 +455,25 @@ sub createLibraryRow()
     row.cursorSize = homeRowItemSizes.WIDE_POSTER
 
     filteredMedia = filterNodeArray(m.libraryData, "id", m.global.session.user.configuration.MyMediaExcludes)
+    hasLiveTvTile = false
     for each item in filteredMedia
+        if isLiveTvLibraryItem(item)
+            item.name = tr("Live TV")
+            hasLiveTvTile = true
+        end if
         row.appendChild(item)
     end for
+
+    ' Keep the Live TV tile even when that library is hidden from My Media.
+    if not hasLiveTvTile
+        for each item in m.libraryData
+            if isLiveTvLibraryItem(item)
+                item.name = tr("Live TV")
+                row.appendChild(item)
+                exit for
+            end if
+        end for
+    end if
 
     ' Row already exists, replace it with new content
     if sectionExists(sectionName)
@@ -566,21 +595,35 @@ function getSectionIndex(sectionTitle as string) as integer
     return sectionIndex
 end function
 
-' createLiveTVRow: Creates a row displaying the live tv now on section
+' createLiveTVRow: The On Now row is replaced by the Live TV tile in My Media.
 '
 sub createLiveTVRow()
-    sectionName = tr("On Now")
-
-    if not sectionExists(sectionName)
-        nextUpRow = m.top.content.CreateChild("HomeRow")
-        nextUpRow.title = sectionName
-        nextUpRow.imageWidth = homeRowItemSizes.WIDE_POSTER[0]
-        nextUpRow.cursorSize = homeRowItemSizes.WIDE_POSTER
-    end if
-
-    m.LoadOnNowTask.observeField("content", "updateOnNowItems")
-    m.LoadOnNowTask.control = "RUN"
+    m.processedRowCount++
 end sub
+
+function isLiveTvLibraryItem(item as object) as boolean
+    if not isValid(item) then return false
+    collectionType = LCase(chainLookupReturn(item, "collectionType", ""))
+    if collectionType = "" then collectionType = LCase(chainLookupReturn(item, "json.CollectionType", ""))
+    return collectionType = "livetv"
+end function
+
+function focusLiveTvTile() as boolean
+    if not isValid(m.top.content) then return false
+
+    for rowIndex = 0 to m.top.content.getChildCount() - 1
+        row = m.top.content.getChild(rowIndex)
+        if not isValid(row) or not isStringEqual(row.title, tr("My Media")) then continue for
+        for column = 0 to row.getChildCount() - 1
+            if isLiveTvLibraryItem(row.getChild(column))
+                m.top.jumpToRowItem = [rowIndex, column]
+                return true
+            end if
+        end for
+    end for
+
+    return false
+end function
 
 ' createContinueWatchingRow: Creates a row displaying items the user can continue watching
 '
@@ -617,12 +660,23 @@ function homeSnapshotHomeData(kind as string) as object
         snapshotSource = homeSnapshots.readSnapshot(kind)
         if kind = "continue"
             snapshotSource = showShuffleWatch.filterContinueWatching(snapshotSource)
+            try
+                snapshotSource = playlistWatch.applyToItems(snapshotSource)
+            catch e
+                print "Playlist Continue Watching snapshot skipped: "; e.message
+            end try
         end if
         for each item in snapshotSource
             tmp = CreateObject("roSGNode", "HomeData")
             tmp.json = item
             if LCase(item.LookupCI("Type") ?? "") = "episode"
                 tmp.coverArtOnly = true
+            end if
+            if item.LookupCI("ContinuePlaylist") = true
+                tmp.PlayedPercentage = chainLookupReturn(item, "UserData.PlayedPercentage", 0)
+                if tmp.PlayedPercentage <= 0 and chainLookupReturn(item, "UserData.PlaybackPositionTicks", 0) > 0
+                    tmp.PlayedPercentage = 1
+                end if
             end if
             if kind = "recommended"
                 tmp.usePoster = true
@@ -1620,58 +1674,6 @@ sub updateLatestItems(msg)
     end if
 
     m.top.content.insertChild(row, getOriginalSectionIndex("latestmedia"))
-    setRowItemSize()
-end sub
-
-' updateOnNowItems: Processes LoadOnNowTask content. Removes, Creates, or Updates Recently Added in on now row as needed
-'
-sub updateOnNowItems()
-    m.processedRowCount++
-    itemData = m.LoadOnNowTask.content
-    m.LoadOnNowTask.unobserveField("content")
-    m.LoadOnNowTask.content = []
-
-    sectionName = tr("On Now")
-
-    if not isValidAndNotEmpty(itemData)
-        removeHomeSection(sectionName)
-        return
-    end if
-
-    ' remake row using the new data
-    row = CreateObject("roSGNode", "HomeRow")
-    row.title = tr("On Now")
-    row.imageWidth = homeRowItemSizes.WIDE_POSTER[0]
-    row.cursorSize = homeRowItemSizes.WIDE_POSTER
-
-    ' Programs with art show it as a poster; the rest show their channel logo
-    row.usePoster = false
-    for each item in itemData
-        item.usePoster = not isValidAndNotEmpty(item.thumbnailURL) and isValidAndNotEmpty(chainLookup(item, "json.imageURL"))
-
-        if item.usePoster
-            item.thumbnailURL = item.json.imageURL
-            row.usePoster = true
-            row.imageWidth = homeRowItemSizes.MOVIE_POSTER[0]
-            row.cursorSize = homeRowItemSizes.MOVIE_POSTER
-        end if
-    end for
-
-    ' Size every item the same, whatever order posters appear in
-    for each item in itemData
-        item.imageWidth = row.imageWidth
-        row.appendChild(item)
-    end for
-
-    ' Row already exists, replace it with new content
-    if sectionExists(sectionName)
-        m.top.content.replaceChild(row, getSectionIndex(sectionName))
-        setRowItemSize()
-        return
-    end if
-
-    ' Row does not exist, insert it into the home view
-    m.top.content.insertChild(row, getOriginalSectionIndex("livetv"))
     setRowItemSize()
 end sub
 

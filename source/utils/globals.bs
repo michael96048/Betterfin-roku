@@ -30,7 +30,7 @@ sub setConstants()
 end sub
 
 function betterfinDisplayVersion() as string
-    return "1.0.5"
+    return "1.0.19"
 end function
 
 ' Save information from roAppInfo to m.global.app

@@ -19,6 +19,7 @@ import "pkg:/source/utils/recommendations.bs"
 import "pkg:/source/utils/camQuality.bs"
 import "pkg:/source/utils/qualityWatch.bs"
 import "pkg:/source/utils/showShuffleWatch.bs"
+import "pkg:/source/utils/playlistWatch.bs"
 
 sub init()
     m.top.itemsToLoad = "libraries"
@@ -31,6 +32,25 @@ function loadLibraries() as object
     data = api.GetUserViews({ "userId": m.global.session.user.id })
 
     if not isChainValid(data, "items") then return results
+
+    hasLiveTvLibrary = false
+    for each viewItem in data.items
+        if isStringEqual(LCase(viewItem.LookupCI("CollectionType") ?? ""), "livetv")
+            hasLiveTvLibrary = true
+            exit for
+        end if
+    end for
+
+    if not hasLiveTvLibrary and liveTvChannelsAvailable()
+        data.items.push({
+            Id: "betterfin-live-tv",
+            id: "betterfin-live-tv",
+            Name: "Live TV",
+            name: "Live TV",
+            Type: "UserView",
+            CollectionType: "livetv"
+        })
+    end if
 
     listData = loadMyList()
 
@@ -53,11 +73,27 @@ function loadLibraries() as object
             UserData: item.LookupCI("UserData")
         }
         json.Append(ItemImageFields(item))
+        if isStringEqual(LCase(json.CollectionType ?? ""), "livetv")
+            json.name = "Live TV"
+            json.Name = "Live TV"
+        end if
         tmp.json = json
         results.push(tmp)
     end for
 
     return results
+end function
+
+function liveTvChannelsAvailable() as boolean
+    data = api.liveTV.GetChannels({
+        userId: m.global.session.user.id,
+        limit: 1,
+        enableTotalRecordCount: true
+    })
+    if not isValid(data) then return false
+    total = data.LookupCI("TotalRecordCount")
+    if isValid(total) and total > 0 then return true
+    return isChainValid(data, "Items") and data.Items.count() > 0
 end function
 
 function loadLatestMedia() as object
@@ -138,6 +174,19 @@ function continueWatchingHomeData(item as object, coverArtOnly as boolean) as ob
         CollectionType: item.LookupCI("CollectionType"),
         UserData: item.LookupCI("UserData")
     }
+    if item.LookupCI("ContinuePlaylist") = true
+        json.ContinuePlaylist = true
+        json.CurrentItemId = item.LookupCI("CurrentItemId")
+        json.CurrentItemIndex = item.LookupCI("CurrentItemIndex")
+        json.TotalItems = item.LookupCI("TotalItems")
+        json.ItemTitle = item.LookupCI("ItemTitle")
+        json.PosterUrls = item.LookupCI("PosterUrls")
+        json.ContinueSubtitle = item.LookupCI("ContinueSubtitle")
+        tmp.PlayedPercentage = chainLookupReturn(item, "UserData.PlayedPercentage", 0)
+        if tmp.PlayedPercentage <= 0 and chainLookupReturn(item, "UserData.PlaybackPositionTicks", 0) > 0
+            tmp.PlayedPercentage = 1
+        end if
+    end if
     json.Append(ItemImageFields(item))
     tmp.json = json
     tmp.coverArtOnly = coverArtOnly
@@ -253,17 +302,29 @@ function loadContinueWatching() as object
     end if
 
     if not resumeOk and not nextUpOk
-        m.top.loadFailed = true
-        return []
+        localOnly = playlistWatch.applyToItems([])
+        if localOnly.count() = 0
+            m.top.loadFailed = true
+            return []
+        end if
+        for each item in localOnly
+            results.push(continueWatchingHomeData(item, false))
+        end for
+        return results
     end if
 
     merged = showShuffleWatch.filterContinueWatching(mergeUnifiedContinueWatching(resumeItems, nextUpItems))
+    try
+        homeSnapshots.writeSnapshot("continue", playlistWatch.hideRepresented(merged))
+        merged = playlistWatch.applyToItems(merged)
+    catch e
+        print "Playlist Continue Watching merge skipped: "; e.message
+    end try
     for each item in merged
         itemType = LCase(item.LookupCI("Type") ?? "")
         results.push(continueWatchingHomeData(item, itemType = "episode"))
     end for
 
-    homeSnapshots.writeSnapshot("continue", merged)
     return results
 end function
 

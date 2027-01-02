@@ -7,8 +7,8 @@
       <LayoutGroup layoutDirection="horiz" itemSpacings="[15]">
         <LayoutGroup layoutDirection="vert" itemSpacings="[25]">
           <LayoutGroup layoutDirection="vert" itemSpacings="[0]">
-            <ScrollingText id="albumTitle" horizAlign="left" font="font:MediumBoldSystemFont" maxWidth="1290" height="45" />
-            <ScrollingText id="artistName" horizAlign="left" font="font:MediumSystemFont" maxWidth="1290" height="23" />
+            <ScrollingText id="albumTitle" horizAlign="left" font="font:MediumBoldSystemFont" maxWidth="1290" height="45" repeatCount="0" />
+            <ScrollingText id="artistName" horizAlign="left" font="font:MediumSystemFont" maxWidth="1290" height="23" repeatCount="0" />
           </LayoutGroup>
 
           <LayoutGroup layoutDirection="horiz" itemSpacings="[25]">

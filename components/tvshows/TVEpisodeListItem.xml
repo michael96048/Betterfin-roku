@@ -13,7 +13,7 @@
 
         <LayoutGroup id="text" layoutDirection="vert" itemSpacings="[10]">
           <Poster id="null" height="1" />
-          <ScrollingText id="title" font="font:MediumBoldSystemFont" maxWidth="540" />
+          <ScrollingText id="title" font="font:MediumBoldSystemFont" maxWidth="540" repeatCount="0" />
 
           <LayoutGroup id="infoBar" layoutDirection="horiz" itemSpacings="[15]">
             <Text id="runtime" font="font:SmallestSystemFont" />
@@ -27,14 +27,15 @@
             <Text id="aired" font="font:SmallestSystemFont" />
           </LayoutGroup>
 
-          <Text
+          <Label
             id="overview"
             font="font:SmallestSystemFont"
             wrap="true"
             height="130"
             width="540"
             maxLines="3"
-            lineSpacing="15"
+            lineSpacing="0"
+            ellipsisText="..."
             ellipsizeOnBoundary="true" />
         </LayoutGroup>
       </LayoutGroup>

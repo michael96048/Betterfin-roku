@@ -1,0 +1,47 @@
+' Search opened from Home covers the library. Library screens narrow that scope.
+import "pkg:/source/utils/misc.bs"
+
+function currentSearchScope() as object
+    scope = chainLookupReturn(m.global, "searchScope", invalid)
+    if isValid(scope) and isValidAndNotEmpty(scope.LookupCI("title")) then return scope
+    return {
+        title: "Search",
+        kind: "all",
+        libraryId: ""
+    }
+end function
+
+sub setSearchScope(title as string, kind as string, libraryId as string)
+    if not isValid(m.global) then return
+    m.global.searchScope = {
+        title: title,
+        kind: kind,
+        libraryId: libraryId
+    }
+end sub
+
+sub clearSearchScope()
+    setSearchScope("Search", "all", "")
+end sub
+
+function searchScopeTitle() as string
+    return currentSearchScope().title
+end function
+
+sub openStandardSearch(title as string, kind as string, libraryId as string)
+    setSearchScope(title, kind, libraryId)
+    scene = m.top.getScene()
+    if isValid(scene)
+        scene.jumpTo = { selectionType: "search" }
+    end if
+end sub
+
+function searchItemMatchesScope(item as object) as boolean
+    if not isValid(item) then return false
+    scope = currentSearchScope()
+    kind = LCase(scope.LookupCI("kind") ?? "all")
+    itemType = LCase(item.LookupCI("Type") ?? item.LookupCI("type") ?? "")
+    if kind = "series" then return itemType = "series"
+    if kind = "movie" or kind = "movies" then return itemType = "movie"
+    return true
+end function

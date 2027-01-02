@@ -7,6 +7,7 @@ import "pkg:/source/enums/ViewLoadStatus.bs"
 import "pkg:/source/utils/config.bs"
 import "pkg:/source/utils/deviceCapabilities.bs"
 import "pkg:/source/utils/searchIndex.bs"
+import "pkg:/source/utils/searchScope.bs"
 
 sub init()
     m.top.imageDisplayMode = "scaleToZoom"
@@ -29,6 +30,7 @@ sub init()
 
     m.searchHelpText = m.top.findNode("SearchHelpText")
     m.searchHelpText.text = tr("Search for movies and TV shows")
+    m.top.overhangTitle = searchScopeTitle()
 
     m.loadStatus = ViewLoadStatus.INIT
 end sub
@@ -58,6 +60,7 @@ end sub
 sub clearSearchResults()
     m.searchRow.itemData = { Items: [], TotalRecordCount: 0 }
     m.searchHelpText.text = tr("Search for movies and TV shows")
+    m.top.overhangTitle = searchScopeTitle()
     m.searchHelpText.visible = true
 end sub
 
@@ -71,13 +74,13 @@ sub searchMedias()
     if Len(query) < searchIndex.MIN_QUERY_LENGTH
         m.pendingSearchQuery = ""
         clearSearchResults()
-        m.top.overhangTitle = tr("Search")
+        m.top.overhangTitle = searchScopeTitle()
         return
     end if
 
     m.pendingSearchQuery = query
     startLoadingSpinner(false)
-    m.top.overhangTitle = tr("Search") + ": " + query
+    m.top.overhangTitle = searchScopeTitle() + ": " + query
     m.searchDebounce.control = "start"
 end sub
 
@@ -149,6 +152,11 @@ end sub
 sub showMergedSearchResults()
     query = m.pendingSearchQuery
     merged = searchIndex.mergeResults(m.localSearchItems, m.serverSearchItems, query)
+    scoped = []
+    for each item in merged
+        if searchItemMatchesScope(item) then scoped.push(item)
+    end for
+    merged = scoped
     complete = m.localSearchDone and m.serverSearchDone
     results = {
         Items: searchItemsToResults(merged),
@@ -199,6 +207,11 @@ function onKeyEvent(key as string, press as boolean) as boolean
     end if
 
     if not press then return false
+
+    ' Leave OK unhandled so the result row reports itemSelected, the same path Home uses to open a title.
+    if (key = "OK" or key = "ok") and m.searchRow.isInFocusChain()
+        return false
+    end if
 
     if key = "options"
         focusedItem = getItemFocused()

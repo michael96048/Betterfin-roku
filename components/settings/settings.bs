@@ -11,6 +11,7 @@ import "pkg:/source/utils/autoQuality.bs"
 import "pkg:/source/utils/betterfinTrial.bs"
 import "pkg:/source/utils/deviceProfiles.bs"
 import "pkg:/source/utils/searchIndex.bs"
+import "pkg:/source/utils/autoSignIn.bs"
 
 sub init()
     m.top.optionsAvailable = false
@@ -538,6 +539,14 @@ sub handleSettingsAction(settingName as string)
     if isStringEqual(settingName, "customizeHomeRows")
         group = CreateObject("roSGNode", "CustomizeHomeRows")
         m.global.sceneManager.callFunc("pushScene", group)
+        return
+    end if
+
+    if isStringEqual(settingName, "clearAutoSignIn")
+        autoSignIn.clear()
+        m.global.sceneManager.callFunc("standardDialog", tr("Turn off automatic sign-in"), {
+            data: ["<p>" + tr("Automatic sign-in is off. Choose a user the next time Betterfin starts.") + "</p>"]
+        })
         return
     end if
 

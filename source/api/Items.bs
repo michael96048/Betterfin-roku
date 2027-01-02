@@ -94,16 +94,21 @@ function searchItemsToResults(items as object) as object
 end function
 
 function searchItemsByType(query as string, itemType as string, limit as integer) as object
-    return api.items.Get({
+    params = {
         "userid": m.global.session.user.id,
         "searchTerm": query,
         "fields": "ProductionYear",
-        "IncludeItemTypes": itemType,
         "EnableTotalRecordCount": false,
         "ImageTypeLimit": 1,
         "Recursive": true,
         "limit": limit
-    })
+    }
+    if isValidAndNotEmpty(itemType) then params["IncludeItemTypes"] = itemType
+    scope = chainLookupReturn(m.global, "searchScope", invalid)
+    libraryId = ""
+    if isValid(scope) then libraryId = scope.LookupCI("libraryId") ?? ""
+    if isValidAndNotEmpty(libraryId) then params["parentId"] = libraryId
+    return api.items.Get(params)
 end function
 
 sub appendSearchCandidates(candidates as object, seen as object, data as object)
@@ -111,7 +116,12 @@ sub appendSearchCandidates(candidates as object, seen as object, data as object)
 
     for each item in data.Items
         itemType = LCase(item.LookupCI("Type") ?? "")
-        if itemType <> "movie" and itemType <> "series" then continue for
+        scope = chainLookupReturn(m.global, "searchScope", invalid)
+        kind = "all"
+        if isValid(scope) then kind = LCase(scope.LookupCI("kind") ?? "all")
+        if kind = "series" and itemType <> "series" then continue for
+        if (kind = "movie" or kind = "movies") and itemType <> "movie" then continue for
+        if kind <> "library" and itemType <> "movie" and itemType <> "series" then continue for
         itemId = item.LookupCI("Id")
         if not isValidAndNotEmpty(itemId) or seen.DoesExist(itemId) then continue for
         seen[itemId] = true
@@ -131,8 +141,19 @@ end function
 sub appendTypedSearchResults(candidates as object, seen as object, query as string, limit as integer)
     ' Query Series and Movie separately so a large movie library cannot fill the
     ' 50-item page before TV shows such as Gilmore Girls are returned.
-    appendSearchCandidates(candidates, seen, searchItemsByType(query, "Series", limit))
-    appendSearchCandidates(candidates, seen, searchItemsByType(query, "Movie", limit))
+    scope = chainLookupReturn(m.global, "searchScope", invalid)
+    kind = "all"
+    if isValid(scope) then kind = LCase(scope.LookupCI("kind") ?? "all")
+    if kind = "series"
+        appendSearchCandidates(candidates, seen, searchItemsByType(query, "Series", limit))
+    else if kind = "movie" or kind = "movies"
+        appendSearchCandidates(candidates, seen, searchItemsByType(query, "Movie", limit))
+    else if kind = "library"
+        appendSearchCandidates(candidates, seen, searchItemsByType(query, "", limit))
+    else
+        appendSearchCandidates(candidates, seen, searchItemsByType(query, "Series", limit))
+        appendSearchCandidates(candidates, seen, searchItemsByType(query, "Movie", limit))
+    end if
 end sub
 
 function searchRequestIsCurrent() as boolean
@@ -147,7 +168,10 @@ function searchMedia(query as string)
     if query = "" then return []
     if not searchRequestIsCurrent() then return invalid
 
-    cacheKey = LCase(query.Trim())
+    scope = chainLookupReturn(m.global, "searchScope", invalid)
+    scopeKey = "all"
+    if isValid(scope) then scopeKey = LCase(scope.LookupCI("kind") ?? "all") + "|" + LCase(scope.LookupCI("libraryId") ?? "")
+    cacheKey = LCase(query.Trim()) + "|" + scopeKey
     if not isValid(m.global.searchQueryCache)
         m.global.searchQueryCache = {}
     end if
@@ -554,6 +578,7 @@ function PlaylistItemList(id as string)
         tmp.ParentIndexNumber = item.LookupCI("ParentIndexNumber")
         tmp.played = chainLookupReturn(item, "UserData.played", false)
         tmp.startingPoint = chainLookupReturn(item, "UserData.PlaybackPositionTicks", 0)
+        tmp.json = item
         results.push(tmp)
     end for
 

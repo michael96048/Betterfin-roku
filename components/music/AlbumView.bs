@@ -188,6 +188,8 @@ sub setScreenTitle(json)
     albumTitle = m.top.findNode("albumTitle")
     if isValid(albumTitle)
         albumTitle.text = json.name
+        setScrollingLabelFocus(albumTitle, true)
+        setScrollingLabelFocus(m.top.findNode("artistName"), true)
     end if
 
     if isValid(m.artistName)

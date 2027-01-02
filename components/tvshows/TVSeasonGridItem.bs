@@ -136,13 +136,8 @@ function getPosterURL(itemData) as string
 end function
 
 sub focusChanged()
-    if m.top.itemHasFocus = true
-        m.title.repeatCount = -1
-        m.itemTextExtra.repeatCount = -1
-    else
-        m.title.repeatCount = 0
-        m.itemTextExtra.repeatCount = 0
-    end if
+    setScrollingLabelFocus(m.title, m.top.itemHasFocus = true)
+    setScrollingLabelFocus(m.itemTextExtra, m.top.itemHasFocus = true)
 end sub
 
 sub onURIChange()

@@ -12,6 +12,7 @@ import "pkg:/source/utils/config.bs"
 import "pkg:/source/utils/deviceCapabilities.bs"
 import "pkg:/source/utils/misc.bs"
 import "pkg:/source/utils/playbackStart.bs"
+import "pkg:/source/utils/showShuffleWatch.bs"
 
 sub init()
     m.top.filter = "All"
@@ -274,6 +275,10 @@ sub LoadItems_AddVideoContent(video as object, mediaSourceId as dynamic, audio_s
     shuffleActive = chainLookupReturn(m.global, "showShufflePlayback", false) = true
     intent = playbackStartIntent(currentItem)
     savedTicks = playbackSavedTicks(currentItem, meta)
+    if shuffleActive and intent = "resume"
+        localSeconds = showShuffleWatch.localResumeSeconds(video.id)
+        if localSeconds > 5 then savedTicks = localSeconds * 10000000
+    end if
     playbackPosition = playbackStartTicks(intent, savedTicks, shuffleActive)
     playStartSeconds = playbackPosition / 10000000&
     itemType = chainLookupReturn(currentItem, "type", chainLookupReturn(meta, "json.Type", ""))

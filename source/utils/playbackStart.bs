@@ -3,7 +3,12 @@ import "pkg:/source/utils/misc.bs"
 ' Chooses the playback start position from an explicit intent.
 ' beginning always starts at 0. resume and default use saved ticks when present.
 function playbackStartTicks(intent as string, savedTicks as dynamic, shuffleActive as boolean) as longinteger
-    if shuffleActive then return 0
+    if shuffleActive
+        if intent = "resume" and isValid(savedTicks) and isNumber(savedTicks) and savedTicks > 0
+            return savedTicks
+        end if
+        return 0
+    end if
     if intent = "beginning" then return 0
     if isValid(savedTicks) and isNumber(savedTicks) and savedTicks > 0
         return savedTicks
@@ -41,6 +46,9 @@ end function
 function playbackSavedTicks(item as object, meta as object) as longinteger
     ticks = chainLookupReturn(item, "json.UserData.PlaybackPositionTicks", invalid)
     if not isValid(ticks) then ticks = chainLookupReturn(item, "UserData.PlaybackPositionTicks", invalid)
+    if (not isValid(ticks) or ticks <= 0) and isValid(item)
+        ticks = chainLookupReturn(item, "startingPoint", invalid)
+    end if
     if (not isValid(ticks) or ticks <= 0) and isValid(meta)
         ticks = chainLookupReturn(meta, "json.UserData.PlaybackPositionTicks", 0)
     end if
@@ -50,7 +58,8 @@ end function
 
 ' Seek once only after playback has had time to report its real position.
 function needsCorrectiveResumeSeek(intent as string, savedStartSeconds as integer, positionSeconds as dynamic, shuffleActive as boolean, alreadyCorrected as boolean) as boolean
-    if alreadyCorrected or shuffleActive then return false
+    if alreadyCorrected then return false
+    if shuffleActive and intent <> "resume" then return false
     if intent <> "resume" then return false
     if savedStartSeconds <= 5 then return false
     if not isValid(positionSeconds) or not isNumber(positionSeconds) then return false

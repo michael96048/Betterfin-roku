@@ -14,6 +14,19 @@ sub init()
     m.playedIndicator = m.top.findNode("playedIndicator")
 
     m.itemPoster.observeField("loadStatus", "onPosterLoadStatusChanged")
+    m.playlistCollage = m.top.findNode("playlistCollage")
+    m.collagePosters = [
+        m.top.findNode("collage0"),
+        m.top.findNode("collage1"),
+        m.top.findNode("collage2"),
+        m.top.findNode("collage3")
+    ]
+    m.collageReady = 0
+    m.collageFailed = 0
+    for each poster in m.collagePosters
+        poster.observeField("loadStatus", "onCollageLoadStatusChanged")
+    end for
+    m.global.observeField("playlistArtUpdated", "onPlaylistArtUpdated")
 
     'Parent is MarkupGrid and it's parent is the ItemGrid
     m.topParent = m.top.GetParent().GetParent()
@@ -42,6 +55,7 @@ sub onHeightChanged()
     m.itemPoster.height = calculatedHeight
     m.posterText.height = calculatedHeight
     m.title.translation = [0, calculatedHeight + 25]
+    layoutPlaylistCollage(calculatedHeight)
 end sub
 
 sub onWidthChanged()
@@ -49,6 +63,7 @@ sub onWidthChanged()
     m.itemPoster.width = m.top.width
     m.posterText.width = m.top.width
     m.title.maxWidth = m.top.width
+    layoutPlaylistCollage(m.itemPoster.height)
     m.itemIcon.translation = [m.top.width, 10]
     m.playedIndicator.translation = [m.top.width - m.playedIndicator.width, 22]
 end sub
@@ -80,7 +95,20 @@ sub itemContentChanged()
         unplayedCount: chainLookupReturn(itemData, "json.UserData.UnplayedItemCount", 0)
     }
 
-    m.itemPoster.uri = getPosterURL(itemData)
+    hidePlaylistCollage()
+    if isStringEqual(itemData.LookupCI("type"), "Playlist")
+        ' Do not show a server playlist image. An empty playlist uses the fin icon.
+        showEmptyPlaylistArt()
+        m.title.visible = true
+        requestPlaylistCollage(itemData.LookupCI("id"))
+    else
+        if m.topParent.imageDisplayMode <> invalid
+            m.itemPoster.loadDisplayMode = m.topParent.imageDisplayMode
+        else
+            m.itemPoster.loadDisplayMode = "scaleToZoom"
+        end if
+        m.itemPoster.uri = getPosterURL(itemData)
+    end if
 
     if isValidAndNotEmpty(itemData.LookupCI("fullNameWithShowTitle"))
         m.posterText.text = itemData.LookupCI("fullNameWithShowTitle")
@@ -128,16 +156,181 @@ function getPosterURL(itemData) as string
     return posterURL
 end function
 
-sub focusChanged()
-    if m.top.itemHasFocus = true
-        m.title.repeatCount = -1
-    else
-        m.title.repeatCount = 0
+sub hidePlaylistCollage()
+    if isValid(m.playlistCollage) then m.playlistCollage.visible = false
+    m.itemPoster.visible = true
+    m.collageReady = 0
+    m.collageFailed = 0
+    if isValid(m.collagePosters)
+        for each poster in m.collagePosters
+            poster.uri = ""
+            poster.visible = false
+        end for
     end if
+end sub
+
+sub layoutPlaylistCollage(posterHeight as float)
+    if not isValid(m.collagePosters) then return
+    width = m.top.width
+    if width <= 0 or posterHeight <= 0 then return
+    halfW = Int(width / 2)
+    halfH = Int(posterHeight / 2)
+    m.collagePosters[0].translation = [0, 0]
+    m.collagePosters[1].translation = [halfW, 0]
+    m.collagePosters[2].translation = [0, halfH]
+    m.collagePosters[3].translation = [halfW, halfH]
+    for each poster in m.collagePosters
+        poster.width = halfW
+        poster.height = halfH
+    end for
+end sub
+
+sub requestPlaylistCollage(playlistId as string)
+    if not isValidAndNotEmpty(playlistId) then return
+    cache = invalid
+    if isValid(m.global.playlistArtCache) then cache = m.global.playlistArtCache.LookupCI(playlistId)
+    if isValid(cache)
+        applyPlaylistArtCache(cache)
+        return
+    end if
+
+    queue = m.global.playlistArtQueue
+    if not isValid(queue) then queue = []
+    alreadyQueued = false
+    for each queuedId in queue
+        if isStringEqual(queuedId, playlistId)
+            alreadyQueued = true
+            exit for
+        end if
+    end for
+    if not alreadyQueued
+        queue.push(playlistId)
+        m.global.playlistArtQueue = queue
+    end if
+end sub
+
+sub onPlaylistArtUpdated()
+    itemData = m.top.itemContent
+    if not isValid(itemData) then return
+    if not isStringEqual(itemData.LookupCI("type"), "Playlist") then return
+    if not isStringEqual(itemData.LookupCI("id"), m.global.playlistArtUpdated) then return
+    cache = invalid
+    if isValid(m.global.playlistArtCache) then cache = m.global.playlistArtCache.LookupCI(itemData.id)
+    if isValid(cache) then applyPlaylistArtCache(cache)
+end sub
+
+sub applyPlaylistArtCache(cache as object)
+    if not isValid(cache) then return
+    if cache.empty = true or not isValid(cache.posters) or cache.posters.count() = 0
+        showEmptyPlaylistArt()
+        return
+    end if
+    applyPlaylistCollage(cache.posters)
+end sub
+
+sub showEmptyPlaylistArt()
+    hidePlaylistCollage()
+    m.itemPoster.loadDisplayMode = "scaleToFit"
+    m.itemPoster.uri = "pkg:/images/logo-icon120.jpg"
+    m.itemPoster.visible = true
+    m.backdrop.visible = false
+    m.posterText.visible = false
+    m.title.visible = true
+end sub
+
+function uniqueCollageUrls(urls as object) as object
+    unique = []
+    seen = {}
+    if not isValid(urls) then return unique
+    for each url in urls
+        if not isValidAndNotEmpty(url) then continue for
+        key = LCase(url)
+        if seen.DoesExist(key) then continue for
+        seen[key] = true
+        unique.push(url)
+        if unique.count() >= 4 then exit for
+    end for
+    return unique
+end function
+
+sub applyPlaylistCollage(urls as object)
+    urls = uniqueCollageUrls(urls)
+    if urls.count() = 0
+        hidePlaylistCollage()
+        return
+    end if
+
+    count = urls.count()
+    m.collageReady = 0
+    m.collageFailed = 0
+    width = m.top.width
+    height = m.itemPoster.height
+    halfW = Int(width / 2)
+    halfH = Int(height / 2)
+
+    for i = 0 to 3
+        poster = m.collagePosters[i]
+        poster.loadDisplayMode = "scaleToFit"
+        if i < count
+            poster.visible = true
+            if count = 1
+                poster.translation = [0, 0]
+                poster.width = width
+                poster.height = height
+            else if count = 2
+                poster.translation = [i * halfW, 0]
+                poster.width = halfW
+                poster.height = height
+            else
+                poster.translation = [(i mod 2) * halfW, Int(i / 2) * halfH]
+                poster.width = halfW
+                poster.height = halfH
+            end if
+            poster.uri = urls[i]
+        else
+            poster.visible = false
+            poster.uri = ""
+        end if
+    end for
+
+    m.playlistCollage.visible = true
+    m.itemPoster.visible = false
+    m.backdrop.visible = false
+    m.posterText.visible = false
+    m.title.visible = true
+end sub
+
+sub onCollageLoadStatusChanged()
+    if not isValid(m.playlistCollage) or m.playlistCollage.visible <> true then return
+    ready = 0
+    failed = 0
+    visibleCount = 0
+    for each poster in m.collagePosters
+        if poster.visible <> true then continue for
+        visibleCount++
+        if isStringEqual(poster.loadStatus, PosterLoadStatus.READY) then ready++
+        if isStringEqual(poster.loadStatus, PosterLoadStatus.FAILED) then failed++
+    end for
+    if visibleCount > 0 and failed = visibleCount
+        hidePlaylistCollage()
+        m.backdrop.visible = true
+        m.posterText.visible = true
+        m.title.visible = true
+    end if
+end sub
+
+sub focusChanged()
+    setScrollingLabelFocus(m.title, m.top.itemHasFocus = true)
 
     if isValid(m.topParent.showItemTitles)
         if LCase(m.topParent.showItemTitles) = "showonhover"
             m.title.visible = m.top.itemHasFocus
+        end if
+    end if
+    itemData = m.top.itemContent
+    if isValid(itemData) and isStringEqual(itemData.LookupCI("type"), "Playlist")
+        if not isValid(m.topParent.showItemTitles) or LCase(m.topParent.showItemTitles) <> "hidealways"
+            m.title.visible = true
         end if
     end if
 end sub

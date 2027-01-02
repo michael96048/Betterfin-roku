@@ -529,7 +529,13 @@ namespace searchIndex
         shortQuery = Len(queryLower) <= 3
         scored = []
         fuzzySlots = []
+        scope = chainLookupReturn(m.global, "searchScope", invalid)
+        scopeKind = "all"
+        if isValid(scope) then scopeKind = LCase(scope.LookupCI("kind") ?? "all")
         for i = 0 to index.ids.count() - 1
+            itemType = LCase(index.types[i] ?? "")
+            if scopeKind = "series" and itemType <> "series" then continue for
+            if (scopeKind = "movie" or scopeKind = "movies") and itemType <> "movie" then continue for
             score = cheapBestScore(queryLower, index, i)
             if score < 40 and not shortQuery
                 fuzzySlots.push(i)
@@ -716,6 +722,35 @@ namespace searchIndex
         return collected
     end function
 
+    function setupKind(forceFull as boolean, existing as object, nowSeconds as integer) as string
+        entryCount = 0
+        lastSync = 0
+        lastRemoval = 0
+        if isValid(existing)
+            if isValid(existing.ids) then entryCount = existing.ids.count()
+            if isValid(existing.lastSyncSeconds) then lastSync = existing.lastSyncSeconds
+            if isValid(existing.lastRemovalCheckSeconds) then lastRemoval = existing.lastRemovalCheckSeconds
+        end if
+        needsFull = forceFull or lastSync <= 0 or entryCount <= 0
+        if needsFull
+            if entryCount <= 0 or lastSync <= 0 then return "first"
+            return "rebuild"
+        end if
+        if forceFull then return "rebuild"
+        if nowSeconds - lastRemoval >= REMOVAL_CHECK_SECONDS then return "refresh"
+        return "none"
+    end function
+
+    sub notifyLibrarySetup(kind as string)
+        if kind = "none" or kind = "" then return
+        if not isValid(m.global) then return
+        noticeId = 1
+        if isValid(m.global.librarySetupNotice)
+            noticeId = m.global.librarySetupNotice + 1
+        end if
+        m.global.librarySetupNotice = noticeId
+    end sub
+
     function runSync(forceFull as boolean, generation as integer) as boolean
         scope = scopeKey()
         if scope = "" then return false
@@ -731,10 +766,12 @@ namespace searchIndex
         clock = CreateObject("roDateTime")
         if not isValid(clock) then return false
         startedAt = clock.AsSeconds()
+        kind = setupKind(forceFull, existing, startedAt)
         if forceFull <> true and existing.ids.count() > 0 and existing.lastSyncSeconds > 0 and (startedAt - existing.lastSyncSeconds) < CACHE_STALE_SECONDS
             print "search cache fresh "; existing.ids.count()
             return true
         end if
+        notifyLibrarySetup(kind)
         needsFull = forceFull or existing.lastSyncSeconds <= 0 or existing.ids.count() = 0
 
         if needsFull

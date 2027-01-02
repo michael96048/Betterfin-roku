@@ -5,6 +5,9 @@ sub init()
     m.title = m.top.findNode("title")
     m.title.text = tr("Loading...")
     m.overview = m.top.findNode("overview")
+    m.overview.wrap = true
+    m.overview.maxLines = 3
+    m.overview.ellipsisText = "..."
     m.poster = m.top.findNode("poster")
 
     m.rating = m.top.findnode("rating")
@@ -21,10 +24,12 @@ sub onWidthChanged()
 
     if isValid(m.title)
         m.title.maxWidth = textWidth
+        setScrollingLabelFocus(m.title, m.top.itemHasFocus = true)
     end if
 
     if isValid(m.overview)
         m.overview.width = textWidth
+        m.overview.wrap = true
     end if
 
     setFontSizes()
@@ -65,8 +70,10 @@ sub setFontSizes()
 
     if isValid(m.overview)
         m.overview.font.size = fullsize ? 30 : 25
+        m.overview.wrap = true
         m.overview.maxLines = fullsize ? 4 : 3
         m.overview.height = fullsize ? 180 : 130
+        m.overview.ellipsisText = "..."
     end if
 
     if isValid(m.title)
@@ -103,7 +110,9 @@ sub itemContentChanged()
         unplayedCount: chainLookupReturn(itemData, "json.UserData.UnplayedItemCount", 0)
     }
 
-    m.overview.text = itemData.overview
+    m.overview.wrap = true
+    m.overview.text = flowingDescription(itemData.overview)
+    setScrollingLabelFocus(m.title, m.top.itemHasFocus = true)
 
     if not isChainValid(itemData, "json") then return
 
@@ -196,6 +205,7 @@ function getEndTime() as string
 end function
 
 sub focusChanged()
+    setScrollingLabelFocus(m.title, m.top.itemHasFocus = true)
     if m.top.itemHasFocus = true
         ' text to speech for accessibility
         if m.global.device.isAudioGuideEnabled = true

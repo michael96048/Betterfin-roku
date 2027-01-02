@@ -5,6 +5,28 @@ import "pkg:/source/utils/misc.bs"
 sub init()
     m.top.backgroundURI = ""
     m.spinner = m.top.findNode("spinner")
+    m.librarySetupBanner = m.top.findNode("librarySetupBanner")
+    m.librarySetupSlide = m.top.findNode("librarySetupSlide")
+    m.librarySetupSlideInterp = m.top.findNode("librarySetupSlideInterp")
+    m.librarySetupTimer = m.top.findNode("librarySetupTimer")
+    m.librarySetupTimer.observeField("fire", "hideLibrarySetupBanner")
+    m.global.observeField("librarySetupNotice", "onLibrarySetupNotice")
+end sub
+
+sub onLibrarySetupNotice()
+    if not isValid(m.global.librarySetupNotice) or m.global.librarySetupNotice <= 0 then return
+    m.librarySetupBanner.visible = true
+    m.librarySetupBanner.translation = [0, -72]
+    m.librarySetupSlideInterp.keyValue = [[0, -72], [0, 0]]
+    m.librarySetupSlide.control = "start"
+    m.librarySetupTimer.control = "stop"
+    m.librarySetupTimer.control = "start"
+end sub
+
+sub hideLibrarySetupBanner()
+    m.librarySetupSlideInterp.keyValue = [[0, 0], [0, -72]]
+    m.librarySetupSlide.control = "start"
+    m.librarySetupBanner.visible = false
 end sub
 
 ' Triggered when the isLoading boolean component field is changed
