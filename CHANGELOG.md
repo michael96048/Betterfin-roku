@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.18
+
+- Playlist Resume uses the same main-loop path as the Continue Watching playlist card, so item lookup does not run on the render thread.
+
 ## 1.0.17
 
 - Playlist Resume starts the saved playlist item at the saved position, and starts from the first playable item when nothing is saved.

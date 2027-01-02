@@ -1455,6 +1455,18 @@ sub onSubtitleLanguageButtonSelectedEvent()
 end sub
 
 ' User clicked on an item from a playlist
+sub onResumeSavedPlaylistEvent(msg)
+    screenContent = msg.getRoSGNode()
+    playlistId = chainLookupReturn(screenContent, "pageContent.id", "")
+    saved = playlistWatch.active()
+    startLoadingSpinner()
+    if isValid(saved) and isStringEqual(saved.LookupCI("playlistId") ?? "", playlistId)
+        if playlistWatch.resume() then return
+    end if
+    stopLoadingSpinner()
+    message_dialog(tr("Unable to resume this playlist"))
+end sub
+
 sub onPlaylistItemSelectedEvent(msg)
     selectedIndex = msg.getData()
     screenContent = msg.getRoSGNode()

@@ -1247,6 +1247,7 @@ sub CreatePlaylistView(playlist as object)
     group.observeField("shuffleShowPlaylist", m.port)
     group.observeField("cancelShuffleShowPlaylist", m.port)
     group.observeField("togglePlaylistPin", m.port)
+    group.observeField("resumeSavedPlaylist", m.port)
 end sub
 
 function CreateSeasonDetailsGroup(series as object, season as object) as dynamic

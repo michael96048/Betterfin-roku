@@ -10,7 +10,7 @@ function assert(condition, message) {
   console.log(`PASS: ${message}`);
 }
 
-assert(read("manifest").includes("build_version=17"), "manifest build version is 8");
+assert(read("manifest").includes("build_version=18"), "manifest build version is 8");
 assert(read("components/config/SigninScene.bs").includes("sizeSignInCheckboxLabel"), "the sign-in checkbox label is sized to its text");
 assert(read("components/config/SigninScene.bs").includes("m.submit.setFocus(true)"), "Down from the sign-in checkbox still moves to Sign In");
 assert(read("source/utils/libraryLetterJump.bs").includes("function libraryLetterIndex"), "library letters jump within the full list");

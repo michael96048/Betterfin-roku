@@ -101,6 +101,7 @@
     <field id="shuffleShowPlaylist" type="bool" alwaysNotify="true" />
     <field id="cancelShuffleShowPlaylist" type="bool" alwaysNotify="true" />
     <field id="togglePlaylistPin" type="bool" alwaysNotify="true" />
+    <field id="resumeSavedPlaylist" type="bool" alwaysNotify="true" />
     <field id="playlistPinned" type="bool" value="false" onChange="updatePinPlaylistButton" />
     <field id="emptyPlaylistMessage" type="string" value="" />
   </interface>

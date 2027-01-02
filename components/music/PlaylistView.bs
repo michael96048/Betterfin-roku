@@ -337,7 +337,9 @@ function onKeyEvent(key as string, press as boolean) as boolean
                     playlistId = chainLookupReturn(m.top.pageContent, "id", "")
                     saved = playlistWatch.active()
                     if isValid(saved) and isStringEqual(saved.LookupCI("playlistId") ?? "", playlistId)
-                        if playlistWatch.resume() then return true
+                        ' Resume fetches playlist items. Hand that to the main loop, same as the Continue Watching tile.
+                        m.top.resumeSavedPlaylist = not m.top.resumeSavedPlaylist
+                        return true
                     end if
 
                     ' No saved playlist position: start from the first playable item.
