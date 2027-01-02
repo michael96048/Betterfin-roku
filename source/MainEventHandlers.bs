@@ -360,10 +360,109 @@ function getDeepLinkItemJson(itemId as string) as object
     return itemJson
 end function
 
+sub showDeepLinkError()
+    stopLoadingSpinner()
+    m.global.sceneManager.callFunc("standardDialog", tr("Unable to open this item"), {
+        data: ["<p>" + tr("Betterfin could not start that title. Please try again.") + "</p>"]
+    })
+end sub
+
+function deepLinkSessionReady() as boolean
+    userId = chainLookupReturn(m.global, "session.user.id", "")
+    token = chainLookupReturn(m.global, "session.user.authToken", "")
+    return isValidAndNotEmpty(userId) and isValidAndNotEmpty(token)
+end function
+
+function resolveDeepLinkSeriesId(contentId as string) as string
+    itemJson = getDeepLinkItemJson(contentId)
+    if not isValidAndNotEmpty(itemJson.LookupCI("Id") ?? itemJson.LookupCI("id"))
+        itemJson = getDeepLinkItemJson(contentId)
+    end if
+    if not isValidAndNotEmpty(itemJson.LookupCI("Id") ?? itemJson.LookupCI("id")) then return ""
+
+    itemType = LCase(itemJson.LookupCI("Type") ?? "")
+    if itemType = "series" then return itemJson.LookupCI("Id") ?? itemJson.LookupCI("id")
+    seriesId = itemJson.LookupCI("SeriesId") ?? ""
+    if isValidAndNotEmpty(seriesId) then return seriesId
+    return ""
+end function
+
+function deepLinkEpisodeBookmark(episode as object) as object
+    if not isValid(episode) then return invalid
+    ticks = chainLookupReturn(episode, "UserData.PlaybackPositionTicks", 0)
+    if isValid(ticks) and ticks > 0
+        episode.startingPoint = ticks
+        setPlaybackStartIntent(episode, "resume")
+    end if
+    return episode
+end function
+
+function firstSeriesEpisode(seriesId as string) as object
+    data = api.shows.GetEpisodes(seriesId, {
+        userId: m.global.session.user.id,
+        SortBy: "ParentIndexNumber,IndexNumber",
+        SortOrder: "Ascending",
+        EnableTotalRecordCount: false,
+        isMissing: false
+    })
+    if not isChainValid(data, "Items") or data.Items.count() = 0 then return invalid
+
+    fallback = data.Items[0]
+    for each episode in data.Items
+        seasonNumber = episode.LookupCI("ParentIndexNumber")
+        if isValid(seasonNumber) and seasonNumber > 0
+            return episode
+        end if
+    end for
+    return fallback
+end function
+
+function smartBookmarkEpisode(seriesId as string) as object
+    nextUp = api.shows.GetNextUp({
+        seriesId: seriesId,
+        userId: m.global.session.user.id,
+        enableResumable: true,
+        DisableFirstEpisode: false,
+        limit: 1,
+        EnableTotalRecordCount: false
+    })
+    if isChainValid(nextUp, "Items") and nextUp.Items.count() > 0
+        return deepLinkEpisodeBookmark(nextUp.Items[0])
+    end if
+    return deepLinkEpisodeBookmark(firstSeriesEpisode(seriesId))
+end function
+
+function playDeepLinkSeries(contentId as string) as boolean
+    seriesId = resolveDeepLinkSeriesId(contentId)
+    if seriesId = "" then return false
+
+    episode = smartBookmarkEpisode(seriesId)
+    if not isValid(episode)
+        episode = smartBookmarkEpisode(seriesId)
+    end if
+    if not isValid(episode) then return false
+
+    episodeId = episode.LookupCI("Id") ?? episode.LookupCI("id")
+    if not isValidAndNotEmpty(episodeId) then return false
+    quickplay.video({
+        id: episodeId,
+        type: ItemType.EPISODE,
+        json: episode
+    })
+    m.global.queueManager.callFunc("playQueue")
+    return true
+end function
+
 sub onDeepLinkingEvent(args)
     if not isValidAndNotEmpty(args) then return
     if not isValidAndNotEmpty(args.mediaType) then return
     if not isValidAndNotEmpty(args.contentId) then return
+
+    if not deepLinkSessionReady()
+        m.global.pendingDeepLink = args
+        return
+    end if
+    m.global.pendingDeepLink = invalid
 
     startLoadingSpinner()
     m.global.queueManager.callFunc("clear") ' empty queue/playlist
@@ -379,7 +478,7 @@ sub onDeepLinkingEvent(args)
         itemJson = getDeepLinkItemJson(args.contentId)
     end if
     if not isValid(itemJson) or not isValidAndNotEmpty(itemJson.LookupCI("Id") ?? itemJson.LookupCI("id"))
-        stopLoadingSpinner()
+        showDeepLinkError()
         return
     end if
     showShuffleWatch.noteNormalPlayback(args.contentId, itemJson.LookupCI("SeriesId") ?? "")
@@ -432,8 +531,9 @@ sub onDeepLinkingEvent(args)
     end if
 
     if mediaType = ItemType.SERIES
-        CreateSeriesDetailsGroup(args.contentId)
-        stopLoadingSpinner()
+        if not playDeepLinkSeries(args.contentId)
+            showDeepLinkError()
+        end if
         return
     end if
 
@@ -443,17 +543,11 @@ sub onDeepLinkingEvent(args)
             seriesId = itemJson.LookupCI("SeriesId") ?? ""
         end if
         if isValidAndNotEmpty(seriesId)
-            quickplay.season({
-                id: args.contentId,
-                type: mediaType,
-                json: {
-                    SeriesId: seriesId
-                }
-            })
-            m.global.queueManager.callFunc("playQueue")
+            CreateSeasonDetailsGroupByID(seriesId, args.contentId)
+            stopLoadingSpinner()
             return
         end if
-        stopLoadingSpinner()
+        showDeepLinkError()
         return
     end if
 

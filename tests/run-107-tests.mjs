@@ -29,7 +29,11 @@ assert(read("components/config/SigninScene.xml").includes('numRows="1"'), "the s
 assert(read("components/config/SigninScene.bs").includes("autoSignInBox.hasFocus()"), "Down from the sign-in checkbox is handled when that checkbox has focus");
 assert(!read("components/search/SearchRow.xml").includes('id="itemSelected"'), "Search results keep the RowList selection field");
 assert(read("components/search/SearchResults.bs").includes("m.top.selectedItem = selectedItem"), "Select on a search result opens that item");
-assert(read("source/MainEventHandlers.bs").includes("CreateSeriesDetailsGroup(args.contentId)"), "a series deep link opens the show");
+assert(read("source/MainEventHandlers.bs").includes("playDeepLinkSeries(args.contentId)"), "a series deep link starts smart-bookmark playback");
+assert(read("source/MainEventHandlers.bs").includes("resolveDeepLinkSeriesId"), "a series deep link accepts an episode id or a series id");
+assert(read("source/MainEventHandlers.bs").includes("firstSeriesEpisode"), "an unwatched series deep link falls back to the first episode");
+assert(read("source/MainEventHandlers.bs").includes("showDeepLinkError()"), "a failed deep link shows an error instead of staying on Home");
+assert(!read("source/MainEventHandlers.bs").includes("CreateSeriesDetailsGroup(args.contentId)"), "a series deep link does not open the series page");
 assert(read("components/home/HomeRows.bs").includes("m.libraryLoadRetried"), "Home retries the library row if the first load comes back empty");
 assert(read("source/utils/searchIndex.bs").includes("notifyLibrarySetup(kind)"), "a cache rebuild still shows the library setup banner");
 assert(read("source/utils/searchIndex.bs").includes('print "search cache fresh "'), "a fresh saved title list does not show the first-load banner");

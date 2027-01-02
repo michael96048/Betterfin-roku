@@ -7,6 +7,7 @@
 - Search uses the same Search screen everywhere. Home searches the library, TV Shows searches series, Movies searches movies, and other libraries stay inside that library.
 - Playlist tiles keep each poster whole, show one poster when a playlist has one series, and fall back to series or backdrop art before a blank name card.
 - Focusing a playlist shows a faded grid of its series posters behind the library.
+- A series deep link starts the resume episode, the next episode, or the first episode.
 
 ## 1.0.6
 
