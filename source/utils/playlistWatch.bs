@@ -165,7 +165,10 @@ namespace playlistWatch
         if not isValid(position) or position < 0 or position >= items.count() then return
 
         current = items[position]
-        if not isVideoItem(current) then return
+        if not isVideoItem(current)
+            print "[bf-cw] skip save type="; itemField(current, "type"); " playlist="; playlistId
+            return
+        end if
 
         previous = loadState()
         samePlaylist = isStringEqual(previous.LookupCI("playlistId") ?? "", playlistId)
@@ -203,6 +206,7 @@ namespace playlistWatch
             posters = previous.posterUrls
         end if
 
+        print "[bf-cw] saved playlist="; playlistId; " item="; currentId; " index="; position; " key=betterfin.playlistWatch"
         saveState({
             playlistId: playlistId,
             playlistName: playlistName,

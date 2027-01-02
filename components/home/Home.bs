@@ -99,6 +99,8 @@ sub OnScreenShown()
         else
             refresh()
             m.homeRows.callFunc("reloadLibrariesIfEmpty")
+            m.homeRows.callFunc("refreshContinueWatching")
+            print "[bf-cw] Home refreshed Continue Watching"
         end if
     end if
 

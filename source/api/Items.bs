@@ -578,6 +578,7 @@ function PlaylistItemList(id as string)
         tmp.ParentIndexNumber = item.LookupCI("ParentIndexNumber")
         tmp.played = chainLookupReturn(item, "UserData.played", false)
         tmp.startingPoint = chainLookupReturn(item, "UserData.PlaybackPositionTicks", 0)
+        tmp.json = item
         results.push(tmp)
     end for
 

@@ -1085,15 +1085,21 @@ end sub
 
 sub jumpLibraryToLetter(letter as string)
     index = libraryLetterIndex(m.itemGrid.content, letter)
+    loaded = 0
+    if isValid(m.itemGrid.content) then loaded = m.itemGrid.content.getChildCount()
+    total = m.loadItemsTask.totalRecordCount
+    print "[bf-az] letter="; letter; " idx="; index; " loaded="; loaded; " total="; total
     if index >= 0
         m.pendingLetterJump = ""
+        m.top.alphaActive = false
         m.itemGrid.jumpToItem = index
+        m.itemGrid.animateToItem = index
         m.itemGrid.setFocus(true)
         group = m.global.sceneManager.callFunc("getActiveScene")
         if isValid(group) then group.lastFocus = m.itemGrid
         return
     end if
-    if isValid(m.loadItemsTask.totalRecordCount) and m.loadedItems < m.loadItemsTask.totalRecordCount
+    if total < 0 or loaded < total
         m.pendingLetterJump = letter
         loadMoreData()
         return
@@ -1790,7 +1796,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
 
             if gridComponent.itemFocused = 0
                 reclaimResources()
-                m.global.sceneManager.callfunc("popScene")
+                m.global.sceneManager.callFunc("popToHome")
                 return true
             end if
 
@@ -1799,7 +1805,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
         end if
 
         reclaimResources()
-        m.global.sceneManager.callfunc("popScene")
+        m.global.sceneManager.callFunc("popToHome")
         return true
     end if
 

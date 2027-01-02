@@ -6,19 +6,19 @@ namespace playlistArt
     const POSTER_LIMIT = 4
     const MOSAIC_LIMIT = 12
 
+    ' Same selection as the Android phone build: movies and series use their own id,
+    ' and an episode uses its series id. Primary image only.
     function artId(item as object) as string
         if not isValid(item) then return ""
-        seriesId = item.LookupCI("SeriesId")
-        if isValidAndNotEmpty(seriesId) then return seriesId
-        itemType = LCase(item.LookupCI("Type") ?? "")
-        if itemType = "series" or itemType = "movie" or itemType = "video" or itemType = "musicvideo" or itemType = "boxset"
-            itemId = item.LookupCI("Id")
+        itemType = LCase(item.LookupCI("Type") ?? item.LookupCI("type") ?? "")
+        if itemType = "series" or itemType = "movie" or itemType = "video" or itemType = "musicvideo"
+            itemId = item.LookupCI("Id") ?? item.LookupCI("id") ?? ""
             if isValidAndNotEmpty(itemId) then return itemId
         end if
-        parentId = item.LookupCI("ParentId")
-        if isValidAndNotEmpty(parentId) then return parentId
-        itemId = item.LookupCI("Id")
-        if isValidAndNotEmpty(itemId) then return itemId
+        if itemType = "episode"
+            seriesId = item.LookupCI("SeriesId") ?? item.LookupCI("seriesId") ?? ""
+            if isValidAndNotEmpty(seriesId) then return seriesId
+        end if
         return ""
     end function
 
@@ -63,14 +63,6 @@ namespace playlistArt
     function artChoice(item as object) as object
         itemId = artId(item)
         if itemId = "" then return invalid
-        if hasPrimaryImage(item) then return { id: itemId, imageType: "Primary" }
-        itemPrimary = item.LookupCI("ImageTags")
-        if isValid(itemPrimary) and isValidAndNotEmpty(itemPrimary.LookupCI("Primary"))
-            ownId = item.LookupCI("Id")
-            if isValidAndNotEmpty(ownId) then return { id: ownId, imageType: "Primary" }
-        end if
-        fallbackId = backdropId(item)
-        if fallbackId <> "" then return { id: fallbackId, imageType: "Backdrop" }
         return { id: itemId, imageType: "Primary" }
     end function
 
@@ -141,8 +133,6 @@ namespace playlistArt
         if not isValid(cache) then cache = {}
         posters = urlsForChoices(choices, false)
         mosaic = urlsForChoices(choices, true)
-        if posters.count() = 0 then posters = ["pkg:/images/logo.png"]
-        if mosaic.count() = 0 then mosaic = ["pkg:/images/logo.png"]
         cache[LCase(playlistId)] = {
             posters: posters,
             mosaic: mosaic

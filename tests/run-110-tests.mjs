@@ -36,13 +36,12 @@ assert(letterIndex(sorted, "T") === 4, "T lands on The Terror after SortName ord
 assert(letterIndex(sorted, "S") === 3, "S lands on Severance");
 assert(letterIndex(sorted, "B") === 1, "The Boys sorts under B");
 
-assert(read("manifest").includes("build_version=10"), "manifest build version is 10");
+assert(read("manifest").includes("build_version=11"), "manifest build version is 10");
 assert(read("source/MainActions.bs").includes('itemType = "roarray" or itemType = "array"'), "playlist Play does not run the episode jump check on the queue array");
 assert(read("source/utils/misc.bs").includes('rootType <> "roassociativearray"'), "chain lookup does not call LookupCI on an array");
 assert(read("source/utils/libraryLetterJump.bs").includes('Left(lower, 4) = "the "'), "letter jump ignores a leading The");
 assert(read("components/Libraries/VisualLibraryScene.bs").includes("m.itemGrid.setFocus(true)"), "a letter jump focuses the library grid");
-assert(read("source/utils/playlistArt.bs").includes('pkg:/images/logo.png'), "a playlist with no art falls back to the Betterfin logo");
-assert(read("source/utils/playlistArt.bs").includes('item.LookupCI("ParentId")'), "playlist art can fall back to a parent image");
+assert(read("source/utils/playlistArt.bs").includes('if itemType = "episode"'), "playlist art uses an episode series id");
 assert(read("source/api/userauth.bs").includes('print "AuthenticateByName succeeded"'), "a successful password sign-in logs one line");
 assert(!read("source/api/userauth.bs").includes('print "AuthenticateByName succeeded" +'), "the sign-in success log does not print the token");
 assert(read("source/api/userauth.bs").includes('print "AuthenticateByName succeeded"'), "the success log is a single fixed line");

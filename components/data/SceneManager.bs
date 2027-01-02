@@ -127,6 +127,9 @@ sub popScene()
     else if isValid(poppedGroup) and poppedGroup.isSubType("Home")
         ' Back on Home exits the channel.
         m.scene.exit = true
+    else if isValid(poppedGroup)
+        ' A library or detail screen must not close the channel. Home stays the return point.
+        print "[bf-back] blocked channel exit from "; poppedGroup.subtype()
     end if
     stopLoadingSpinner()
 end sub
@@ -138,7 +141,9 @@ function popToHome() as boolean
         if isValid(activeScene) and activeScene.isSubType("Home")
             return true
         end if
+        before = m.groups.count()
         popScene()
+        if m.groups.count() >= before then return false
     end while
     return false
 end function

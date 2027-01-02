@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.11
+
+- A library letter jump keeps loading until the target title is on screen, then focuses it.
+- Playlist tiles use the same series and movie posters as the Android phone build.
+- Returning Home refreshes Continue Watching, including a playlist that was just played.
+- Back from a TV library returns to Home and does not close the channel.
+
 ## 1.0.10
 
 - Playing a playlist no longer crashes. The episode jump check now runs only for a single episode.

@@ -23,17 +23,20 @@ sub loadPlaylistArt()
         return
     end if
 
+    ' Match the Android phone build: playlist items for this user, then unique series or movie ids.
     data = api.playlists.GetItems(playlistId, {
-        userId: m.global.session.user.id,
-        Fields: "SeriesId,SeriesPrimaryImageTag,ParentId,ParentBackdropItemId,BackdropImageTags,ImageTags",
-        EnableImageTypes: "Primary,Backdrop",
-        Limit: 40,
-        EnableTotalRecordCount: false
+        userId: m.global.session.user.id
     })
 
     items = []
     if isValid(data) and isValid(data.Items) then items = data.Items
-    playlistArt.storeChoices(playlistId, playlistArt.uniqueArtChoices(items))
+    choices = playlistArt.uniqueArtChoices(items)
+    picked = []
+    for each choice in choices
+        picked.push(choice.id)
+    end for
+    print "[bf-tile] playlist="; playlistId; " items="; items.count(); " picked=["; picked.join(","); "]"
+    playlistArt.storeChoices(playlistId, choices)
     cached = playlistArt.cached(playlistId)
     if isValid(cached)
         m.top.posterUrls = cached.posters
