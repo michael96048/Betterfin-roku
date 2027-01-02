@@ -54,6 +54,12 @@ function tryAutoSignIn() as boolean
     return true
 end function
 
+function sessionReadyForHome() as boolean
+    userId = chainLookupReturn(m.global, "session.user.id", "")
+    token = chainLookupReturn(m.global, "session.user.authToken", "")
+    return isValidAndNotEmpty(userId) and isValidAndNotEmpty(token)
+end function
+
 function LoginFlow()
     'Collect Jellyfin server and user information
     start_login:
@@ -133,6 +139,8 @@ function LoginFlow()
         end if
     end if
 
+    userSelected = ""
+    numPubUsers = 0
     activeUser = get_setting("active_user")
     if activeUser = invalid
         user_select:
@@ -232,6 +240,7 @@ function LoginFlow()
                         end if
                     else
                         session.user.Login(currentUserResponse.body, true)
+                        if not sessionReadyForHome() then return false
                         deviceProfiles.rememberCurrentUser()
                         LoadUserAbilities()
                         return true
@@ -244,6 +253,7 @@ function LoginFlow()
                 userData = get_token(userSelected, "")
                 if isValid(userData)
                     session.user.Login(userData, true)
+                    if not sessionReadyForHome() then return false
                     deviceProfiles.rememberCurrentUser()
                     LoadUserAbilities()
                     return true
@@ -256,6 +266,7 @@ function LoginFlow()
         end if
 
         stopLoadingSpinner()
+        password_prompt:
         SendPerformanceBeacon("AppDialogInitiate")
         signInUserId = ""
         if isValid(m.global.session) and isValid(m.global.session.user) and isValidAndNotEmpty(m.global.session.user.id)
@@ -274,44 +285,59 @@ function LoginFlow()
             end if
         end if
     else
+        ' A previous user can leave a token on the session. Only this user's registry token may be used.
+        session.user.Logout()
         session.user.Update("id", activeUser)
 
         myUsername = get_user_setting("username")
         myAuthToken = get_user_setting("token")
-        if isValid(myAuthToken) and isValid(myUsername)
+        if isValidAndNotEmpty(myAuthToken) and isValidAndNotEmpty(myUsername)
             session.user.Update("authToken", myAuthToken)
             session.user.Update("name", myUsername)
 
             currentUserResponse = AboutMe()
-            if currentUserResponse.body = invalid
-                if currentUserResponse.code = 401
-                    'Try to login without password. If the token is valid, we're done
-                    userData = get_token(myUsername, "")
-                    if isValid(userData)
-                        session.user.Login(userData, true)
-                        deviceProfiles.rememberCurrentUser()
-                        LoadUserAbilities()
-                        return true
-                    else
-                        print "Auth failed. Password required"
-                        print "delete token and restart login flow"
-                        unset_user_setting("token")
-                        unset_user_setting("username")
-                        goto start_login
-                    end if
+            aboutMeId = ""
+            if isValid(currentUserResponse.body)
+                aboutMeId = currentUserResponse.body.LookupCI("Id") ?? currentUserResponse.body.LookupCI("id") ?? ""
+            end if
+            if currentUserResponse.code = 200 and isValidAndNotEmpty(aboutMeId) and isStringEqual(aboutMeId, activeUser)
+                session.user.Login(currentUserResponse.body, true)
+            else if currentUserResponse.code = 401 or currentUserResponse.body = invalid
+                'Try to login without password. If the token is valid, we're done
+                userData = get_token(myUsername, "")
+                if isValid(userData)
+                    session.user.Login(userData, true)
+                    if not sessionReadyForHome() then return false
+                    deviceProfiles.rememberCurrentUser()
+                    LoadUserAbilities()
+                    return true
                 else
-                    handleAboutMeFailure(currentUserResponse.code)
-                    goto start_login
+                    print "Auth failed. Password required"
+                    print "delete token and restart login flow"
+                    unset_user_setting("token")
+                    session.user.Logout()
+                    session.user.Update("id", activeUser)
+                    userSelected = myUsername
+                    goto password_prompt
                 end if
             else
-                session.user.Login(currentUserResponse.body, true)
+                handleAboutMeFailure(currentUserResponse.code)
+                goto start_login
             end if
         else
             print "No auth token found in registry"
+            session.user.Logout()
+            session.user.Update("id", activeUser)
+            userSelected = myUsername
+            if not isValidAndNotEmpty(userSelected)
+                profile = deviceProfiles.profileById(activeUser)
+                if isValid(profile) then userSelected = profile.LookupCI("username") ?? ""
+            end if
+            goto password_prompt
         end if
     end if
 
-    if not isValidAndNotEmpty(m.global.session.user.id) or not isValidAndNotEmpty(m.global.session.user.authToken)
+    if not sessionReadyForHome()
         unset_setting("active_user")
         session.user.Logout()
         goto start_login

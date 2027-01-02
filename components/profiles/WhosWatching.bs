@@ -1,3 +1,4 @@
+import "pkg:/source/enums/ColorPalette.bs"
 import "pkg:/source/enums/KeyCode.bs"
 import "pkg:/source/utils/autoSignIn.bs"
 import "pkg:/source/utils/deviceProfiles.bs"
@@ -20,6 +21,10 @@ sub init()
     m.autoSignIn.focusedUncheckedIconUri = "pkg:/images/icons/checkboxUnchecked.png"
     m.autoSignIn.observeField("checkedState", "onAutoSignInChanged")
     m.signInButton = m.top.findNode("signInButton")
+    m.signInButton.background = ColorPalette.LIGHTBLUE
+    m.signInButton.color = ColorPalette.DARKGREY
+    m.signInButton.focusBackground = ColorPalette.HIGHLIGHT
+    m.signInButton.focusColor = ColorPalette.WHITE
     m.signInFocused = false
     probe = CreateObject("roSGNode", "Label")
     probe.font = m.autoSignIn.font

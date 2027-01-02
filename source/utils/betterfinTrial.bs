@@ -108,7 +108,7 @@ namespace betterfinTrial
         body = {
             deviceHash: betterfinDeviceHash(),
             platform: "roku",
-            appVersion: "1.0.8"
+            appVersion: "1.0.9"
         }
         localStart = savedTrialStartSeconds()
         if localStart > 0

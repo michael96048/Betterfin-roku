@@ -111,6 +111,10 @@ sub Main (args as dynamic) as void
 
     ' First thing to do is validate the ability to use the API
     if not LoginFlow() then return
+    if not isValidAndNotEmpty(chainLookupReturn(m.global, "session.user.id", "")) or not isValidAndNotEmpty(chainLookupReturn(m.global, "session.user.authToken", ""))
+        print "Home blocked because the signed-in session has no auth token"
+        return
+    end if
 
     ' Set user's chosen colors
     setUserColors()

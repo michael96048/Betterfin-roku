@@ -115,7 +115,11 @@ function getJsonResponse(req) as object
         msg = wait(0, port)
         if type(msg) = "roUrlEvent"
             code = msg.GetResponseCode()
-            body = ParseJson(msg.GetString())
+            raw = msg.GetString()
+            body = invalid
+            if isValid(raw) and raw <> ""
+                body = ParseJson(raw)
+            end if
             return { code: code, body: body }
         end if
     end if

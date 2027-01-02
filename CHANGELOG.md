@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.9
+
+- Selecting a saved profile with no valid token opens the password screen. Home opens only after the session has a validated auth token.
+- An empty server response no longer stops sign-in while the reply is being read.
+- The Who's watching Sign In button uses the same colors as the other sign-in buttons.
+
 ## 1.0.8
 
 - Auto sign-in opens Home only after the server confirms the saved user and token. A rejected token no longer leaves library, item, and playback requests failing.
