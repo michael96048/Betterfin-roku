@@ -65,6 +65,12 @@ sub Main (args as dynamic) as void
     m.global.showShufflePlaylistId = ""
     m.global.addField("librarySetupNotice", "integer", true)
     m.global.librarySetupNotice = 0
+    m.global.addField("playlistArtCache", "assocarray", false)
+    m.global.playlistArtCache = {}
+    m.global.addField("playlistArtQueue", "array", false)
+    m.global.playlistArtQueue = []
+    m.global.addField("playlistArtUpdated", "string", true)
+    m.global.playlistArtUpdated = ""
     m.global.addField("switchUserRequested", "boolean", false)
     m.global.switchUserRequested = false
     m.global.observeField("switchUserRequested", m.port)

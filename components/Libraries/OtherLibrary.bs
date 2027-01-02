@@ -14,6 +14,7 @@ import "pkg:/source/utils/deviceCapabilities.bs"
 import "pkg:/source/utils/genreFilters.bs"
 import "pkg:/source/utils/misc.bs"
 import "pkg:/source/utils/showPlaylists.bs"
+import "pkg:/source/utils/playlistArt.bs"
 
 const ASPECT_RATIO_PORTRAIT_NO_TITLE = 1.52173
 const ASPECT_RATIO_LANDSCAPE_NO_TITLE = .56307
@@ -65,6 +66,18 @@ sub init()
 
     'backdrop
     m.newBackdrop.observeField("loadStatus", "newBGLoaded")
+    m.playlistMosaic = m.top.findNode("playlistMosaic")
+    m.playlistFocusTimer = m.top.findNode("playlistFocusTimer")
+    m.playlistFocusTimer.observeField("fire", "onPlaylistFocusSettled")
+    m.mosaicPosters = []
+    for i = 0 to 7
+        m.mosaicPosters.push(m.top.findNode("mosaic" + StrI(i).Trim()))
+    end for
+    m.global.observeField("playlistArtUpdated", "onPlaylistArtUpdated")
+    m.global.observeField("playlistArtQueue", "pumpPlaylistArtQueue")
+    m.playlistArtTask = invalid
+    m.pendingPlaylistFocusId = ""
+    layoutPlaylistMosaic()
 
     'Background Image Queued for loading
     m.queuedBGUri = string.EMPTY
@@ -725,6 +738,7 @@ sub ItemDataLoaded(msg)
     end if
 
     m.data.appendChildren(itemData)
+    pumpPlaylistArtQueue()
 
     ' keep focus on alpha menu when loading new data
     if m.top.alphaActive
@@ -782,8 +796,19 @@ sub onItemFocused()
     m.selectedFavoriteItem = m.itemGrid.content.getChild(m.itemGrid.itemFocused)
 
     ' Set Background to item backdrop
-    if isValid(m.itemGrid.content.getChild(m.itemGrid.itemFocused))
-        SetBackground(m.itemGrid.content.getChild(m.itemGrid.itemFocused).backdropUrl)
+    focusedItem = m.itemGrid.content.getChild(m.itemGrid.itemFocused)
+    if isValid(focusedItem)
+        if isStringEqual(focusedItem.LookupCI("type"), "Playlist")
+            m.pendingPlaylistFocusId = focusedItem.LookupCI("id")
+            m.playlistFocusTimer.control = "stop"
+            m.playlistFocusTimer.control = "start"
+            requestPlaylistArt(m.pendingPlaylistFocusId)
+        else
+            m.pendingPlaylistFocusId = ""
+            m.playlistFocusTimer.control = "stop"
+            hidePlaylistMosaic()
+            SetBackground(focusedItem.backdropUrl)
+        end if
     end if
 
     ' Load more data if focus is within last 5 rows, and there are more items to load
@@ -1128,6 +1153,112 @@ function playlistLibraryOptions(playlistId as string) as object
     dialogData.push(tr("Delete Playlist"))
     return dialogData
 end function
+
+sub layoutPlaylistMosaic()
+    if not isValid(m.mosaicPosters) then return
+    tileW = 480
+    tileH = 540
+    for i = 0 to m.mosaicPosters.count() - 1
+        poster = m.mosaicPosters[i]
+        if not isValid(poster) then continue for
+        col = i mod 4
+        row = Int(i / 4)
+        poster.translation = [col * tileW, row * tileH]
+        poster.width = tileW
+        poster.height = tileH
+    end for
+end sub
+
+sub requestPlaylistArt(playlistId as string)
+    if not isValidAndNotEmpty(playlistId) then return
+    if isValid(playlistArt.cached(playlistId)) then return
+    queue = m.global.playlistArtQueue
+    if not isValid(queue) then queue = []
+    for each queuedId in queue
+        if isStringEqual(queuedId, playlistId) then return
+    end for
+    queue.push(playlistId)
+    m.global.playlistArtQueue = queue
+end sub
+
+sub pumpPlaylistArtQueue()
+    if isValid(m.playlistArtTask) and isStringEqual(m.playlistArtTask.state, "run") then return
+    queue = m.global.playlistArtQueue
+    if not isValid(queue) or queue.count() = 0 then return
+
+    playlistId = queue[0]
+    nextQueue = []
+    for i = 1 to queue.count() - 1
+        nextQueue.push(queue[i])
+    end for
+    m.global.playlistArtQueue = nextQueue
+
+    if isValid(playlistArt.cached(playlistId))
+        m.global.playlistArtUpdated = playlistId
+        pumpPlaylistArtQueue()
+        return
+    end if
+
+    m.playlistArtTask = CreateObject("roSGNode", "PlaylistArtTask")
+    if not isValid(m.playlistArtTask) then return
+    m.playlistArtTask.playlistId = playlistId
+    m.playlistArtTask.observeField("done", "onPlaylistArtTaskDone")
+    m.playlistArtTask.control = "RUN"
+end sub
+
+sub onPlaylistArtTaskDone()
+    if not isValid(m.playlistArtTask) then return
+    playlistId = m.playlistArtTask.playlistId
+    m.playlistArtTask.unobserveField("done")
+    m.playlistArtTask = invalid
+    if isValidAndNotEmpty(playlistId) then m.global.playlistArtUpdated = playlistId
+    pumpPlaylistArtQueue()
+end sub
+
+sub onPlaylistArtUpdated()
+    if isValidAndNotEmpty(m.pendingPlaylistFocusId) and isStringEqual(m.pendingPlaylistFocusId, m.global.playlistArtUpdated)
+        showPlaylistMosaic(m.pendingPlaylistFocusId)
+    end if
+end sub
+
+sub onPlaylistFocusSettled()
+    if not isValidAndNotEmpty(m.pendingPlaylistFocusId) then return
+    showPlaylistMosaic(m.pendingPlaylistFocusId)
+end sub
+
+sub showPlaylistMosaic(playlistId as string)
+    cache = playlistArt.cached(playlistId)
+    if not isValid(cache) or not isValid(cache.mosaic) or cache.mosaic.count() = 0
+        hidePlaylistMosaic()
+        return
+    end if
+
+    urls = cache.mosaic
+    for i = 0 to m.mosaicPosters.count() - 1
+        poster = m.mosaicPosters[i]
+        if not isValid(poster) then continue for
+        if i < urls.count()
+            poster.uri = urls[i]
+            poster.visible = true
+        else
+            poster.uri = ""
+            poster.visible = false
+        end if
+    end for
+    m.playlistMosaic.visible = true
+    m.backdrop.opacity = 0
+    m.newBackdrop.opacity = 0
+end sub
+
+sub hidePlaylistMosaic()
+    if isValid(m.playlistMosaic) then m.playlistMosaic.visible = false
+    if isValid(m.mosaicPosters)
+        for each poster in m.mosaicPosters
+            if isValid(poster) then poster.uri = ""
+        end for
+    end if
+    if isValid(m.backdrop) then m.backdrop.opacity = 0.25
+end sub
 
 sub OnScreenShown()
     group = m.global.sceneManager.callFunc("getActiveScene")

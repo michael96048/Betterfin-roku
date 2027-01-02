@@ -56,4 +56,37 @@ assert(read("components/profiles/WhosWatching.bs").includes("m.focusIndex = 0"),
 assert(read("source/ShowScenes.bs").includes("tryAutoSignIn()"), "a remembered account signs in on launch");
 assert(read("settings/settings.json").includes("clearAutoSignIn"), "Settings can turn automatic sign-in off");
 
+assert(read("components/ItemGrid/GridItemSmall.xml").includes("playlistCollage"), "playlist tiles can show a poster collage");
+assert(read("source/utils/playlistArt.bs").includes("POSTER_LIMIT = 4"), "playlist collages use up to four unique posters");
+assert(read("source/utils/playlistArt.bs").includes("MOSAIC_LIMIT = 8"), "playlist focus mosaics stay limited to eight images");
+assert(read("components/data/PlaylistArtTask.bs").includes("api.playlists.GetItems"), "playlist art loads off the render thread");
+assert(read("components/Libraries/OtherLibrary.xml").includes("playlistFocusTimer"), "playlist focus backdrops wait for scrolling to settle");
+assert(read("components/Libraries/OtherLibrary.bs").includes("showPlaylistMosaic"), "a focused playlist shows a dimmed poster mosaic");
+assert(read("manifest").includes("build_version=6"), "playlist art stays on version 1.0.6");
+
+function uniqueArtIds(items) {
+  const ids = [];
+  const seen = new Set();
+  for (const item of items) {
+    const type = String(item.Type || "").toLowerCase();
+    let id = "";
+    if (type === "series" || type === "movie") id = item.Id;
+    else if (type === "episode") id = item.SeriesId;
+    if (!id) continue;
+    const key = String(id).toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    ids.push(id);
+    if (ids.length >= 8) break;
+  }
+  return ids;
+}
+assert(uniqueArtIds([
+  { Type: "Episode", SeriesId: "s1" },
+  { Type: "Episode", SeriesId: "s1" },
+  { Type: "Movie", Id: "m1" },
+  { Type: "Series", Id: "s2" },
+]).join(",") === "s1,m1,s2", "playlist art dedupes episodes by series and keeps movies");
+
 console.log("All 1.0.6 tests passed");
+

@@ -5,6 +5,18 @@
 
     <poster id="backdrop" loadDisplayMode="scaleToFill" width="1920" height="1080" opacity="0.25" />
     <poster id="backdropTransition" loadDisplayMode="scaleToFill" width="1920" height="1080" opacity="0.25" />
+    <Group id="playlistMosaic" visible="false">
+      <Poster id="mosaic0" loadDisplayMode="scaleToZoom" opacity="0.28" />
+      <Poster id="mosaic1" loadDisplayMode="scaleToZoom" opacity="0.28" />
+      <Poster id="mosaic2" loadDisplayMode="scaleToZoom" opacity="0.28" />
+      <Poster id="mosaic3" loadDisplayMode="scaleToZoom" opacity="0.28" />
+      <Poster id="mosaic4" loadDisplayMode="scaleToZoom" opacity="0.28" />
+      <Poster id="mosaic5" loadDisplayMode="scaleToZoom" opacity="0.28" />
+      <Poster id="mosaic6" loadDisplayMode="scaleToZoom" opacity="0.28" />
+      <Poster id="mosaic7" loadDisplayMode="scaleToZoom" opacity="0.28" />
+      <Rectangle width="1920" height="1080" color="0x00000099" />
+    </Group>
+    <Timer id="playlistFocusTimer" duration="0.35" repeat="false" />
 
     <RowList
       opacity="0"

@@ -1,0 +1,79 @@
+' Playlist tile collages and focus mosaics. Image URLs stay small and are cached by playlist.
+import "pkg:/source/api/Image.bs"
+import "pkg:/source/utils/misc.bs"
+
+namespace playlistArt
+    const POSTER_LIMIT = 4
+    const MOSAIC_LIMIT = 8
+
+    function artId(item as object) as string
+        if not isValid(item) then return ""
+        itemType = LCase(item.LookupCI("Type") ?? "")
+        if itemType = "series" or itemType = "movie" or itemType = "video" or itemType = "musicvideo"
+            itemId = item.LookupCI("Id")
+            if isValidAndNotEmpty(itemId) then return itemId
+        end if
+        if itemType = "episode"
+            seriesId = item.LookupCI("SeriesId")
+            if isValidAndNotEmpty(seriesId) then return seriesId
+        end if
+        return ""
+    end function
+
+    function uniqueArtIds(items as object) as object
+        ids = []
+        seen = {}
+        if not isValid(items) then return ids
+        for each item in items
+            itemId = artId(item)
+            if itemId = "" then continue for
+            key = LCase(itemId)
+            if seen.DoesExist(key) then continue for
+            seen[key] = true
+            ids.push(itemId)
+            if ids.count() >= MOSAIC_LIMIT then exit for
+        end for
+        return ids
+    end function
+
+    function posterUrl(itemId as string) as string
+        if not isValidAndNotEmpty(itemId) then return ""
+        return ImageURL(itemId, "Primary", { maxHeight: 180, maxWidth: 120, quality: 80 })
+    end function
+
+    function mosaicUrl(itemId as string) as string
+        if not isValidAndNotEmpty(itemId) then return ""
+        return ImageURL(itemId, "Primary", { maxHeight: 280, maxWidth: 180, quality: 70, blur: 24 })
+    end function
+
+    function urlsFor(ids as object, mosaic as boolean) as object
+        urls = []
+        if not isValid(ids) then return urls
+        limit = POSTER_LIMIT
+        if mosaic then limit = MOSAIC_LIMIT
+        for each itemId in ids
+            if urls.count() >= limit then exit for
+            url = posterUrl(itemId)
+            if mosaic then url = mosaicUrl(itemId)
+            if url <> "" then urls.push(url)
+        end for
+        return urls
+    end function
+
+    function cached(playlistId as string) as object
+        if not isValidAndNotEmpty(playlistId) then return invalid
+        if not isValid(m.global) or not isValid(m.global.playlistArtCache) then return invalid
+        return m.global.playlistArtCache.LookupCI(playlistId)
+    end function
+
+    sub store(playlistId as string, artIds as object)
+        if not isValidAndNotEmpty(playlistId) or not isValid(m.global) then return
+        cache = m.global.playlistArtCache
+        if not isValid(cache) then cache = {}
+        cache[LCase(playlistId)] = {
+            posters: urlsFor(artIds, false),
+            mosaic: urlsFor(artIds, true)
+        }
+        m.global.playlistArtCache = cache
+    end sub
+end namespace

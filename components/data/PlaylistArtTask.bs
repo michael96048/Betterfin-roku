@@ -1,0 +1,44 @@
+import "pkg:/source/api/sdk.bs"
+import "pkg:/source/utils/misc.bs"
+import "pkg:/source/utils/playlistArt.bs"
+
+sub init()
+    m.top.functionName = "loadPlaylistArt"
+end sub
+
+sub loadPlaylistArt()
+    playlistId = m.top.playlistId
+    m.top.posterUrls = []
+    m.top.mosaicUrls = []
+    if not isValidAndNotEmpty(playlistId)
+        m.top.done = true
+        return
+    end if
+
+    cached = playlistArt.cached(playlistId)
+    if isValid(cached)
+        m.top.posterUrls = cached.posters
+        m.top.mosaicUrls = cached.mosaic
+        m.top.done = true
+        return
+    end if
+
+    data = api.playlists.GetItems(playlistId, {
+        userId: m.global.session.user.id,
+        Fields: "SeriesId,SeriesPrimaryImageTag",
+        EnableImageTypes: "Primary",
+        Limit: 24,
+        EnableTotalRecordCount: false
+    })
+
+    items = []
+    if isValid(data) and isValid(data.Items) then items = data.Items
+    artIds = playlistArt.uniqueArtIds(items)
+    playlistArt.store(playlistId, artIds)
+    cached = playlistArt.cached(playlistId)
+    if isValid(cached)
+        m.top.posterUrls = cached.posters
+        m.top.mosaicUrls = cached.mosaic
+    end if
+    m.top.done = true
+end sub

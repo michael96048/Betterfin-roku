@@ -7,6 +7,7 @@
 - Shuffle on a show or Show-Shuffle playlist asks Resume episode or Start a new episode when an episode is in progress.
 - The library setup banner appears only for a first download, a cache rebuild, or a new library download. A normal launch keeps the saved title list.
 - Sign-in can remember one account per server with Sign in automatically. Down from that checkbox moves to the sign-in button.
+- Playlist tiles show a collage of the shows or movies in the playlist, and focusing a playlist shows those posters as a dimmed backdrop.
 
 ## 1.0.5
 
