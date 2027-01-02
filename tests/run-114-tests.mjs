@@ -47,7 +47,7 @@ function keepFirstPick(playlistChoices, parentChoices) {
 }
 assert(keepFirstPick(["bobs", "three-body"], []).join(",") === "bobs,three-body", "a later empty parent response does not replace the picked playlist posters");
 
-assert(read("manifest").includes("build_version=16"), "manifest build version is 14");
+assert(read("manifest").includes("build_version=17"), "manifest build version is 14");
 assert(!read("components/data/LetterIndexTask.bs").includes("m.top.done = false"), "the letter task does not set done false at start");
 assert(read("components/Libraries/VisualLibraryScene.bs").includes('observeField("resultReady", "onLetterIndexReady")'), "the letter observer waits for the result field");
 assert(read("components/Libraries/VisualLibraryScene.bs").includes("m.letterIndexTask.resultReady <> true"), "the letter observer ignores a result that is not ready");
@@ -58,4 +58,4 @@ assert(read("components/ItemGrid/GridItemSmall.bs").includes('pkg:/images/logo-i
 assert(read("components/Libraries/OtherLibrary.bs").includes("cache.empty = true"), "an empty playlist has no faded poster background");
 assert(read("source/utils/playlistWatch.bs").includes("first progress event after a resume"), "resume progress does not save a zero position");
 
-console.log("All 1.0.16 tests passed");
+console.log("All 1.0.17 tests passed");

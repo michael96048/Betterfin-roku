@@ -46,7 +46,7 @@ assert(trailerShortUrl("https://www.youtube.com/watch?v=abc123XYZ") === "https:/
 assert(trailerAction(1, [{ url: "https://www.youtube.com/watch?v=abc123XYZ" }]) === "local", "a local trailer plays instead of the QR screen");
 assert(trailerAction(0, []) === "none", "a title with no local or remote trailer has no trailer");
 
-assert(read("manifest").includes("build_version=16"), "manifest build version is 16");
+assert(read("manifest").includes("build_version=17"), "manifest build version is 16");
 assert(read("source/MainActions.bs").includes("TrailerQrScreen"), "Trailer opens the QR screen for a remote trailer");
 assert(read("source/MainActions.bs").includes("No trailer available"), "Trailer says No trailer available when none exists");
 assert(read("components/movies/TrailerQrScreen.bs").includes("qrEncodeUrl"), "the trailer screen draws a QR code");
@@ -54,4 +54,4 @@ assert(read("components/movies/TrailerQrScreen.bs").includes("popScene"), "Back 
 assert(read("components/movies/TrailerQrScreen.xml").includes("shortUrl"), "the trailer screen shows the short URL");
 assert(read("source/MainActions.bs").includes("playLocalTrailer"), "a local trailer still plays on the Roku");
 
-console.log("All 1.0.16 tests passed");
+console.log("All 1.0.17 tests passed");

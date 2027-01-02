@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.17
+
+- Playlist Resume starts the saved playlist item at the saved position, and starts from the first playable item when nothing is saved.
+
 ## 1.0.16
 
 - Trailer opens a QR code and short link for a YouTube trailer, plays a local trailer when Jellyfin has one, and says No trailer available when neither exists.

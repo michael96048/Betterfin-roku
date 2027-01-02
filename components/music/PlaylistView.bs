@@ -334,7 +334,17 @@ function onKeyEvent(key as string, press as boolean) as boolean
                 if not isValid(selectedButton) then return false
 
                 if isStringEqual(chainLookup(selectedButton, "id"), "resume")
-                    m.top.playlistItemSelected = getFirstUnplayedItem(m.top.listData)
+                    playlistId = chainLookupReturn(m.top.pageContent, "id", "")
+                    saved = playlistWatch.active()
+                    if isValid(saved) and isStringEqual(saved.LookupCI("playlistId") ?? "", playlistId)
+                        if playlistWatch.resume() then return true
+                    end if
+
+                    ' No saved playlist position: start from the first playable item.
+                    firstPlayableIndex = getFirstPlayableIndex()
+                    firstItem = m.top.listData.getChild(firstPlayableIndex)
+                    if isValid(firstItem) then firstItem.startingPoint = 0
+                    m.top.playlistItemSelected = firstPlayableIndex
                     return true
                 end if
 

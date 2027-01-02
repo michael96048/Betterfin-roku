@@ -36,7 +36,7 @@ assert(letterIndex(sorted, "T") === 4, "T lands on The Terror after SortName ord
 assert(letterIndex(sorted, "S") === 3, "S lands on Severance");
 assert(letterIndex(sorted, "B") === 1, "The Boys sorts under B");
 
-assert(read("manifest").includes("build_version=16"), "manifest build version is 10");
+assert(read("manifest").includes("build_version=17"), "manifest build version is 10");
 assert(read("source/MainActions.bs").includes('itemType = "roarray" or itemType = "array"'), "playlist Play does not run the episode jump check on the queue array");
 assert(read("source/utils/misc.bs").includes('rootType <> "roassociativearray"'), "chain lookup does not call LookupCI on an array");
 assert(read("source/utils/libraryLetterJump.bs").includes('Left(lower, 4) = "the "'), "letter jump ignores a leading The");
