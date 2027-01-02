@@ -849,6 +849,7 @@ sub jumpLibraryToLetter(letter as string)
     if index >= 0
         m.pendingLetterJump = ""
         m.itemGrid.jumpToItem = index
+        m.itemGrid.setFocus(true)
         return
     end if
     if isValid(m.loadItemsTask.totalRecordCount) and m.loadedItems < m.loadItemsTask.totalRecordCount

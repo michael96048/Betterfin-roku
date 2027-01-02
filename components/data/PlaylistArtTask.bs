@@ -25,7 +25,7 @@ sub loadPlaylistArt()
 
     data = api.playlists.GetItems(playlistId, {
         userId: m.global.session.user.id,
-        Fields: "SeriesId,SeriesPrimaryImageTag,ParentBackdropItemId,BackdropImageTags",
+        Fields: "SeriesId,SeriesPrimaryImageTag,ParentId,ParentBackdropItemId,BackdropImageTags,ImageTags",
         EnableImageTypes: "Primary,Backdrop",
         Limit: 40,
         EnableTotalRecordCount: false

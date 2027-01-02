@@ -311,6 +311,9 @@ namespace MainAction
     function maybePromptEpisodeJump(item as dynamic, params = {} as object) as boolean
         if chainLookupReturn(m.global, "showShufflePlayback", false) then return false
         if not isValid(item) then return false
+        ' Playlist Play passes the whole queue. An array has no LookupCI, and the jump prompt is for one episode.
+        itemType = LCase(type(item))
+        if itemType = "roarray" or itemType = "array" then return false
 
         resolvedType = LCase(chainLookupReturn(item, "type", chainLookupReturn(item, "json.Type", "")))
         if resolvedType <> ItemType.EPISODE then return false

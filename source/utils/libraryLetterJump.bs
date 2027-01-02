@@ -1,16 +1,30 @@
 ' Letter keys scroll the full library list. They do not filter it.
 import "pkg:/source/utils/misc.bs"
 
+function librarySortKey(name as string) as string
+    if not isValidAndNotEmpty(name) then return ""
+    key = name.Trim()
+    lower = LCase(key)
+    if Left(lower, 4) = "the "
+        key = Mid(key, 5).Trim()
+    else if Left(lower, 3) = "an "
+        key = Mid(key, 4).Trim()
+    else if Left(lower, 2) = "a "
+        key = Mid(key, 3).Trim()
+    end if
+    return key
+end function
+
 function libraryItemSortName(item as object) as string
     if not isValid(item) then return ""
     sortName = chainLookupReturn(item, "json.SortName", "")
-    if isValidAndNotEmpty(sortName) then return sortName
+    if isValidAndNotEmpty(sortName) then return librarySortKey(sortName)
     name = chainLookupReturn(item, "json.Name", "")
-    if isValidAndNotEmpty(name) then return name
+    if isValidAndNotEmpty(name) then return librarySortKey(name)
     title = item.LookupCI("title")
-    if isValidAndNotEmpty(title) then return title
+    if isValidAndNotEmpty(title) then return librarySortKey(title)
     name = item.LookupCI("name")
-    if isValidAndNotEmpty(name) then return name
+    if isValidAndNotEmpty(name) then return librarySortKey(name)
     return ""
 end function
 

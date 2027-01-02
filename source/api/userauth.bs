@@ -13,6 +13,7 @@ function get_token(user as string, password as string)
 
     if json = invalid then return invalid
 
+    print "AuthenticateByName succeeded"
     userdata = CreateObject("roSGNode", "UserData")
     userdata.json = json
     userdata.callFunc("saveToRegistry")

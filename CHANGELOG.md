@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.10
+
+- Playing a playlist no longer crashes. The episode jump check now runs only for a single episode.
+- A library letter jump focuses the first title for that letter in SortName order, ignoring a leading The, A, or An.
+- Playlist tiles fall back to series, primary, or backdrop art, then the Betterfin logo. One series shows as a single poster.
+- A successful password sign-in logs one line and does not log the token.
+
 ## 1.0.9
 
 - Selecting a saved profile with no valid token opens the password screen. Home opens only after the session has a validated auth token.

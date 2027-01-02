@@ -1088,9 +1088,9 @@ sub jumpLibraryToLetter(letter as string)
     if index >= 0
         m.pendingLetterJump = ""
         m.itemGrid.jumpToItem = index
-        if not m.top.alphaActive
-            m.itemGrid.setFocus(true)
-        end if
+        m.itemGrid.setFocus(true)
+        group = m.global.sceneManager.callFunc("getActiveScene")
+        if isValid(group) then group.lastFocus = m.itemGrid
         return
     end if
     if isValid(m.loadItemsTask.totalRecordCount) and m.loadedItems < m.loadItemsTask.totalRecordCount
