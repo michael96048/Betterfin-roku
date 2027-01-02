@@ -4,10 +4,10 @@
     <Poster id="backdrop" translation="[0,23]" loadDisplayMode="scaleToZoom" uri="pkg:/images/white.9.png" />
     <Poster id="itemPoster" translation="[0,23]" loadDisplayMode="scaleToZoom" />
     <Group id="playlistCollage" translation="[0,23]" visible="false">
-      <Poster id="collage0" loadDisplayMode="scaleToZoom" />
-      <Poster id="collage1" loadDisplayMode="scaleToZoom" />
-      <Poster id="collage2" loadDisplayMode="scaleToZoom" />
-      <Poster id="collage3" loadDisplayMode="scaleToZoom" />
+      <Poster id="collage0" loadDisplayMode="scaleToFit" />
+      <Poster id="collage1" loadDisplayMode="scaleToFit" />
+      <Poster id="collage2" loadDisplayMode="scaleToFit" />
+      <Poster id="collage3" loadDisplayMode="scaleToFit" />
     </Group>
 
     <ScrollingText id="title" horizAlign="center" font="font:SmallSystemFont" repeatCount="0" />

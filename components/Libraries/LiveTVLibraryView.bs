@@ -7,6 +7,8 @@ import "pkg:/source/enums/TaskControl.bs"
 import "pkg:/source/utils/config.bs"
 import "pkg:/source/utils/deviceCapabilities.bs"
 import "pkg:/source/utils/misc.bs"
+import "pkg:/source/utils/libraryLetterJump.bs"
+import "pkg:/source/utils/searchScope.bs"
 
 const ASPECT_RATIO_PORTRAIT_NO_TITLE = 1.52173
 const ASPECT_RATIO_LANDSCAPE_NO_TITLE = .825
@@ -45,11 +47,9 @@ sub init()
 
     'Voice filter setup
     m.voiceBox = m.top.findNode("voiceBox")
-    m.voiceBox.voiceEnabled = true
-    m.voiceBox.active = true
-    m.voiceBox.observeField("text", "onvoiceFilter")
-    'set voice help text
-    m.voiceBox.hintText = tr("Use voice remote to search")
+    m.voiceBox.visible = false
+    m.voiceBox.voiceEnabled = false
+    m.pendingLetterJump = ""
 
     m.sortField = chainLookupReturn(m.global.session, "user.settings.`display.livetv.sortField`", "SortName")
     m.sortAscending = chainLookupReturn(m.global.session, "user.settings.`display.livetv.sortAscending`", true)
@@ -152,15 +152,8 @@ sub loadInitialItems()
 
     m.loadItemsTask.itemId = m.top.parentItem.Id
 
-    ' if we already searched for this alpha text than reset filter
-    if m.loadItemsTask.nameStartsWith = m.top.alphaSelected
-        m.loadItemsTask.nameStartsWith = string.EMPTY
-        m.top.alphaSelected = string.EMPTY
-    else
-        m.loadItemsTask.nameStartsWith = m.alpha.letterSelected
-    end if
-
-    m.loadItemsTask.searchTerm = m.voiceBox.text
+    m.loadItemsTask.nameStartsWith = string.EMPTY
+    m.loadItemsTask.searchTerm = string.EMPTY
     m.emptyText.visible = false
     m.loadItemsTask.sortField = m.sortField
     m.loadItemsTask.sortAscending = m.sortAscending
@@ -334,6 +327,22 @@ sub ItemDataLoaded(msg)
     if not isStringEqual(m.global.session.user.settings["display.livetv.landing"], "guide") or isStringEqual(m.options.view, "livetv")
         stopLoadingSpinner()
     end if
+    if isValidAndNotEmpty(m.pendingLetterJump) then jumpLibraryToLetter(m.pendingLetterJump)
+end sub
+
+sub jumpLibraryToLetter(letter as string)
+    index = libraryLetterIndex(m.itemGrid.content, letter)
+    if index >= 0
+        m.pendingLetterJump = ""
+        m.itemGrid.jumpToItem = index
+        return
+    end if
+    if isValid(m.loadItemsTask.totalRecordCount) and m.loadedItems < m.loadItemsTask.totalRecordCount
+        m.pendingLetterJump = letter
+        loadMoreData()
+        return
+    end if
+    m.pendingLetterJump = ""
 end sub
 
 'Handle new item being focused
@@ -372,17 +381,9 @@ sub onItemSelected()
 end sub
 
 sub alphaSelectedChanged()
-    if m.top.alphaSelected <> string.EMPTY
-        m.loadItemsTask.control = TaskControl.STOP
-        m.loadedRows = 0
-        m.loadedItems = 0
-        m.data = CreateObject("roSGNode", "ContentNode")
-        m.itemGrid.content = m.data
-        m.loadItemsTask.searchTerm = string.EMPTY
-        m.VoiceBox.text = string.EMPTY
-
-        loadInitialItems()
-    end if
+    letter = m.top.alphaSelected
+    if not isValidAndNotEmpty(letter) then return
+    jumpLibraryToLetter(letter)
 end sub
 
 sub onvoiceFilter()
@@ -559,6 +560,24 @@ end function
 
 function onKeyEvent(key as string, press as boolean) as boolean
     if not press then return false
+
+    searchButton = m.top.findNode("searchButton")
+    if isValid(searchButton) and searchButton.hasFocus()
+        if isStringEqual(key, "OK")
+            openStandardSearch("Search Live TV", "library", chainLookupReturn(m.top.parentItem, "id", ""))
+            return true
+        end if
+        if isStringEqual(key, "down") or isStringEqual(key, "back")
+            searchButton.focus = false
+            m.itemGrid.setFocus(true)
+            return true
+        end if
+    end if
+    if isStringEqual(key, "up") and m.itemGrid.isInFocusChain()
+        searchButton.focus = true
+        searchButton.setFocus(true)
+        return true
+    end if
 
     if m.itemGrid.opacity = 1
         topGrp = m.itemGrid

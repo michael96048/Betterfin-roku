@@ -19,6 +19,14 @@ sub init()
     m.autoSignIn.uncheckedIconUri = "pkg:/images/icons/checkboxUnchecked.png"
     m.autoSignIn.focusedUncheckedIconUri = "pkg:/images/icons/checkboxUnchecked.png"
     m.autoSignIn.observeField("checkedState", "onAutoSignInChanged")
+    probe = CreateObject("roSGNode", "Label")
+    probe.font = m.autoSignIn.font
+    probe.text = "Stay signed in with this user"
+    bounds = probe.boundingRect()
+    textWidth = 400
+    if isValid(bounds) and bounds.width > 0 then textWidth = Int(bounds.width) + 8
+    m.autoSignIn.itemSize = [textWidth + 72, 46]
+    m.autoSignIn.numRows = 1
     m.checkboxFocused = false
     m.pendingUserId = ""
     m.removeArmedId = ""

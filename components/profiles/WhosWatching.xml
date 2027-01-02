@@ -24,7 +24,7 @@
       focusFootprintBitmapUri=""
       drawFocusFeedback="false">
       <ContentNode role="content">
-        <ContentNode title="Sign in automatically as this user every time" />
+        <ContentNode title="Stay signed in with this user" />
       </ContentNode>
     </CheckList>
     <Group id="profileTiles" translation="[80, 340]" />

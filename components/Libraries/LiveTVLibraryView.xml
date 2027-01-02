@@ -13,6 +13,7 @@
     <ItemGridOptions id="options" visible="false" />
 
     <VoiceTextEditBox id="VoiceBox" visible="true" width="0" translation="[33, 40]" />
+    <TextButton id="searchButton" translation="[1660, 16]" iconSide="left" fontSize="25" padding="20" icon="pkg:/images/icons/search-light.png" focusIcon="pkg:/images/icons/search-light.png" text="Search" height="50" width="200" />
     <Alpha id="alpha" />
   </children>
   <interface>

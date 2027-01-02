@@ -95,6 +95,20 @@ sub init()
     autoSignInBox.uncheckedIconUri = "pkg:/images/icons/checkboxUnchecked.png"
     autoSignInBox.focusedUncheckedIconUri = "pkg:/images/icons/checkboxUnchecked.png"
     autoSignInBox.observeField("checkedState", "onAutoSignInChanged")
+    sizeSignInCheckboxLabel(autoSignInBox, "Stay signed in with this user")
+end sub
+
+sub sizeSignInCheckboxLabel(checkList as object, label as string)
+    if not isValid(checkList) then return
+    probe = CreateObject("roSGNode", "Label")
+    if isValid(checkList.font) then probe.font = checkList.font
+    probe.text = label
+    bounds = probe.boundingRect()
+    textWidth = 420
+    if isValid(bounds) and bounds.width > 0 then textWidth = Int(bounds.width) + 8
+    itemWidth = textWidth + 72
+    checkList.itemSize = [itemWidth, 48]
+    checkList.numRows = 1
 end sub
 
 sub onAutoSignInChanged()
@@ -155,14 +169,15 @@ function onKeyEvent(key as string, press as boolean) as boolean
         return false
     end if
 
-    if key = KeyCode.DOWN and saveCredentials.isInFocusChain()
+    if key = KeyCode.DOWN and (saveCredentials.hasFocus() or saveCredentials.isInFocusChain())
         autoSignInBox.setFocus(true)
         group = m.global.sceneManager.callFunc("getActiveScene")
         group.lastFocus = autoSignInBox
         return true
     end if
 
-    if key = KeyCode.DOWN and autoSignInBox.isInFocusChain()
+    if key = KeyCode.DOWN and (autoSignInBox.hasFocus() or autoSignInBox.isInFocusChain())
+        autoSignInBox.setFocus(false)
         m.submit.setFocus(true)
         m.submit.focus = true
 

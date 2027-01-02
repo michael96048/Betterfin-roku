@@ -251,8 +251,14 @@ sub onJumpToEvent(msg)
 
     if isStringEqual(jumpToData.selectiontype, "search")
         startLoadingSpinner()
+        if not isValid(m.global.searchScope)
+            m.global.searchScope = { title: "Search", kind: "all", libraryId: "" }
+        end if
 
         group = CreateSearchPage()
+        if isValid(group)
+            group.overhangTitle = chainLookupReturn(m.global.searchScope, "title", "Search")
+        end if
         if not isValid(group)
             stopLoadingSpinner()
         end if
@@ -370,6 +376,9 @@ sub onDeepLinkingEvent(args)
 
     itemJson = getDeepLinkItemJson(args.contentId)
     if not isValid(itemJson) or not isValidAndNotEmpty(itemJson.LookupCI("Id") ?? itemJson.LookupCI("id"))
+        itemJson = getDeepLinkItemJson(args.contentId)
+    end if
+    if not isValid(itemJson) or not isValidAndNotEmpty(itemJson.LookupCI("Id") ?? itemJson.LookupCI("id"))
         stopLoadingSpinner()
         return
     end if
@@ -423,11 +432,8 @@ sub onDeepLinkingEvent(args)
     end if
 
     if mediaType = ItemType.SERIES
-        quickplay.series({
-            id: args.contentId,
-            type: mediaType
-        })
-        m.global.queueManager.callFunc("playQueue")
+        CreateSeriesDetailsGroup(args.contentId)
+        stopLoadingSpinner()
         return
     end if
 

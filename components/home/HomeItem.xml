@@ -7,10 +7,10 @@
       <PlayedCheckmark id="playedIndicator" translation="[375, 0]" />
     </Poster>
     <Group id="playlistCollage" visible="false">
-      <Poster id="collage0" loadDisplayMode="scaleToZoom" />
-      <Poster id="collage1" loadDisplayMode="scaleToZoom" />
-      <Poster id="collage2" loadDisplayMode="scaleToZoom" />
-      <Poster id="collage3" loadDisplayMode="scaleToZoom" />
+      <Poster id="collage0" loadDisplayMode="scaleToFit" />
+      <Poster id="collage1" loadDisplayMode="scaleToFit" />
+      <Poster id="collage2" loadDisplayMode="scaleToFit" />
+      <Poster id="collage3" loadDisplayMode="scaleToFit" />
     </Group>
 
     <Rectangle id="progressBackground" visible="false" width="464" height="8" translation="[0,253]">

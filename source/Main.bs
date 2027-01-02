@@ -75,6 +75,8 @@ sub Main (args as dynamic) as void
     m.global.playlistPlaybackId = ""
     m.global.addField("playlistPlaybackName", "string", false)
     m.global.playlistPlaybackName = ""
+    m.global.addField("searchScope", "assocarray", false)
+    m.global.searchScope = { title: "Search", kind: "all", libraryId: "" }
     m.global.addField("switchUserRequested", "boolean", false)
     m.global.switchUserRequested = false
     m.global.observeField("switchUserRequested", m.port)

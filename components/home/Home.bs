@@ -291,6 +291,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
 
         if isStringEqual(key, KeyCode.OK)
             if m.searchButton.hasFocus()
+                m.global.searchScope = { title: "Search", kind: "all", libraryId: "" }
                 m.top.getScene().jumpTo = {
                     selectionType: "search"
                 }

@@ -23,6 +23,7 @@
     <CheckList
       id="saveCredentials"
       checkedState="[true]"
+      numRows="1"
       translation="[560, 756]"
       focusFootprintBitmapUri=""
       drawFocusFeedback="false">
@@ -34,11 +35,12 @@
     <CheckList
       id="autoSignIn"
       checkedState="[false]"
+      numRows="1"
       translation="[560, 816]"
       focusFootprintBitmapUri=""
       drawFocusFeedback="false">
       <ContentNode role="content">
-        <ContentNode title="Sign in automatically as this user every time" />
+        <ContentNode title="Stay signed in with this user" />
       </ContentNode>
     </CheckList>
 

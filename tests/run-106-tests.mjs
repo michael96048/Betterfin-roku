@@ -20,8 +20,8 @@ function setupKind(forceFull, entryCount, lastSync, lastRemoval, nowSeconds) {
   return "none";
 }
 
-assert(read("manifest").includes("build_version=6"), "manifest build version is 6");
-assert(read("source/utils/globals.bs").includes('return "1.0.6"'), "About screen displays 1.0.6");
+assert(read("manifest").includes("build_version=7"), "manifest build version is 7");
+assert(read("source/utils/globals.bs").includes('return "1.0.7"'), "About screen displays 1.0.7");
 assert(read("components/labels/ScrollingText.bs").includes("m.top.repeatCount = 0"), "scrolling labels start still");
 assert(read("source/utils/misc.bs").includes("function scrollingLabelOverflows"), "titles scroll only when they overflow");
 assert(read("components/tvshows/TVEpisodeListItem.bs").includes("setScrollingLabelFocus(m.title, m.top.itemHasFocus = true)"), "episode titles scroll only on the focused card");
@@ -49,7 +49,7 @@ assert(read("components/BaseScene.xml").includes("a few seconds longer than norm
 assert(read("source/api/userauth.bs").includes("if deleteSavedEntry"), "switching users keeps the saved title list");
 assert(!read("source/Main.bs").includes('button.id, "whos_watching")\n                searchIndex.clearCurrent()'), "Who's watching does not clear the saved title list");
 
-assert(read("components/config/SigninScene.xml").includes("Sign in automatically as this user every time"), "the sign-in screen has an automatic sign-in checkbox");
+assert(read("components/config/SigninScene.xml").includes("Stay signed in with this user"), "the sign-in screen has an automatic sign-in checkbox");
 assert(read("components/config/SigninScene.bs").includes("autoSignInBox.isInFocusChain()"), "Down from the automatic sign-in checkbox is handled on the sign-in screen");
 assert(read("components/config/SigninScene.bs").includes("m.submit.setFocus(true)"), "Down from the automatic sign-in checkbox moves to Sign In");
 assert(read("components/profiles/WhosWatching.bs").includes("m.focusIndex = 0"), "Down from the Who's watching checkbox moves to the first user");
@@ -58,11 +58,11 @@ assert(read("settings/settings.json").includes("clearAutoSignIn"), "Settings can
 
 assert(read("components/ItemGrid/GridItemSmall.xml").includes("playlistCollage"), "playlist tiles can show a poster collage");
 assert(read("source/utils/playlistArt.bs").includes("POSTER_LIMIT = 4"), "playlist collages use up to four unique posters");
-assert(read("source/utils/playlistArt.bs").includes("MOSAIC_LIMIT = 8"), "playlist focus mosaics stay limited to eight images");
+assert(read("source/utils/playlistArt.bs").includes("MOSAIC_LIMIT = 12"), "playlist focus backgrounds stay limited to twelve unique posters");
 assert(read("components/data/PlaylistArtTask.bs").includes("api.playlists.GetItems"), "playlist art loads off the render thread");
 assert(read("components/Libraries/OtherLibrary.xml").includes("playlistFocusTimer"), "playlist focus backdrops wait for scrolling to settle");
 assert(read("components/Libraries/OtherLibrary.bs").includes("showPlaylistMosaic"), "a focused playlist shows a dimmed poster mosaic");
-assert(read("manifest").includes("build_version=6"), "playlist art stays on version 1.0.6");
+assert(read("manifest").includes("build_version=7"), "playlist art stays on version 1.0.7");
 
 assert(read("source/utils/playlistWatch.bs").includes("betterfin.playlistWatch"), "playlist watching is remembered per user");
 assert(read("components/video/VideoPlayerView.bs").includes("playlistWatch.noteCurrentItem()"), "starting a playlist item records the current playlist position");
@@ -75,7 +75,7 @@ assert(read("source/MainEventHandlers.bs").includes("playlistWatch.resume()"), "
 assert(read("source/MainEventHandlers.bs").includes("ContinuePlaylist"), "removing the playlist card uses the Continue Watching remove option");
 assert(read("components/home/HomeItem.bs").includes("showPlaylistCollage"), "the Continue Watching playlist card uses the poster collage");
 assert(read("source/utils/playlistWatch.bs").includes("api.playlists.GetItems"), "resuming a playlist fetches that playlist once");
-assert(read("manifest").includes("build_version=6"), "playlist Continue Watching stays on version 1.0.6");
+assert(read("manifest").includes("build_version=7"), "playlist Continue Watching stays on version 1.0.7");
 
 function applyPlaylistContinueWatching(items, playlist) {
   const hidden = String(playlist.currentItemId || "").toLowerCase();

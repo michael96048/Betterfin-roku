@@ -15,6 +15,8 @@ import "pkg:/source/utils/genreFilters.bs"
 import "pkg:/source/utils/misc.bs"
 import "pkg:/source/utils/showPlaylists.bs"
 import "pkg:/source/utils/playlistArt.bs"
+import "pkg:/source/utils/libraryLetterJump.bs"
+import "pkg:/source/utils/searchScope.bs"
 
 const ASPECT_RATIO_PORTRAIT_NO_TITLE = 1.52173
 const ASPECT_RATIO_LANDSCAPE_NO_TITLE = .56307
@@ -53,16 +55,11 @@ sub init()
     group = m.global.sceneManager.callFunc("getActiveScene")
     group.lastFocus = m.itemGrid
 
-    'Voice filter setup
+    ' In-library keyboard search is replaced by the standard Search screen.
     m.voiceBox = m.top.findNode("voiceBox")
-    if m.global.device.hasVoiceRemote
-        m.voiceBox.voiceEnabled = true
-        m.voiceBox.active = true
-        m.voiceBox.observeField("text", "onvoiceFilter")
-    else
-        m.voiceBox.visible = false
-        m.voiceBox.backgroundUri = "pkg:/images/transparent.png"
-    end if
+    m.voiceBox.visible = false
+    m.voiceBox.voiceEnabled = false
+    m.pendingLetterJump = ""
 
     'backdrop
     m.newBackdrop.observeField("loadStatus", "newBGLoaded")
@@ -70,7 +67,7 @@ sub init()
     m.playlistFocusTimer = m.top.findNode("playlistFocusTimer")
     m.playlistFocusTimer.observeField("fire", "onPlaylistFocusSettled")
     m.mosaicPosters = []
-    for i = 0 to 7
+    for i = 0 to 23
         m.mosaicPosters.push(m.top.findNode("mosaic" + StrI(i).Trim()))
     end for
     m.global.observeField("playlistArtUpdated", "onPlaylistArtUpdated")
@@ -243,14 +240,8 @@ sub loadInitialItems()
             queryType: chainLookupReturn(m.top.parentItem, "json.QueryType", string.EMPTY)
         }
 
-        if isStringEqual(m.loadItemsTask.nameStartsWith, m.top.alphaSelected)
-            m.loadItemsTask.nameStartsWith = string.EMPTY
-            m.top.alphaSelected = string.EMPTY
-        else
-            m.loadItemsTask.nameStartsWith = m.top.alphaSelected
-        end if
-
-        m.loadItemsTask.searchTerm = m.voiceBox.text
+        m.loadItemsTask.nameStartsWith = string.EMPTY
+        m.loadItemsTask.searchTerm = string.EMPTY
         m.emptyText.visible = false
         m.loadItemsTask.sortField = m.sortField
         m.loadItemsTask.sortAscending = m.sortAscending
@@ -282,15 +273,8 @@ sub loadInitialItems()
         m.loadItemsTask.itemId = m.top.parentItem.Id
     end if
 
-    ' if we already searched for this alpha text than reset filter
-    if isStringEqual(m.loadItemsTask.nameStartsWith, m.top.alphaSelected)
-        m.loadItemsTask.nameStartsWith = string.EMPTY
-        m.top.alphaSelected = string.EMPTY
-    else
-        m.loadItemsTask.nameStartsWith = m.top.alphaSelected
-    end if
-
-    m.loadItemsTask.searchTerm = m.voiceBox.text
+    m.loadItemsTask.nameStartsWith = string.EMPTY
+    m.loadItemsTask.searchTerm = string.EMPTY
     m.emptyText.visible = false
     m.loadItemsTask.sortField = m.sortField
     m.loadItemsTask.sortAscending = m.sortAscending
@@ -767,6 +751,7 @@ sub ItemDataLoaded(msg)
     end if
 
     stopLoadingSpinner()
+    if isValidAndNotEmpty(m.pendingLetterJump) then jumpLibraryToLetter(m.pendingLetterJump)
 end sub
 
 'Set Background Image
@@ -859,18 +844,25 @@ sub onItemSelected()
     m.top.selectedItem = invalid
 end sub
 
-sub alphaSelectedChanged()
-    if not isStringEqual(m.top.alphaSelected, string.EMPTY)
-        m.loadItemsTask.control = TaskControl.STOP
-        m.loadedRows = 0
-        m.loadedItems = 0
-        m.data = CreateObject("roSGNode", "ContentNode")
-        m.itemGrid.content = m.data
-        m.loadItemsTask.searchTerm = string.EMPTY
-        m.VoiceBox.text = string.EMPTY
-
-        loadInitialItems()
+sub jumpLibraryToLetter(letter as string)
+    index = libraryLetterIndex(m.itemGrid.content, letter)
+    if index >= 0
+        m.pendingLetterJump = ""
+        m.itemGrid.jumpToItem = index
+        return
     end if
+    if isValid(m.loadItemsTask.totalRecordCount) and m.loadedItems < m.loadItemsTask.totalRecordCount
+        m.pendingLetterJump = letter
+        loadMoreData()
+        return
+    end if
+    m.pendingLetterJump = ""
+end sub
+
+sub alphaSelectedChanged()
+    letter = m.top.alphaSelected
+    if not isValidAndNotEmpty(letter) then return
+    jumpLibraryToLetter(letter)
 end sub
 
 sub onvoiceFilter()
@@ -1017,6 +1009,25 @@ end function
 function onKeyEvent(key as string, press as boolean) as boolean
     if not press then return false
 
+    searchButton = m.top.findNode("searchButton")
+    if isValid(searchButton) and searchButton.hasFocus()
+        if isStringEqual(key, KeyCode.OK)
+            title = "Search " + chainLookupReturn(m.top.parentItem, "name", "")
+            openStandardSearch(title, "library", chainLookupReturn(m.top.parentItem, "id", ""))
+            return true
+        end if
+        if isStringEqual(key, KeyCode.DOWN) or isStringEqual(key, KeyCode.BACK)
+            searchButton.focus = false
+            m.itemGrid.setFocus(true)
+            return true
+        end if
+    end if
+    if isStringEqual(key, KeyCode.UP) and (m.itemGrid.isInFocusChain() or m.genreList.isInFocusChain())
+        searchButton.focus = true
+        searchButton.setFocus(true)
+        return true
+    end if
+
     topGrp = m.itemGrid.opacity = 1 ? m.itemGrid : m.genreList
 
     searchGrp = m.top.findNode("voiceBox")
@@ -1156,16 +1167,17 @@ end function
 
 sub layoutPlaylistMosaic()
     if not isValid(m.mosaicPosters) then return
-    tileW = 480
-    tileH = 540
+    tileW = 320
+    tileH = 270
     for i = 0 to m.mosaicPosters.count() - 1
         poster = m.mosaicPosters[i]
         if not isValid(poster) then continue for
-        col = i mod 4
-        row = Int(i / 4)
+        col = i mod 6
+        row = Int(i / 6)
         poster.translation = [col * tileW, row * tileH]
         poster.width = tileW
         poster.height = tileH
+        poster.loadDisplayMode = "scaleToFit"
     end for
 end sub
 
@@ -1234,15 +1246,16 @@ sub showPlaylistMosaic(playlistId as string)
     end if
 
     urls = cache.mosaic
+    layoutPlaylistMosaic()
     for i = 0 to m.mosaicPosters.count() - 1
         poster = m.mosaicPosters[i]
         if not isValid(poster) then continue for
-        if i < urls.count()
-            poster.uri = urls[i]
-            poster.visible = true
-        else
+        if urls.count() = 0
             poster.uri = ""
             poster.visible = false
+        else
+            poster.uri = urls[i mod urls.count()]
+            poster.visible = true
         end if
     end for
     m.playlistMosaic.visible = true

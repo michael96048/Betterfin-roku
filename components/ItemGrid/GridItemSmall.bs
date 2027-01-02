@@ -211,22 +211,39 @@ sub onPlaylistArtUpdated()
     if isValid(cache) then applyPlaylistCollage(cache.posters)
 end sub
 
+function uniqueCollageUrls(urls as object) as object
+    unique = []
+    seen = {}
+    if not isValid(urls) then return unique
+    for each url in urls
+        if not isValidAndNotEmpty(url) then continue for
+        key = LCase(url)
+        if seen.DoesExist(key) then continue for
+        seen[key] = true
+        unique.push(url)
+        if unique.count() >= 4 then exit for
+    end for
+    return unique
+end function
+
 sub applyPlaylistCollage(urls as object)
-    if not isValid(urls) or urls.count() = 0
+    urls = uniqueCollageUrls(urls)
+    if urls.count() = 0
         hidePlaylistCollage()
         return
     end if
 
     count = urls.count()
-    if count > 4 then count = 4
     m.collageReady = 0
     m.collageFailed = 0
     width = m.top.width
     height = m.itemPoster.height
-    layoutPlaylistCollage(height)
+    halfW = Int(width / 2)
+    halfH = Int(height / 2)
 
     for i = 0 to 3
         poster = m.collagePosters[i]
+        poster.loadDisplayMode = "scaleToFit"
         if i < count
             poster.visible = true
             if count = 1
@@ -234,13 +251,13 @@ sub applyPlaylistCollage(urls as object)
                 poster.width = width
                 poster.height = height
             else if count = 2
-                poster.translation = [i * Int(width / 2), 0]
-                poster.width = Int(width / 2)
+                poster.translation = [i * halfW, 0]
+                poster.width = halfW
                 poster.height = height
-            else if count = 3 and i = 2
-                poster.translation = [0, Int(height / 2)]
-                poster.width = width
-                poster.height = Int(height / 2)
+            else
+                poster.translation = [(i mod 2) * halfW, Int(i / 2) * halfH]
+                poster.width = halfW
+                poster.height = halfH
             end if
             poster.uri = urls[i]
         else

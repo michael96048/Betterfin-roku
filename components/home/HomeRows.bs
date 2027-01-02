@@ -248,6 +248,13 @@ sub onLibrariesLoaded()
     m.LoadLibrariesTask.unobserveField("content")
     m.LoadLibrariesTask.content = []
 
+    if not isValidAndNotEmpty(m.libraryData) and m.libraryLoadRetried <> true
+        m.libraryLoadRetried = true
+        m.LoadLibrariesTask.observeField("content", "onLibrariesLoaded")
+        m.LoadLibrariesTask.control = "RUN"
+        return
+    end if
+
     processUserSections()
 end sub
 
@@ -618,7 +625,11 @@ function homeSnapshotHomeData(kind as string) as object
         snapshotSource = homeSnapshots.readSnapshot(kind)
         if kind = "continue"
             snapshotSource = showShuffleWatch.filterContinueWatching(snapshotSource)
-            snapshotSource = playlistWatch.applyToItems(snapshotSource)
+            try
+                snapshotSource = playlistWatch.applyToItems(snapshotSource)
+            catch e
+                print "Playlist Continue Watching snapshot skipped: "; e.message
+            end try
         end if
         for each item in snapshotSource
             tmp = CreateObject("roSGNode", "HomeData")

@@ -411,6 +411,7 @@ sub showPlaylistCollage(urls as object, itemWidth as integer)
 
     for i = 0 to 3
         poster = m.collagePosters[i]
+        poster.loadDisplayMode = "scaleToFit"
         if i < count
             poster.visible = true
             poster.uri = urls[i]
@@ -423,16 +424,9 @@ sub showPlaylistCollage(urls as object, itemWidth as integer)
                 poster.width = halfW
                 poster.height = height
             else
+                poster.translation = [(i mod 2) * halfW, Int(i / 2) * halfH]
                 poster.width = halfW
                 poster.height = halfH
-                if i = 0 then poster.translation = [0, 0]
-                if i = 1 then poster.translation = [halfW, 0]
-                if i = 2 then poster.translation = [0, halfH]
-                if i = 3 then poster.translation = [halfW, halfH]
-                if count = 3 and i = 2
-                    poster.translation = [0, halfH]
-                    poster.width = width
-                end if
             end if
         else
             poster.visible = false

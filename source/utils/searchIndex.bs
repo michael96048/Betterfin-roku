@@ -529,7 +529,13 @@ namespace searchIndex
         shortQuery = Len(queryLower) <= 3
         scored = []
         fuzzySlots = []
+        scope = chainLookupReturn(m.global, "searchScope", invalid)
+        scopeKind = "all"
+        if isValid(scope) then scopeKind = LCase(scope.LookupCI("kind") ?? "all")
         for i = 0 to index.ids.count() - 1
+            itemType = LCase(index.types[i] ?? "")
+            if scopeKind = "series" and itemType <> "series" then continue for
+            if (scopeKind = "movie" or scopeKind = "movies") and itemType <> "movie" then continue for
             score = cheapBestScore(queryLower, index, i)
             if score < 40 and not shortQuery
                 fuzzySlots.push(i)

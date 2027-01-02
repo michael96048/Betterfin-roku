@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.7
+
+- The sign-in checkbox says Stay signed in with this user, and the full label stays on one line.
+- Choosing a letter in a library scrolls the full list to that letter. The list is no longer filtered.
+- Search uses the same Search screen everywhere. Home searches the library, TV Shows searches series, Movies searches movies, and other libraries stay inside that library.
+- Playlist tiles keep each poster whole, show one poster when a playlist has one series, and fall back to series or backdrop art before a blank name card.
+- Focusing a playlist shows a faded grid of its series posters behind the library.
+
 ## 1.0.6
 
 - Episode, poster, and row titles scroll only on the focused item, and only when the title is too long to fit. Other titles stay still and end with an ellipsis.

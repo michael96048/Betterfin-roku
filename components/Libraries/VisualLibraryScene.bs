@@ -16,6 +16,8 @@ import "pkg:/source/utils/config.bs"
 import "pkg:/source/utils/deviceCapabilities.bs"
 import "pkg:/source/utils/genreFilters.bs"
 import "pkg:/source/utils/misc.bs"
+import "pkg:/source/utils/libraryLetterJump.bs"
+import "pkg:/source/utils/searchScope.bs"
 
 const ASPECT_RATIO_PORTRAIT_NO_TITLE = 1.52173
 const ASPECT_RATIO_LANDSCAPE_NO_TITLE = .56307
@@ -47,6 +49,8 @@ sub setupNodes()
     m.itemLogo = m.top.findNode("itemLogo")
     m.alpha = m.top.findNode("alpha")
     m.alphaMenu = m.alpha.findNode("alphaMenu")
+    m.searchButton = m.top.findNode("searchButton")
+    m.pendingLetterJump = ""
     m.communityRatingGroup = m.top.findNode("communityRatingGroup")
     m.criticRatingIcon = m.top.findNode("criticRatingIcon")
     m.criticRatingGroup = m.top.findNode("criticRatingGroup")
@@ -1076,6 +1080,25 @@ sub ItemDataLoaded(msg)
         group = m.global.sceneManager.callFunc("getActiveScene")
         group.lastFocus = m.options
     end if
+    if isValidAndNotEmpty(m.pendingLetterJump) then jumpLibraryToLetter(m.pendingLetterJump)
+end sub
+
+sub jumpLibraryToLetter(letter as string)
+    index = libraryLetterIndex(m.itemGrid.content, letter)
+    if index >= 0
+        m.pendingLetterJump = ""
+        m.itemGrid.jumpToItem = index
+        if not m.top.alphaActive
+            m.itemGrid.setFocus(true)
+        end if
+        return
+    end if
+    if isValid(m.loadItemsTask.totalRecordCount) and m.loadedItems < m.loadItemsTask.totalRecordCount
+        m.pendingLetterJump = letter
+        loadMoreData()
+        return
+    end if
+    m.pendingLetterJump = ""
 end sub
 
 sub showNoResultsText()
@@ -1475,34 +1498,17 @@ sub onSearchTermChanged()
 end sub
 
 sub alphaSelectedChanged()
-    ' Prevent voicebox change double firing
-    if isStringEqual(m.top.searchTerm, string.EMPTY)
-        ' Allow user to toggle by clicking letter twice
-        if isStringEqual(m.loadItemsTask.nameStartsWith, m.top.alphaSelected)
-            m.top.alphaSelected = string.EMPTY
-        end if
+    letter = m.top.alphaSelected
+    if not isValidAndNotEmpty(letter) then return
+    m.chipsRow@.removeChip("startswith")
+    if isValidAndNotEmpty(m.loadItemsTask.nameStartsWith) or isValidAndNotEmpty(m.top.searchTerm)
+        m.loadItemsTask.nameStartsWith = ""
+        m.top.searchTerm = ""
+        m.pendingLetterJump = letter
+        loadInitialItems()
+        return
     end if
-
-    m.loadItemsTask.control = TaskControl.STOP
-    m.loadedRows = 0
-    m.loadedItems = 0
-
-    m.data = CreateObject("roSGNode", "ContentNode")
-    m.itemGrid.content = m.data
-
-    m.genreData = CreateObject("roSGNode", "ContentNode")
-    m.genreList.content = m.genreData
-
-    if isValidAndNotEmpty(m.top.alphaSelected)
-        m.chipsRow@.addChip("startswith", tr("Starts With"), m.top.alphaSelected)
-    else
-        m.chipsRow@.removeChip("startswith")
-    end if
-
-    m.loadItemsTask.nameStartsWith = m.top.alphaSelected
-    m.dropdownOptionGroup@.setText("voiceBox", string.EMPTY)
-    m.top.searchTerm = string.EMPTY
-    loadInitialItems()
+    jumpLibraryToLetter(letter)
 end sub
 
 '
@@ -1685,6 +1691,33 @@ end sub
 
 function onKeyEvent(key as string, press as boolean) as boolean
     if not press then return false
+
+    if isValid(m.searchButton) and m.searchButton.hasFocus()
+        if isStringEqual(key, KeyCode.OK)
+            kind = "library"
+            title = "Search " + chainLookupReturn(m.top.parentItem, "name", "")
+            if isStringEqual(m.top.mediaType, ItemType.SERIES) or isStringEqual(getCollectionType(), "tvshows")
+                kind = "series"
+                title = "Search TV Shows"
+            else if isStringEqual(m.top.mediaType, ItemType.MOVIE) or isStringEqual(getCollectionType(), "movies")
+                kind = "movie"
+                title = "Search Movies"
+            end if
+            openStandardSearch(title, kind, chainLookupReturn(m.top.parentItem, "id", ""))
+            return true
+        end if
+        if isStringEqual(key, KeyCode.DOWN) or isStringEqual(key, KeyCode.BACK)
+            m.searchButton.focus = false
+            m.dropdownOptionGroup@.setFocus("sortButton", true)
+            return true
+        end if
+    end if
+
+    if isStringEqual(key, KeyCode.UP) and m.dropdownOptionGroup.isInFocusChain()
+        m.searchButton.focus = true
+        m.searchButton.setFocus(true)
+        return true
+    end if
 
     if isStringEqual(key, KeyCode.DOWN)
         if m.alphaMenu.isinFocusChain()

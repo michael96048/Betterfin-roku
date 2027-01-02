@@ -276,8 +276,12 @@ function loadContinueWatching() as object
     end if
 
     merged = showShuffleWatch.filterContinueWatching(mergeUnifiedContinueWatching(resumeItems, nextUpItems))
-    homeSnapshots.writeSnapshot("continue", playlistWatch.hideRepresented(merged))
-    merged = playlistWatch.applyToItems(merged)
+    try
+        homeSnapshots.writeSnapshot("continue", playlistWatch.hideRepresented(merged))
+        merged = playlistWatch.applyToItems(merged)
+    catch e
+        print "Playlist Continue Watching merge skipped: "; e.message
+    end try
     for each item in merged
         itemType = LCase(item.LookupCI("Type") ?? "")
         results.push(continueWatchingHomeData(item, itemType = "episode"))

@@ -17,10 +17,14 @@ namespace playlistWatch
     function loadState() as object
         raw = get_user_setting(REGISTRY_KEY)
         if isValidAndNotEmpty(raw)
+        try
             parsed = ParseJson(raw)
             if type(parsed) = "roAssociativeArray" or type(parsed) = "AssociativeArray"
                 return parsed
             end if
+        catch e
+            print "Playlist watch state skipped: "; e.message
+        end try
         end if
         return emptyState()
     end function
