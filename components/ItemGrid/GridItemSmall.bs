@@ -97,11 +97,16 @@ sub itemContentChanged()
 
     hidePlaylistCollage()
     if isStringEqual(itemData.LookupCI("type"), "Playlist")
-        ' Do not show a server playlist image. An empty playlist uses the fin art.
-        m.itemPoster.uri = "pkg:/images/logo.png"
+        ' Do not show a server playlist image. An empty playlist uses the fin icon.
+        showEmptyPlaylistArt()
         m.title.visible = true
         requestPlaylistCollage(itemData.LookupCI("id"))
     else
+        if m.topParent.imageDisplayMode <> invalid
+            m.itemPoster.loadDisplayMode = m.topParent.imageDisplayMode
+        else
+            m.itemPoster.loadDisplayMode = "scaleToZoom"
+        end if
         m.itemPoster.uri = getPosterURL(itemData)
     end if
 
@@ -225,7 +230,8 @@ end sub
 
 sub showEmptyPlaylistArt()
     hidePlaylistCollage()
-    m.itemPoster.uri = "pkg:/images/logo.png"
+    m.itemPoster.loadDisplayMode = "scaleToFit"
+    m.itemPoster.uri = "pkg:/images/logo-icon120.jpg"
     m.itemPoster.visible = true
     m.backdrop.visible = false
     m.posterText.visible = false

@@ -104,8 +104,8 @@ sub loadPlaylistArt()
         end if
     end if
 
-    confirmedEmpty = playlistResponse.code = 200 and playlistCount = 0 and childCount <= 0
-    if choices.count() = 0 and not confirmedEmpty
+    ' Show-shuffle playlists can be empty on the server and still have locally saved series.
+    if choices.count() = 0
         seriesIds = showPlaylists.getSeriesIds(playlistId)
         seen = {}
         for each seriesId in seriesIds

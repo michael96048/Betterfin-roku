@@ -20,8 +20,8 @@ function setupKind(forceFull, entryCount, lastSync, lastRemoval, nowSeconds) {
   return "none";
 }
 
-assert(read("manifest").includes("build_version=14"), "manifest build version is 7");
-assert(read("source/utils/globals.bs").includes('return "1.0.14"'), "About screen displays 1.0.7");
+assert(read("manifest").includes("build_version=15"), "manifest build version is 7");
+assert(read("source/utils/globals.bs").includes('return "1.0.15"'), "About screen displays 1.0.7");
 assert(read("components/labels/ScrollingText.bs").includes("m.top.repeatCount = 0"), "scrolling labels start still");
 assert(read("source/utils/misc.bs").includes("function scrollingLabelOverflows"), "titles scroll only when they overflow");
 assert(read("components/tvshows/TVEpisodeListItem.bs").includes("setScrollingLabelFocus(m.title, m.top.itemHasFocus = true)"), "episode titles scroll only on the focused card");
@@ -62,7 +62,7 @@ assert(read("source/utils/playlistArt.bs").includes("MOSAIC_LIMIT = 12"), "playl
 assert(read("components/data/PlaylistArtTask.bs").includes("/Playlists/"), "playlist art loads off the render thread");
 assert(read("components/Libraries/OtherLibrary.xml").includes("playlistFocusTimer"), "playlist focus backdrops wait for scrolling to settle");
 assert(read("components/Libraries/OtherLibrary.bs").includes("showPlaylistMosaic"), "a focused playlist shows a dimmed poster mosaic");
-assert(read("manifest").includes("build_version=14"), "playlist art stays on version 1.0.7");
+assert(read("manifest").includes("build_version=15"), "playlist art stays on version 1.0.7");
 
 assert(read("source/utils/playlistWatch.bs").includes("betterfin.playlistWatch"), "playlist watching is remembered per user");
 assert(read("components/video/VideoPlayerView.bs").includes("playlistWatch.noteCurrentItem()"), "starting a playlist item records the current playlist position");
@@ -75,7 +75,7 @@ assert(read("source/MainEventHandlers.bs").includes("playlistWatch.resume()"), "
 assert(read("source/MainEventHandlers.bs").includes("ContinuePlaylist"), "removing the playlist card uses the Continue Watching remove option");
 assert(read("components/home/HomeItem.bs").includes("showPlaylistCollage"), "the Continue Watching playlist card uses the poster collage");
 assert(read("source/utils/playlistWatch.bs").includes("api.playlists.GetItems"), "resuming a playlist fetches that playlist once");
-assert(read("manifest").includes("build_version=14"), "playlist Continue Watching stays on version 1.0.7");
+assert(read("manifest").includes("build_version=15"), "playlist Continue Watching stays on version 1.0.7");
 
 function applyPlaylistContinueWatching(items, playlist) {
   const hidden = String(playlist.currentItemId || "").toLowerCase();

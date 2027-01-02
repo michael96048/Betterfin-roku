@@ -47,15 +47,15 @@ function keepFirstPick(playlistChoices, parentChoices) {
 }
 assert(keepFirstPick(["bobs", "three-body"], []).join(",") === "bobs,three-body", "a later empty parent response does not replace the picked playlist posters");
 
-assert(read("manifest").includes("build_version=14"), "manifest build version is 14");
+assert(read("manifest").includes("build_version=15"), "manifest build version is 14");
 assert(!read("components/data/LetterIndexTask.bs").includes("m.top.done = false"), "the letter task does not set done false at start");
 assert(read("components/Libraries/VisualLibraryScene.bs").includes('observeField("resultReady", "onLetterIndexReady")'), "the letter observer waits for the result field");
 assert(read("components/Libraries/VisualLibraryScene.bs").includes("m.letterIndexTask.resultReady <> true"), "the letter observer ignores a result that is not ready");
 assert(read("components/Libraries/VisualLibraryScene.bs").includes("onLibraryLoadState"), "fallback paging continues after each library page finishes");
 assert(read("components/data/PlaylistArtTask.bs").includes("choices.count() = 0 and playlistResponse.code <> 200"), "playlist art keeps the first successful item source");
-assert(read("components/data/PlaylistArtTask.bs").includes("confirmedEmpty"), "an empty server playlist does not borrow another poster");
-assert(read("components/ItemGrid/GridItemSmall.bs").includes('pkg:/images/logo.png'), "an empty playlist tile shows the fin art");
+assert(read("components/data/PlaylistArtTask.bs").includes("showPlaylists.getSeriesIds"), "playlist art still reads locally saved series");
+assert(read("components/ItemGrid/GridItemSmall.bs").includes('pkg:/images/logo-icon120.jpg'), "an empty playlist tile shows the fin icon");
 assert(read("components/Libraries/OtherLibrary.bs").includes("cache.empty = true"), "an empty playlist has no faded poster background");
 assert(read("source/utils/playlistWatch.bs").includes("first progress event after a resume"), "resume progress does not save a zero position");
 
-console.log("All 1.0.14 tests passed");
+console.log("All 1.0.15 tests passed");

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.15
+
+- A show-shuffle playlist uses its locally saved series for the tile and faded background, even when the server playlist is empty.
+- An empty playlist tile shows the fin icon fitted inside the tile.
+
 ## 1.0.14
 
 - A library letter jump waits for the server index before moving the grid, and fallback paging continues until that letter is loaded.
