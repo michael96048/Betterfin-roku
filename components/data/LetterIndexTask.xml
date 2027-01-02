@@ -15,5 +15,6 @@
     <field id="letterIndex" type="integer" value="-1" />
     <field id="totalRecordCount" type="integer" value="-1" />
     <field id="done" type="boolean" value="false" alwaysNotify="true" />
+    <field id="resultReady" type="boolean" value="false" alwaysNotify="true" />
   </interface>
 </component>

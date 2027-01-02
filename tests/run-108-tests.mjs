@@ -26,7 +26,7 @@ assert(oldAutoSignInAccepted(rejected), "1.0.7 accepted an AboutMe error body as
 assert(!autoSignInAccepted(rejected, "user-1"), "a rejected token does not open Home");
 assert(autoSignInAccepted({ code: 200, body: { Id: "user-1" } }, "user-1"), "a confirmed user and token can open Home");
 
-assert(read("manifest").includes("build_version=13"), "manifest build version is 8");
+assert(read("manifest").includes("build_version=14"), "manifest build version is 8");
 assert(read("source/ShowScenes.bs").includes("currentUserResponse.code <> 200"), "auto sign-in requires a successful AboutMe response");
 assert(read("source/ShowScenes.bs").includes("session.user.Logout()"), "a failed auto sign-in clears the partial session");
 assert(read("source/ShowScenes.bs").includes("not isValidAndNotEmpty(m.global.session.user.authToken)"), "Home requires a non-empty auth token");

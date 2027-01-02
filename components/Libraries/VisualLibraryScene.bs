@@ -183,6 +183,7 @@ sub init()
 
     'set inital counts for overhang before content is loaded.
     m.loadItemsTask.observeField("content", "ItemDataLoaded")
+    m.loadItemsTask.observeField("state", "onLibraryLoadState")
     m.loadItemsTask.totalRecordCount = 0
     if isValid(m.loadItemsTask.limit) and m.loadItemsTask.limit > 0 then m.letterPageLimit = m.loadItemsTask.limit
 end sub
@@ -1095,6 +1096,15 @@ sub ItemDataLoaded(msg)
     end if
 end sub
 
+sub onLibraryLoadState()
+    if not isStringEqual(m.loadItemsTask.state, "stop") and not isStringEqual(m.loadItemsTask.state, "done") then return
+    if m.pendingLetterIndex >= 0
+        finishPendingLetterJump()
+    else if m.pendingLetterFallback = true
+        finishLetterFallback()
+    end if
+end sub
+
 sub finishLetterFallback()
     letter = m.pendingLetterJump
     index = libraryLetterIndex(m.itemGrid.content, letter)
@@ -1152,6 +1162,7 @@ end sub
 
 sub onLetterIndexReady()
     if not isValid(m.letterIndexTask) then return
+    if m.letterIndexTask.resultReady <> true then return
     letter = m.letterIndexTask.letter
     index = m.letterIndexTask.letterIndex
     total = m.letterIndexTask.totalRecordCount
@@ -1159,7 +1170,7 @@ sub onLetterIndexReady()
     loaded = 0
     if isValid(m.itemGrid.content) then loaded = m.itemGrid.content.getChildCount()
     print "[bf-az] letter="; letter; " idx="; index; " loaded="; loaded; " total="; total
-    m.letterIndexTask.unobserveField("done")
+    m.letterIndexTask.unobserveField("resultReady")
     m.letterIndexTask = invalid
     m.letterIndexRunning = false
     if index < 0
@@ -1219,7 +1230,7 @@ sub jumpLibraryToLetter(letter as string)
     m.letterIndexTask.searchTerm = m.loadItemsTask.searchTerm
     m.letterIndexTask.studioIds = m.loadItemsTask.studioIds
     m.letterIndexTask.genreIds = m.loadItemsTask.genreIds
-    m.letterIndexTask.observeField("done", "onLetterIndexReady")
+    m.letterIndexTask.observeField("resultReady", "onLetterIndexReady")
     m.letterIndexTask.control = TaskControl.RUN
 end sub
 

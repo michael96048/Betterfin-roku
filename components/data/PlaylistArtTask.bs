@@ -24,9 +24,7 @@ function fetchJson(path as string, params as object) as object
             return { code: msg.GetResponseCode(), body: body }
         end if
     end if
-    response = { code: 0, body: invalid }
-    if not isValid(response) then return { code: 0, body: invalid }
-    return response
+    return { code: 0, body: invalid }
 end function
 
 function itemsFrom(body as object) as object
@@ -35,6 +33,15 @@ function itemsFrom(body as object) as object
     if bodyType = "roArray" or bodyType = "Array" then return body
     if isValid(body.Items) then return body.Items
     return []
+end function
+
+function recordCount(body as object, items as object) as integer
+    if isValid(body)
+        total = body.LookupCI("TotalRecordCount")
+        if isValid(total) then return Int(total)
+    end if
+    if isValid(items) then return items.count()
+    return 0
 end function
 
 sub loadPlaylistArt()
@@ -55,10 +62,13 @@ sub loadPlaylistArt()
     end if
 
     userId = m.global.session.user.id
-    nodeResponse = fetchJson("/Users/" + userId + "/Items/" + playlistId, {})
+    nodeResponse = fetchJson("/Users/" + userId + "/Items/" + playlistId, { Fields: "ChildCount" })
     nodeType = ""
+    childCount = -1
     if isValid(nodeResponse.body)
         nodeType = nodeResponse.body.LookupCI("Type") ?? ""
+        countedChildren = nodeResponse.body.LookupCI("ChildCount")
+        if isValid(countedChildren) then childCount = Int(countedChildren)
     end if
 
     fields = "SeriesId,ImageTags,SeriesPrimaryImageTag,PrimaryImageAspectRatio"
@@ -70,9 +80,11 @@ sub loadPlaylistArt()
     })
     items = itemsFrom(playlistResponse.body)
     status = playlistResponse.code
+    playlistCount = recordCount(playlistResponse.body, items)
+    choices = playlistArt.uniqueArtChoices(items)
 
-    ' A collection, or a playlist whose own item call fails, still has children under ParentId.
-    if items.count() = 0
+    ' Keep the first successful source. Do not replace a picked list with a later empty response.
+    if choices.count() = 0 and playlistResponse.code <> 200
         parentResponse = fetchJson("/Items", {
             ParentId: playlistId,
             Recursive: true,
@@ -83,15 +95,17 @@ sub loadPlaylistArt()
         })
         parentItems = itemsFrom(parentResponse.body)
         print "[bf-tile] playlist="; playlistId; " type="; nodeType; " status="; status; " items="; items.count(); " parentStatus="; parentResponse.code; " parentItems="; parentItems.count()
-        if parentItems.count() > 0
+        parentChoices = playlistArt.uniqueArtChoices(parentItems)
+        if parentChoices.count() > 0
             items = parentItems
+            choices = parentChoices
             status = parentResponse.code
+            playlistCount = recordCount(parentResponse.body, parentItems)
         end if
     end if
 
-    choices = playlistArt.uniqueArtChoices(items)
-
-    if choices.count() = 0
+    confirmedEmpty = playlistResponse.code = 200 and playlistCount = 0 and childCount <= 0
+    if choices.count() = 0 and not confirmedEmpty
         seriesIds = showPlaylists.getSeriesIds(playlistId)
         seen = {}
         for each seriesId in seriesIds
@@ -107,9 +121,11 @@ sub loadPlaylistArt()
     for each choice in choices
         picked.push(choice.id)
     end for
-    print "[bf-tile] playlist="; playlistId; " type="; nodeType; " status="; status; " items="; items.count(); " picked=["; picked.join(","); "]"
     playlistArt.storeChoices(playlistId, choices)
     cached = playlistArt.cached(playlistId)
+    posterCount = 0
+    if isValid(cached) and isValid(cached.posters) then posterCount = cached.posters.count()
+    print "[bf-tile] playlist="; playlistId; " type="; nodeType; " status="; status; " items="; items.count(); " picked=["; picked.join(","); "] posters="; posterCount
     if isValid(cached)
         m.top.posterUrls = cached.posters
         m.top.mosaicUrls = cached.mosaic

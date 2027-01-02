@@ -1241,7 +1241,7 @@ end sub
 
 sub showPlaylistMosaic(playlistId as string)
     cache = playlistArt.cached(playlistId)
-    if not isValid(cache) or not isValid(cache.mosaic) or cache.mosaic.count() = 0
+    if not isValid(cache) or cache.empty = true or not isValid(cache.mosaic) or cache.mosaic.count() = 0
         hidePlaylistMosaic()
         return
     end if

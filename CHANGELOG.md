@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.14
+
+- A library letter jump waits for the server index before moving the grid, and fallback paging continues until that letter is loaded.
+- Playlist tiles keep the first successful poster list. An empty playlist shows the fin art and no faded poster background.
+- The first playlist progress event after a resume keeps the saved start position.
+
 ## 1.0.13
 
 - A library letter jump reads the server count with Limit=1, logs the request status, and pages to the letter if the count is unavailable.

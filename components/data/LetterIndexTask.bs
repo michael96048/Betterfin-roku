@@ -72,12 +72,10 @@ function countItems(params as object, label as string) as integer
 end function
 
 sub findLetterIndex()
-    m.top.letterIndex = -1
-    m.top.totalRecordCount = -1
-    m.top.done = false
-
     letter = UCase(m.top.letter)
     if letter = ""
+        m.top.letterIndex = -1
+        m.top.resultReady = true
         m.top.done = true
         return
     end if
@@ -132,6 +130,7 @@ sub findLetterIndex()
 
     if letter = "#" and m.top.sortAscending = true
         m.top.letterIndex = 0
+        m.top.resultReady = true
         m.top.done = true
         return
     end if
@@ -145,6 +144,8 @@ sub findLetterIndex()
     end if
     before = countItems(beforeParams, "letter")
     if before < 0
+        m.top.letterIndex = -1
+        m.top.resultReady = true
         m.top.done = true
         return
     end if
@@ -160,6 +161,8 @@ sub findLetterIndex()
             after = countItems(afterParams, "next")
         end if
         if after < 0 or total < 0
+            m.top.letterIndex = -1
+            m.top.resultReady = true
             m.top.done = true
             return
         end if
@@ -169,5 +172,6 @@ sub findLetterIndex()
 
     if total >= 0 and index >= total and total > 0 then index = total - 1
     m.top.letterIndex = index
+    m.top.resultReady = true
     m.top.done = true
 end sub

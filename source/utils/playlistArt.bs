@@ -106,7 +106,7 @@ namespace playlistArt
             if urls.count() >= limit then exit for
             url = posterUrl(choice.id, choice.imageType)
             if mosaic then url = mosaicUrl(choice.id, choice.imageType)
-            if url = "" then continue for
+            if not isValidAndNotEmpty(url) then continue for
             key = LCase(url)
             if seen.DoesExist(key) then continue for
             seen[key] = true
@@ -139,7 +139,8 @@ namespace playlistArt
         mosaic = urlsForChoices(choices, true)
         cache[LCase(playlistId)] = {
             posters: posters,
-            mosaic: mosaic
+            mosaic: mosaic,
+            empty: (not isValid(choices) or choices.count() = 0)
         }
         m.global.playlistArtCache = cache
     end sub

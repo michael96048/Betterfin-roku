@@ -240,6 +240,10 @@ namespace playlistWatch
 
         seconds = saved.LookupCI("positionSeconds") ?? 0
         if isValid(positionSeconds) and isNumber(positionSeconds) then seconds = Int(positionSeconds)
+        ' The first progress event after a resume can still report 0 before the seek lands.
+        if seconds <= 0 and (saved.LookupCI("positionSeconds") ?? 0) > 0
+            seconds = saved.LookupCI("positionSeconds")
+        end if
         duration = saved.LookupCI("durationSeconds") ?? 0
         if isValid(durationSeconds) and isNumber(durationSeconds) and durationSeconds > 0
             duration = Int(durationSeconds)

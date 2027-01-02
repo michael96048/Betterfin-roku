@@ -96,10 +96,13 @@ sub itemContentChanged()
     }
 
     hidePlaylistCollage()
-    m.itemPoster.uri = getPosterURL(itemData)
     if isStringEqual(itemData.LookupCI("type"), "Playlist")
+        ' Do not show a server playlist image. An empty playlist uses the fin art.
+        m.itemPoster.uri = "pkg:/images/logo.png"
         m.title.visible = true
         requestPlaylistCollage(itemData.LookupCI("id"))
+    else
+        m.itemPoster.uri = getPosterURL(itemData)
     end if
 
     if isValidAndNotEmpty(itemData.LookupCI("fullNameWithShowTitle"))
@@ -182,7 +185,7 @@ sub requestPlaylistCollage(playlistId as string)
     cache = invalid
     if isValid(m.global.playlistArtCache) then cache = m.global.playlistArtCache.LookupCI(playlistId)
     if isValid(cache)
-        applyPlaylistCollage(cache.posters)
+        applyPlaylistArtCache(cache)
         return
     end if
 
@@ -208,7 +211,25 @@ sub onPlaylistArtUpdated()
     if not isStringEqual(itemData.LookupCI("id"), m.global.playlistArtUpdated) then return
     cache = invalid
     if isValid(m.global.playlistArtCache) then cache = m.global.playlistArtCache.LookupCI(itemData.id)
-    if isValid(cache) then applyPlaylistCollage(cache.posters)
+    if isValid(cache) then applyPlaylistArtCache(cache)
+end sub
+
+sub applyPlaylistArtCache(cache as object)
+    if not isValid(cache) then return
+    if cache.empty = true or not isValid(cache.posters) or cache.posters.count() = 0
+        showEmptyPlaylistArt()
+        return
+    end if
+    applyPlaylistCollage(cache.posters)
+end sub
+
+sub showEmptyPlaylistArt()
+    hidePlaylistCollage()
+    m.itemPoster.uri = "pkg:/images/logo.png"
+    m.itemPoster.visible = true
+    m.backdrop.visible = false
+    m.posterText.visible = false
+    m.title.visible = true
 end sub
 
 function uniqueCollageUrls(urls as object) as object
