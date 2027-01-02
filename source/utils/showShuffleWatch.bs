@@ -7,6 +7,7 @@ namespace showShuffleWatch
     const REGISTRY_KEY = "betterfin.showShuffle.watch"
     const RESUME_KEY = "betterfin.showShuffle.resume"
     const SNAPSHOT_KEY = "betterfin.showShuffle.snapshot"
+    const PLAYLIST_RESUME_KEY = "betterfin.showShuffle.playlistResume"
 
     function emptyState() as object
         return { episodes: {}, series: {} }
@@ -33,8 +34,9 @@ namespace showShuffleWatch
         return chainLookupReturn(m.global, "showShufflePlayback", false) = true
     end function
 
-    sub beginSession()
+    sub beginSession(playlistId = "" as string)
         m.global.showShufflePlayback = true
+        if isValid(m.global) then m.global.showShufflePlaylistId = playlistId
     end sub
 
     sub endSession()
@@ -194,6 +196,58 @@ namespace showShuffleWatch
             playbackPositionTicks: playbackPositionTicks
         }
         set_user_setting(SNAPSHOT_KEY, FormatJson(snapshots))
+    end sub
+
+    sub savePlaylistResume(playlistId as string, episodeId as string, positionSeconds as integer)
+        if not isValidAndNotEmpty(playlistId) or not isValidAndNotEmpty(episodeId) then return
+        if positionSeconds <= 5 then return
+        raw = get_user_setting(PLAYLIST_RESUME_KEY)
+        saved = {}
+        if isValidAndNotEmpty(raw)
+            parsed = ParseJson(raw)
+            if type(parsed) = "roAssociativeArray" or type(parsed) = "AssociativeArray"
+                saved = parsed
+            end if
+        end if
+        saved[LCase(playlistId)] = {
+            episodeId: episodeId,
+            positionSeconds: positionSeconds
+        }
+        set_user_setting(PLAYLIST_RESUME_KEY, FormatJson(saved))
+        saveLocalResume(episodeId, positionSeconds)
+    end sub
+
+    function playlistResume(playlistId as string) as object
+        if not isValidAndNotEmpty(playlistId) then return invalid
+        raw = get_user_setting(PLAYLIST_RESUME_KEY)
+        if not isValidAndNotEmpty(raw) then return invalid
+        parsed = ParseJson(raw)
+        if type(parsed) <> "roAssociativeArray" and type(parsed) <> "AssociativeArray" then return invalid
+        point = parsed.LookupCI(playlistId)
+        if not isValid(point) then return invalid
+        episodeId = point.LookupCI("episodeId")
+        seconds = point.LookupCI("positionSeconds")
+        if not isValidAndNotEmpty(episodeId) then return invalid
+        if not isValid(seconds) then return invalid
+        if type(seconds) <> "Integer" and type(seconds) <> "roInt" and type(seconds) <> "roInteger" and type(seconds) <> "LongInteger"
+            seconds = Int(Val(seconds))
+        end if
+        if seconds <= 5 then return invalid
+        return { episodeId: episodeId, positionSeconds: seconds }
+    end function
+
+    sub clearPlaylistResume(playlistId as string)
+        if not isValidAndNotEmpty(playlistId) then return
+        raw = get_user_setting(PLAYLIST_RESUME_KEY)
+        if not isValidAndNotEmpty(raw) then return
+        parsed = ParseJson(raw)
+        if type(parsed) <> "roAssociativeArray" and type(parsed) <> "AssociativeArray" then return
+        point = parsed.LookupCI(playlistId)
+        parsed.Delete(LCase(playlistId))
+        set_user_setting(PLAYLIST_RESUME_KEY, FormatJson(parsed))
+        if isValid(point) and isValidAndNotEmpty(point.LookupCI("episodeId"))
+            clearLocalResume(point.episodeId)
+        end if
     end sub
 
     function watchSnapshot(episodeId as string) as object

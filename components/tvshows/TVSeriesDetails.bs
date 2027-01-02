@@ -8,6 +8,7 @@ import "pkg:/source/utils/config.bs"
 import "pkg:/source/utils/criticRating.bs"
 import "pkg:/source/utils/misc.bs"
 import "pkg:/source/utils/playbackStart.bs"
+import "pkg:/source/utils/shuffleResume.bs"
 
 sub init()
     m.top.optionsAvailable = false
@@ -227,6 +228,7 @@ sub itemContentChanged()
     startSeriesResumeLookup(chainLookupReturn(item, "id", ""))
 
     setFieldText("title", itemData.name)
+    setScrollingLabelFocus(m.top.findNode("title"), true)
 
     if type(itemData.RunTimeTicks) = "LongInteger"
         setFieldText("runtime", stri(getRuntime()) + " mins")
@@ -430,15 +432,53 @@ end function
 sub onShuffleEpisodeDataLoaded()
     m.getShuffleEpisodesTask.unobserveField("data")
     shuffledItems = m.getShuffleEpisodesTask.data.items
+    if not isValid(shuffledItems) then return
 
-    ' Force all shuffled episodes to start from beginning
-    for each item in shuffledItems
-        item.startingPoint = 0
-        setPlaybackStartIntent(item, "beginning")
-    end for
+    inProgress = shuffleResume.findInProgress(shuffledItems)
+    if isValid(inProgress)
+        m.pendingShuffleItems = shuffledItems
+        m.pendingShuffleEpisode = inProgress
+        dialog = CreateObject("roSGNode", "StandardMessageDialog")
+        dialog.title = tr("Shuffle")
+        dialog.message = [tr("This show has an episode in progress.")]
+        dialog.buttons = [tr("Resume episode"), tr("Start a new episode")]
+        dialog.observeField("buttonSelected", "onShuffleResumeChoice")
+        dialog.observeField("wasClosed", "onShuffleResumeClosed")
+        m.shuffleResumeDialog = dialog
+        m.top.getScene().dialog = dialog
+        return
+    end if
 
+    shuffleResume.startFromBeginning(shuffledItems)
     m.global.queueManager.callFunc("set", shuffledItems)
     m.global.queueManager.callFunc("playQueue")
+end sub
+
+sub onShuffleResumeChoice()
+    if not isValid(m.shuffleResumeDialog) then return
+    choice = m.shuffleResumeDialog.buttonSelected
+    m.shuffleResumeDialog.close = true
+    items = m.pendingShuffleItems
+    episode = m.pendingShuffleEpisode
+    m.pendingShuffleItems = invalid
+    m.pendingShuffleEpisode = invalid
+    if not isValid(items) then return
+
+    if choice = 0 and isValid(episode)
+        queue = shuffleResume.resumeFirst(items, episode)
+        m.global.queueManager.callFunc("set", queue)
+        m.global.queueManager.callFunc("playQueue")
+        return
+    end if
+
+    fresh = shuffleResume.withoutEpisode(items, episode)
+    shuffleResume.startFromBeginning(fresh)
+    m.global.queueManager.callFunc("set", fresh)
+    m.global.queueManager.callFunc("playQueue")
+end sub
+
+sub onShuffleResumeClosed()
+    m.shuffleResumeDialog = invalid
 end sub
 
 sub createFullDscrDlg()

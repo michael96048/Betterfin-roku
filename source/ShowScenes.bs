@@ -1,4 +1,5 @@
 import "pkg:/source/enums/ImageType.bs"
+import "pkg:/source/utils/autoSignIn.bs"
 import "pkg:/source/utils/deviceProfiles.bs"
 import "pkg:/source/utils/profilePictures.bs"
 import "pkg:/source/utils/misc.bs"
@@ -7,6 +8,41 @@ import "pkg:/source/utils/trailers.bs"
 
 const minimumServerVersion = [10, 9, 0]
 const minimumRokuOSVersion = [15, 1, 0]
+
+function tryAutoSignIn() as boolean
+    serverId = chainLookupReturn(m.global, "session.server.id", "")
+    userId = autoSignIn.savedUserId(serverId)
+    if not isValidAndNotEmpty(userId) then return false
+    if deviceProfiles.hasPin(userId) then return false
+
+    profile = deviceProfiles.profileById(userId)
+    if not isValid(profile)
+        autoSignIn.clearServer(serverId)
+        return false
+    end if
+
+    set_setting("active_user", userId)
+    session.user.Update("id", userId)
+    token = get_user_setting("token")
+    username = get_user_setting("username")
+    if not isValid(token) or not isValid(username)
+        autoSignIn.clearServer(serverId)
+        return false
+    end if
+
+    session.user.Update("authToken", token)
+    session.user.Update("name", username)
+    currentUserResponse = AboutMe()
+    if currentUserResponse.body = invalid
+        return false
+    end if
+
+    session.user.Login(currentUserResponse.body, true)
+    deviceProfiles.rememberCurrentUser()
+    LoadUserAbilities()
+    m.whosWatchingHandled = true
+    return true
+end function
 
 function LoginFlow()
     'Collect Jellyfin server and user information
@@ -41,6 +77,10 @@ function LoginFlow()
     serverVersion = ServerInfo().LookupCI("version")
     if isValidAndNotEmpty(serverVersion)
         ServerVersionCheck(serverVersion)
+    end if
+
+    if m.forceManualLogin <> true and m.forceWhosWatching <> true and tryAutoSignIn()
+        return true
     end if
 
     deepLinkLaunch = isValidAndNotEmpty(m.global.deepLinkMediaType) and isValidAndNotEmpty(m.global.deepLinkContentId)
@@ -726,6 +766,7 @@ function CreateSigninGroup(user = "", profileImageUri = "")
 
     ' Add checkbox for saving credentials
     saveCredentials = group.findNode("saveCredentials")
+    autoSignInBox = group.findNode("autoSignIn")
 
     button = group.findNode("submit")
     button.observeField("selected", port)
@@ -756,6 +797,11 @@ function CreateSigninGroup(user = "", profileImageUri = "")
                 if not isValid(signInPassword) then signInPassword = ""
                 activeUser = get_token(signInName, signInPassword)
                 if isValid(activeUser)
+                    autoChecked = false
+                    if isValid(autoSignInBox) and isValid(autoSignInBox.checkedState) and autoSignInBox.checkedState[0] = true
+                        autoChecked = true
+                    end if
+                    if autoChecked then saveCredentials.checkedState = [true]
                     set_setting("saveCredentials", saveCredentials.checkedState[0].toStr())
 
                     if saveCredentials.checkedState[0] = true
@@ -767,6 +813,7 @@ function CreateSigninGroup(user = "", profileImageUri = "")
                         session.user.Login(activeUser)
                     end if
                     deviceProfiles.rememberCurrentUser()
+                    autoSignIn.rememberIfChecked(autoChecked, chainLookupReturn(m.global, "session.user.id", ""))
                     return "true"
                 end if
                 stopLoadingSpinner()

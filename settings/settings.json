@@ -25,6 +25,12 @@
         "default": "true"
       },
       {
+        "title": "Turn off automatic sign-in",
+        "description": "Stop signing in automatically as the remembered account on this Roku.",
+        "settingName": "clearAutoSignIn",
+        "type": "action"
+      },
+      {
         "title": "Change Profile Picture",
         "description": "Choose a picture for the signed-in profile on this Roku. The picture stays on this device.",
         "settingName": "changeProfilePicture",

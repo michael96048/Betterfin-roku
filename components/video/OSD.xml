@@ -4,7 +4,7 @@
     <Poster uri="pkg:/images/osdBackground.png" width="1920" height="279" />
 
     <LayoutGroup id="videoInfo" layoutDirection="vert" translation="[103,61]">
-      <ScrollingText id="itemTitle" font="font:LargeBoldSystemFont" maxWidth="1400" />
+      <ScrollingText id="itemTitle" font="font:LargeBoldSystemFont" maxWidth="1400" repeatCount="0" />
       <LayoutGroup id="videoInfo" layoutDirection="horiz" translation="[103,61]">
         <Text id="itemSeason" font="font:MediumSystemFont" color="0xffffffFF" />
         <Text id="itemEpisode" font="font:MediumSystemFont" color="0xffffffFF" />

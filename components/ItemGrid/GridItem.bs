@@ -175,11 +175,7 @@ end sub
 '
 'Display or hide title Visibility on focus change
 sub focusChanged()
-    if m.top.itemHasFocus = true
-        m.itemText.repeatCount = -1
-    else
-        m.itemText.repeatCount = 0
-    end if
+    setScrollingLabelFocus(m.itemText, m.top.itemHasFocus = true)
     if m.gridTitles = "showonhover"
         m.itemText.visible = m.top.itemHasFocus
     end if

@@ -1,3 +1,5 @@
+import "pkg:/source/utils/misc.bs"
+
 sub init()
     m.title = m.top.findNode("title")
     m.description = m.top.findNode("description")
@@ -25,7 +27,7 @@ end sub
 sub focusChanged()
 
     if m.top.itemHasFocus = true
-        m.description.repeatCount = -1
+        setScrollingLabelFocus(m.description, true)
     else
         m.description.repeatCount = 0
     end if

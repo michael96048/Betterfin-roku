@@ -4,7 +4,10 @@ function assert(condition, message) {
 }
 
 function playbackStartTicks(intent, savedTicks, shuffleActive) {
-  if (shuffleActive) return 0;
+  if (shuffleActive) {
+    if (intent === "resume" && savedTicks > 0) return savedTicks;
+    return 0;
+  }
   if (intent === "beginning") return 0;
   if (savedTicks > 0) return savedTicks;
   return 0;
@@ -24,7 +27,8 @@ const saved = 900000000;
 assert(playbackStartTicks("resume", saved, false) === saved, "Resume uses the saved server position");
 assert(playbackStartTicks("default", saved, false) === saved, "deep link, Continue Watching, and series Resume use saved ticks");
 assert(playbackStartTicks("beginning", saved, false) === 0, "Play from beginning stays at the start even when a saved position exists");
-assert(playbackStartTicks("resume", saved, true) === 0, "Show-Shuffle does not use the server resume position");
+assert(playbackStartTicks("default", saved, true) === 0, "Show-Shuffle does not use the server resume position");
+assert(playbackStartTicks("resume", saved, true) === saved, "Resume episode starts a shuffle at the saved position");
 assert(playbackStartTicks("default", 0, false) === 0, "an item with no saved position starts at the beginning");
 
 const snapshot = { played: false, playCount: 2, lastPlayedDate: "2026-01-02T00:00:00.000Z", playbackPositionTicks: 3300000000 };
@@ -37,7 +41,8 @@ const finished = restoreBody(snapshot, true);
 assert(finished.Played === true && finished.PlaybackPositionTicks === 0, "a finished Show-Shuffle episode is marked played");
 
 function needsCorrectiveResumeSeek(intent, savedStartSeconds, positionSeconds, shuffleActive, alreadyCorrected) {
-  if (alreadyCorrected || shuffleActive) return false;
+  if (alreadyCorrected) return false;
+  if (shuffleActive && intent !== "resume") return false;
   if (intent !== "resume") return false;
   if (savedStartSeconds <= 5) return false;
   return positionSeconds < savedStartSeconds - 5;
@@ -46,7 +51,8 @@ assert(needsCorrectiveResumeSeek("resume", 300, 0, false, false) === true, "resu
 assert(needsCorrectiveResumeSeek("resume", 600, 600, false, false) === false, "a transcoded movie that already reached the saved position is not corrective-seeked");
 assert(needsCorrectiveResumeSeek("resume", 300, 300, false, false) === false, "resume does not seek again when playback already started at the saved position");
 assert(needsCorrectiveResumeSeek("beginning", 300, 0, false, false) === false, "Play from beginning does not corrective-seek");
-assert(needsCorrectiveResumeSeek("resume", 300, 0, true, false) === false, "Show-Shuffle does not corrective-seek to the server position");
+assert(needsCorrectiveResumeSeek("beginning", 300, 0, true, false) === false, "Show-Shuffle does not corrective-seek to the server position");
+assert(needsCorrectiveResumeSeek("resume", 300, 0, true, false) === true, "Resume episode can corrective-seek during shuffle");
 assert(needsCorrectiveResumeSeek("resume", 300, 0, false, true) === false, "the corrective seek runs only once");
 
 function remuxStartTicks(savedTicks) {

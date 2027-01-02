@@ -25,7 +25,7 @@ sub focusChanged()
     if m.top.itemHasFocus
         m.categoryLabel.font = "font:MediumBoldSystemFont"
         m.valueLabel.font = "font:MediumBoldSystemFont"
-        m.valueLabel.repeatCount = -1
+        setScrollingLabelFocus(m.valueLabel, true)
     else
         m.categoryLabel.font = "font:MediumSystemFont"
         m.valueLabel.font = "font:MediumSystemFont"

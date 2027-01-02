@@ -541,8 +541,8 @@ end sub
 '
 ' Enable title scrolling based on item Focus
 sub focusChanged()
-    m.itemText.repeatCount = m.top.itemHasFocus ? - 1 : 0
-    m.itemTextExtra.repeatCount = m.top.itemHasFocus ? - 1 : 0
+    setScrollingLabelFocus(m.itemText, m.top.itemHasFocus = true)
+    setScrollingLabelFocus(m.itemTextExtra, m.top.itemHasFocus = true)
 end sub
 
 'Hide backdrop and icon when poster loaded

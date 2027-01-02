@@ -61,6 +61,10 @@ sub Main (args as dynamic) as void
     m.global.searchIndexLastCheck = 0
     m.global.addField("searchIndexTask", "node", false)
     m.global.addField("showShufflePlayback", "boolean", false)
+    m.global.addField("showShufflePlaylistId", "string", false)
+    m.global.showShufflePlaylistId = ""
+    m.global.addField("librarySetupNotice", "integer", true)
+    m.global.librarySetupNotice = 0
     m.global.addField("switchUserRequested", "boolean", false)
     m.global.switchUserRequested = false
     m.global.observeField("switchUserRequested", m.port)
@@ -179,7 +183,6 @@ sub Main (args as dynamic) as void
 
         if isNodeEvent(msg, "switchUserRequested") and m.global.switchUserRequested = true
             m.global.switchUserRequested = false
-            searchIndex.clearCurrent()
             m.switchReturnUserId = chainLookupReturn(m.global, "session.user.id", "")
             SignOut(false)
             setUserColors()
@@ -269,14 +272,12 @@ sub Main (args as dynamic) as void
                 sceneManager.callFunc("clearScenes")
                 goto app_start
             else if isStringEqual(button.id, "whos_watching")
-                searchIndex.clearCurrent()
                 SignOut(false)
                 setUserColors()
                 sceneManager.callFunc("clearScenes")
                 m.whosWatchingHandled = false
                 goto app_start
             else if isStringEqual(button.id, "change_user")
-                searchIndex.clearCurrent()
                 SignOut(false)
                 ' Reset colors to defaults
                 setUserColors()

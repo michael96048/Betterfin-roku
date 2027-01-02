@@ -696,6 +696,8 @@ sub setOnScreenTextValues(json)
         if isValidAndNotEmpty(json.name)
             setFieldTextValue("song", json.name.trim())
         end if
+        setScrollingLabelFocus(m.song, true)
+        setScrollingLabelFocus(m.top.findNode("artist"), true)
     end if
 end sub
 

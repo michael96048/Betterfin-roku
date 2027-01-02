@@ -1086,6 +1086,7 @@ sub onVideoContentLoaded()
 
     m.osd.itemTitleText = m.top.content.title
     m.bufferingItemTitle.text = m.top.content.title
+    setScrollingLabelFocus(m.bufferingItemTitle, true)
     m.osd.playbackSpeed = m.top.playbackSpeed
 
     m.trickplayDataFinal = invalid
@@ -2162,10 +2163,16 @@ sub reportShowShuffleStop()
         ' Marking played clears the resume point. It can also advance Jellyfin Next Up
         ' for that series; Continue Watching hides those Next Up rows until a normal play.
         showShuffleWatch.clearLocalResume(m.top.id)
+        playlistId = chainLookupReturn(m.global, "showShufflePlaylistId", "")
+        if isValidAndNotEmpty(playlistId) then showShuffleWatch.clearPlaylistResume(playlistId)
     else
         positionSeconds = 0
         if isValid(m.top.position) then positionSeconds = Int(m.top.position)
         showShuffleWatch.saveLocalResume(m.top.id, positionSeconds)
+        playlistId = chainLookupReturn(m.global, "showShufflePlaylistId", "")
+        if isValidAndNotEmpty(playlistId)
+            showShuffleWatch.savePlaylistResume(playlistId, m.top.id, positionSeconds)
+        end if
     end if
 
     ' Never leave a server resume position from Show-Shuffle playback.

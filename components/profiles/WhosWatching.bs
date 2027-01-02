@@ -1,4 +1,5 @@
 import "pkg:/source/enums/KeyCode.bs"
+import "pkg:/source/utils/autoSignIn.bs"
 import "pkg:/source/utils/deviceProfiles.bs"
 import "pkg:/source/utils/misc.bs"
 import "pkg:/source/utils/profilePictures.bs"
@@ -9,6 +10,16 @@ sub init()
     m.top.overhangVisible = false
     m.profileTiles = m.top.findNode("profileTiles")
     m.status = m.top.findNode("status")
+    m.autoSignIn = m.top.findNode("autoSignIn")
+    m.autoSignIn.focusedColor = "0xFFFFFFFF"
+    m.autoSignIn.font.size = 28
+    m.autoSignIn.focusedFont.size = 28
+    m.autoSignIn.checkedIconUri = "pkg:/images/icons/checkboxChecked.png"
+    m.autoSignIn.focusedCheckedIconUri = "pkg:/images/icons/checkboxChecked.png"
+    m.autoSignIn.uncheckedIconUri = "pkg:/images/icons/checkboxUnchecked.png"
+    m.autoSignIn.focusedUncheckedIconUri = "pkg:/images/icons/checkboxUnchecked.png"
+    m.autoSignIn.observeField("checkedState", "onAutoSignInChanged")
+    m.checkboxFocused = false
     m.pendingUserId = ""
     m.removeArmedId = ""
     m.focusIndex = 0
@@ -93,7 +104,7 @@ sub onProfilesChanged()
     while m.profileTiles.getChildCount() > 0
         m.profileTiles.removeChildIndex(0)
     end while
-    m.profileTiles.translation = [80, 300]
+    m.profileTiles.translation = [80, 340]
     m.tileNodes = []
 
     focusIndex = 0
@@ -137,9 +148,9 @@ sub updateTileFocus()
     visibleLeft = 80
     tileLeft = visibleLeft + m.profileTiles.translation[0] + (m.focusIndex * 220)
     if tileLeft < 80
-        m.profileTiles.translation = [m.profileTiles.translation[0] + (80 - tileLeft), 300]
+        m.profileTiles.translation = [m.profileTiles.translation[0] + (80 - tileLeft), 340]
     else if tileLeft + 200 > 1840
-        m.profileTiles.translation = [m.profileTiles.translation[0] - ((tileLeft + 200) - 1840), 300]
+        m.profileTiles.translation = [m.profileTiles.translation[0] - ((tileLeft + 200) - 1840), 340]
     end if
 end sub
 
@@ -182,8 +193,19 @@ sub onPinDialogClosed()
     m.top.setFocus(true)
 end sub
 
+sub onAutoSignInChanged()
+    m.top.autoSignInChecked = m.autoSignIn.checkedState[0] = true
+end sub
+
 sub finishSelection(userId as string)
     item = focusedItem()
+    profile = deviceProfiles.profileById(userId)
+    serverId = ""
+    if isValid(profile) then serverId = profile.LookupCI("serverId") ?? ""
+    autoSignIn.rememberIfChecked(m.top.autoSignInChecked = true, userId)
+    if serverId <> "" and m.top.autoSignInChecked = true
+        autoSignIn.enable(serverId, userId)
+    end if
     m.top.selectedUserId = userId
     if isValid(item) then m.top.selectedUserName = item.title
 end sub
@@ -251,6 +273,29 @@ end sub
 
 function onKeyEvent(key as string, press as boolean) as boolean
     if not press then return false
+
+    if key = KeyCode.DOWN and m.checkboxFocused = true
+        m.checkboxFocused = false
+        m.focusIndex = 0
+        updateTileFocus()
+        m.top.setFocus(true)
+        return true
+    end if
+
+    if key = KeyCode.UP and m.checkboxFocused <> true
+        m.checkboxFocused = true
+        for i = 0 to m.tileNodes.count() - 1
+            m.tileNodes[i].itemHasFocus = false
+        end for
+        m.autoSignIn.setFocus(true)
+        return true
+    end if
+
+    if m.checkboxFocused = true and key = KeyCode.OK
+        checked = not (m.autoSignIn.checkedState[0] = true)
+        m.autoSignIn.checkedState = [checked]
+        return true
+    end if
 
     if key = KeyCode.LEFT
         if m.focusIndex > 0

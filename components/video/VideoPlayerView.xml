@@ -42,7 +42,7 @@
 
   <children>
     <LayoutGroup id="bufferingVideoInfo" layoutDirection="vert" translation="[103,61]">
-      <ScrollingText id="bufferingItemTitle" font="font:LargeBoldSystemFont" maxWidth="1400" />
+      <ScrollingText id="bufferingItemTitle" font="font:LargeBoldSystemFont" maxWidth="1400" repeatCount="0" />
       <LayoutGroup id="bufferingVideoInfo" layoutDirection="horiz" translation="[103,61]">
         <Text id="bufferingItemSeason" font="font:MediumSystemFont" color="0xffffffFF" />
         <Text id="bufferingItemEpisode" font="font:MediumSystemFont" color="0xffffffFF" />
@@ -79,8 +79,8 @@
       <Poster id="nextItemPoster" width="150" height="124" translation="[10, 10]" />
       <LayoutGroup layoutDirection="vert" horizAlignment="left" itemSpacings="[10, 10]" translation="[180, 15]">
         <Text text="Next Up" color="#FFFFFF" font="font:SmallBoldSystemFont" horizAlign="left" vertAlign="center" height="35" />
-        <ScrollingText id="nextItemSeriesTitle" maxWidth="300" color="#FFFFFF" font="font:SmallBoldSystemFont" horizAlign="left" vertAlign="top" height="35" />
-        <ScrollingText id="nextItemEpisodeTitle" maxWidth="300" color="#AAAAAA" font="font:SmallBoldSystemFont" horizAlign="left" vertAlign="top" height="35" />
+        <ScrollingText id="nextItemSeriesTitle" maxWidth="300" color="#FFFFFF" font="font:SmallBoldSystemFont" horizAlign="left" vertAlign="top" height="35" repeatCount="0" />
+        <ScrollingText id="nextItemEpisodeTitle" maxWidth="300" color="#AAAAAA" font="font:SmallBoldSystemFont" horizAlign="left" vertAlign="top" height="35" repeatCount="0" />
       </LayoutGroup>
     </Rectangle>
 

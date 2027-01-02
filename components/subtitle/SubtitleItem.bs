@@ -21,19 +21,17 @@ end sub
 
 sub focusChanged()
     color = m.defaultTextColor
-    repeatcount = 0
     showDeleteIcon = false
 
     if m.top.itemHasFocus
         color = ColorPalette.WHITE
-        repeatcount = -1
         showDeleteIcon = m.top.itemContent.canDelete
     end if
 
     m.displayTitle.color = color
-    m.displayTitle.repeatCount = repeatcount
+    setScrollingLabelFocus(m.displayTitle, m.top.itemHasFocus = true)
     m.delete.visible = showDeleteIcon
 
     m.path.color = color
-    m.path.repeatCount = repeatcount
+    setScrollingLabelFocus(m.path, m.top.itemHasFocus = true)
 end sub

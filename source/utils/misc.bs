@@ -826,3 +826,43 @@ function scaleMaskSize(size as integer) as integer
 
     return size
 end function
+
+' ScrollingLabel marquees only when asked. A title that already fits stays still.
+function scrollingLabelOverflows(label as object) as boolean
+    if not isValid(label) then return false
+    text = ""
+    if isValid(label.text) then text = label.text
+    if text = "" then return false
+
+    limit = 0
+    if isValid(label.maxWidth) then limit = label.maxWidth
+    if limit <= 0 and isValid(label.width) then limit = label.width
+    if limit <= 0 then return false
+
+    probe = CreateObject("roSGNode", "Label")
+    if not isValid(probe) then return Len(text) > 24
+    if isValid(label.font) then probe.font = label.font
+    probe.text = text
+    bounds = probe.boundingRect()
+    if not isValid(bounds) then return false
+    return bounds.width > limit
+end function
+
+sub setScrollingLabelFocus(label as object, hasFocus as boolean)
+    if not isValid(label) then return
+    if hasFocus = true and scrollingLabelOverflows(label)
+        label.repeatCount = -1
+    else
+        label.repeatCount = 0
+    end if
+end sub
+
+' Collapse hard line breaks so a wrapped description uses one ellipsis at the end.
+function flowingDescription(text as dynamic) as string
+    if not isValid(text) then return ""
+    cleaned = text.Replace(Chr(13), " ").Replace(Chr(10), " ")
+    while Instr(1, cleaned, "  ") > 0
+        cleaned = cleaned.Replace("  ", " ")
+    end while
+    return cleaned.Trim()
+end function

@@ -32,8 +32,8 @@
     <Text id="stopConfirmMessage" visible="false" width="1720" height="30" horizAlign="center" font="font:SmallestSystemFont" translation="[100,985]" color="#ffffff" />
 
     <LayoutGroup translation="[100,100]" layoutDirection="vert" horizAlignment="left" itemSpacings="[15]">
-      <ScrollingText id="song" font="font:MediumBoldSystemFont" maxWidth="1800" height="50" />
-      <ScrollingText id="artist" maxWidth="1800" height="25" />
+      <ScrollingText id="song" font="font:MediumBoldSystemFont" maxWidth="1800" height="50" repeatCount="0" />
+      <ScrollingText id="artist" maxWidth="1800" height="25" repeatCount="0" />
       <Text id="numberofsongs" width="500" height="25" font="font:SmallestSystemFont" color="#999999" />
     </LayoutGroup>
 

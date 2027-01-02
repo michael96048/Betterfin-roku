@@ -129,11 +129,7 @@ function getPosterURL(itemData) as string
 end function
 
 sub focusChanged()
-    if m.top.itemHasFocus = true
-        m.title.repeatCount = -1
-    else
-        m.title.repeatCount = 0
-    end if
+    setScrollingLabelFocus(m.title, m.top.itemHasFocus = true)
 
     if isValid(m.topParent.showItemTitles)
         if LCase(m.topParent.showItemTitles) = "showonhover"

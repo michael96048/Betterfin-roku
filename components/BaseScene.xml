@@ -6,6 +6,13 @@
     <JFOverhang id="overhang" />
     <AudioMiniPlayer id="audioMiniPlayer" translation="[0, 935]" />
     <Spinner id="spinner" translation="[897, 477]" visible="false" />
+    <Rectangle id="librarySetupBanner" width="1920" height="72" translation="[0, -72]" color="0x0B3A5BFF" visible="false">
+      <Label id="librarySetupBannerText" text="Setting up your library. This may take a few seconds longer than normal." width="1920" height="72" horizAlign="center" vertAlign="center" font="font:SmallSystemFont" color="0xFFFFFFFF" />
+    </Rectangle>
+    <Animation id="librarySetupSlide" duration="0.25" repeat="false" easeFunction="outQuad">
+      <Vector2DFieldInterpolator id="librarySetupSlideInterp" key="[0.0, 1.0]" keyValue="[[0, -72], [0, 0]]" fieldToInterp="librarySetupBanner.translation" />
+    </Animation>
+    <Timer id="librarySetupTimer" duration="4" repeat="false" />
     <ChannelStore id="channelStore" />
   </children>
   <interface>

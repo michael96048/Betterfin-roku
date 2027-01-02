@@ -4,6 +4,7 @@ import "pkg:/source/utils/misc.bs"
 
 sub init()
     m.top.color = chainLookupReturn(m.global.session, "user.settings.colorText", ColorPalette.WHITE)
+    m.top.repeatCount = 0
     setFont()
 
     m.top.observeFieldScoped("font", "onFontChanged")
