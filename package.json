@@ -1,7 +1,7 @@
 {
   "name": "betterfin-roku",
   "type": "module",
-  "version": "1.0.11",
+  "version": "1.0.12",
   "description": "Independent Roku client for Jellyfin media servers",
   "dependencies": {
     "@rokucommunity/bslib": "0.1.1",
@@ -18,7 +18,7 @@
   "scripts": {
     "build": "node scripts/write-build-stamp.mjs && node scripts/write-avatar-catalog.mjs && npx rimraf build/ out/ && npx bsc --project bsconfig.json",
     "lint": "npx bslint --project bsconfig.json",
-    "test": "node tests/run-show-shuffle-tests.mjs && node tests/run-bulk2-tests.mjs && node tests/run-trial-access-tests.mjs && node tests/run-resume-start-tests.mjs && node tests/run-106-tests.mjs && node tests/run-107-tests.mjs && node tests/run-108-tests.mjs && node tests/run-109-tests.mjs && node tests/run-110-tests.mjs && node tests/run-111-tests.mjs && node tests/check-scenegraph-fields.mjs",
+    "test": "node tests/run-show-shuffle-tests.mjs && node tests/run-bulk2-tests.mjs && node tests/run-trial-access-tests.mjs && node tests/run-resume-start-tests.mjs && node tests/run-106-tests.mjs && node tests/run-107-tests.mjs && node tests/run-108-tests.mjs && node tests/run-109-tests.mjs && node tests/run-110-tests.mjs && node tests/run-111-tests.mjs && node tests/run-112-tests.mjs && node tests/check-scenegraph-fields.mjs",
     "package": "npm run build && node scripts/package-channel.mjs"
   },
   "repository": {

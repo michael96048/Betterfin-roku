@@ -10,7 +10,7 @@ function assert(condition, message) {
   console.log(`PASS: ${message}`);
 }
 
-assert(read("manifest").includes("build_version=11"), "manifest build version is 8");
+assert(read("manifest").includes("build_version=12"), "manifest build version is 8");
 assert(read("components/config/SigninScene.bs").includes("sizeSignInCheckboxLabel"), "the sign-in checkbox label is sized to its text");
 assert(read("components/config/SigninScene.bs").includes("m.submit.setFocus(true)"), "Down from the sign-in checkbox still moves to Sign In");
 assert(read("source/utils/libraryLetterJump.bs").includes("function libraryLetterIndex"), "library letters jump within the full list");
@@ -22,7 +22,7 @@ assert(read("source/api/Items.bs").includes('kind = "series"'), "TV library sear
 assert(read("components/ItemGrid/GridItemSmall.xml").includes('loadDisplayMode="scaleToFit"'), "playlist collage posters stay whole");
 assert(read("source/utils/playlistArt.bs").includes("SeriesId"), "playlist art dedupes by series");
 assert(read("source/utils/playlistArt.bs").includes("Backdrop"), "playlist art can fall back to a backdrop image");
-assert(read("components/Libraries/OtherLibrary.bs").includes("urls[i mod urls.count()]"), "a focused playlist repeats its posters across the background grid");
+assert(read("components/Libraries/OtherLibrary.bs").includes("if i < urls.count()"), "a focused playlist background uses each picked poster once");
 assert(read("components/Libraries/OtherLibrary.xml").includes('opacity="0.26"'), "the playlist background grid stays faded");
 assert(!read("source/utils/playlistArt.bs").includes("blur: 24"), "playlist background posters are not blurred");
 assert(read("components/config/SigninScene.xml").includes('numRows="1"'), "the sign-in checkbox list has one row so Down can leave it");

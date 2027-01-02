@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="LetterIndexTask" extends="Task">
+  <interface>
+    <field id="letter" type="string" />
+    <field id="itemId" type="string" />
+    <field id="itemType" type="string" value="" />
+    <field id="sortField" type="string" value="SortName" />
+    <field id="sortAscending" type="boolean" value="true" />
+    <field id="recursive" type="boolean" value="true" />
+    <field id="filter" type="string" value="" />
+    <field id="filterOptions" type="assocarray" />
+    <field id="searchTerm" type="string" value="" />
+    <field id="studioIds" type="string" value="" />
+    <field id="genreIds" type="string" value="" />
+    <field id="letterIndex" type="integer" value="-1" />
+    <field id="totalRecordCount" type="integer" value="-1" />
+    <field id="done" type="boolean" value="false" alwaysNotify="true" />
+  </interface>
+</component>

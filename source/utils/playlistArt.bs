@@ -12,12 +12,16 @@ namespace playlistArt
         if not isValid(item) then return ""
         itemType = LCase(item.LookupCI("Type") ?? item.LookupCI("type") ?? "")
         if itemType = "series" or itemType = "movie" or itemType = "video" or itemType = "musicvideo"
-            itemId = item.LookupCI("Id") ?? item.LookupCI("id") ?? ""
-            if isValidAndNotEmpty(itemId) then return itemId
+            artItemId = item.LookupCI("Id") ?? item.LookupCI("id") ?? ""
+            if isValidAndNotEmpty(artItemId) then return artItemId
         end if
-        if itemType = "episode"
+        if itemType = "episode" or itemType = "season"
             seriesId = item.LookupCI("SeriesId") ?? item.LookupCI("seriesId") ?? ""
             if isValidAndNotEmpty(seriesId) then return seriesId
+            if itemType = "season"
+                seasonId = item.LookupCI("Id") ?? item.LookupCI("id") ?? ""
+                if isValidAndNotEmpty(seasonId) then return seasonId
+            end if
         end if
         return ""
     end function

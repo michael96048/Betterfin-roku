@@ -1,6 +1,7 @@
 import "pkg:/source/api/sdk.bs"
 import "pkg:/source/utils/misc.bs"
 import "pkg:/source/utils/playlistArt.bs"
+import "pkg:/source/utils/showPlaylists.bs"
 
 sub init()
     m.top.functionName = "loadPlaylistArt"
@@ -23,14 +24,29 @@ sub loadPlaylistArt()
         return
     end if
 
-    ' Match the Android phone build: playlist items for this user, then unique series or movie ids.
+    ' Playlist items include Series and Season. Do not filter those types out.
     data = api.playlists.GetItems(playlistId, {
-        userId: m.global.session.user.id
+        userId: m.global.session.user.id,
+        Fields: "SeriesId,ImageTags,SeriesPrimaryImageTag,PrimaryImageAspectRatio",
+        EnableImages: true,
+        Limit: 2000
     })
 
     items = []
     if isValid(data) and isValid(data.Items) then items = data.Items
     choices = playlistArt.uniqueArtChoices(items)
+
+    ' Show playlists can store series ids beside an empty native item list.
+    if choices.count() = 0
+        seriesIds = showPlaylists.getSeriesIds(playlistId)
+        for each seriesId in seriesIds
+            if choices.count() >= 12 then exit for
+            if isValidAndNotEmpty(seriesId)
+                choices.push({ id: seriesId, imageType: "Primary" })
+            end if
+        end for
+    end if
+
     picked = []
     for each choice in choices
         picked.push(choice.id)

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.12
+
+- A library letter jump asks the server for the SortName index, then loads through that title and focuses it.
+- Playlist tiles include series and season items, and one series stays a single poster on the tile and the faded background.
+- Playlist Continue Watching saves the playback position and shows the card after a real watch position is stored.
+
 ## 1.0.11
 
 - A library letter jump keeps loading until the target title is on screen, then focuses it.

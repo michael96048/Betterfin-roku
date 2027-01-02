@@ -51,6 +51,9 @@ sub setupNodes()
     m.alphaMenu = m.alpha.findNode("alphaMenu")
     m.searchButton = m.top.findNode("searchButton")
     m.pendingLetterJump = ""
+    m.pendingLetterIndex = -1
+    m.letterPageLimit = 60
+    m.letterIndexTask = invalid
     m.communityRatingGroup = m.top.findNode("communityRatingGroup")
     m.criticRatingIcon = m.top.findNode("criticRatingIcon")
     m.criticRatingGroup = m.top.findNode("criticRatingGroup")
@@ -179,6 +182,7 @@ sub init()
     'set inital counts for overhang before content is loaded.
     m.loadItemsTask.observeField("content", "ItemDataLoaded")
     m.loadItemsTask.totalRecordCount = 0
+    if isValid(m.loadItemsTask.limit) and m.loadItemsTask.limit > 0 then m.letterPageLimit = m.loadItemsTask.limit
 end sub
 
 sub OnScreenHidden()
@@ -996,7 +1000,7 @@ sub ItemDataLoaded(msg)
         if m.itemGrid.content.getChildCount() = 0
             showNoResultsText()
         end if
-
+        finishPendingLetterJump()
         return
     end if
 
@@ -1080,31 +1084,111 @@ sub ItemDataLoaded(msg)
         group = m.global.sceneManager.callFunc("getActiveScene")
         group.lastFocus = m.options
     end if
-    if isValidAndNotEmpty(m.pendingLetterJump) then jumpLibraryToLetter(m.pendingLetterJump)
+    if m.pendingLetterIndex >= 0
+        finishPendingLetterJump()
+    else if isValidAndNotEmpty(m.pendingLetterJump)
+        jumpLibraryToLetter(m.pendingLetterJump)
+    end if
 end sub
 
-sub jumpLibraryToLetter(letter as string)
-    index = libraryLetterIndex(m.itemGrid.content, letter)
+sub focusLibraryIndex(index as integer)
+    m.pendingLetterJump = ""
+    m.pendingLetterIndex = -1
+    m.top.alphaActive = false
+    m.itemGrid.jumpToItem = index
+    m.itemGrid.animateToItem = index
+    m.itemGrid.setFocus(true)
+    group = m.global.sceneManager.callFunc("getActiveScene")
+    if isValid(group) then group.lastFocus = m.itemGrid
+end sub
+
+sub finishPendingLetterJump()
+    if m.pendingLetterIndex < 0 then return
     loaded = 0
     if isValid(m.itemGrid.content) then loaded = m.itemGrid.content.getChildCount()
     total = m.loadItemsTask.totalRecordCount
-    print "[bf-az] letter="; letter; " idx="; index; " loaded="; loaded; " total="; total
-    if index >= 0
+    print "[bf-az] letter="; m.pendingLetterJump; " idx="; m.pendingLetterIndex; " loaded="; loaded; " total="; total
+    if loaded > m.pendingLetterIndex
+        index = m.pendingLetterIndex
+        m.loadItemsTask.limit = m.letterPageLimit
+        focusLibraryIndex(index)
+        return
+    end if
+    if total >= 0 and loaded >= total
+        m.loadItemsTask.limit = m.letterPageLimit
+        if loaded > 0 then focusLibraryIndex(loaded - 1)
+        m.pendingLetterIndex = -1
         m.pendingLetterJump = ""
-        m.top.alphaActive = false
-        m.itemGrid.jumpToItem = index
-        m.itemGrid.animateToItem = index
-        m.itemGrid.setFocus(true)
-        group = m.global.sceneManager.callFunc("getActiveScene")
-        if isValid(group) then group.lastFocus = m.itemGrid
         return
     end if
-    if total < 0 or loaded < total
-        m.pendingLetterJump = letter
-        loadMoreData()
+    loadMoreData()
+end sub
+
+sub onLetterIndexReady()
+    if not isValid(m.letterIndexTask) then return
+    letter = m.letterIndexTask.letter
+    index = m.letterIndexTask.letterIndex
+    total = m.letterIndexTask.totalRecordCount
+    if total >= 0 then m.loadItemsTask.totalRecordCount = total
+    loaded = 0
+    if isValid(m.itemGrid.content) then loaded = m.itemGrid.content.getChildCount()
+    print "[bf-az] letter="; letter; " idx="; index; " loaded="; loaded; " total="; total
+    m.letterIndexTask.unobserveField("done")
+    m.letterIndexTask = invalid
+    if index < 0
+        m.pendingLetterJump = ""
+        m.pendingLetterIndex = -1
         return
     end if
-    m.pendingLetterJump = ""
+    m.pendingLetterJump = letter
+    m.pendingLetterIndex = index
+    if loaded > index
+        focusLibraryIndex(index)
+        return
+    end if
+
+    ' Load from the start through the target page in this one jump.
+    m.loadItemsTask.control = TaskControl.STOP
+    m.loadedItems = 0
+    m.loadedRows = 0
+    m.data = CreateObject("roSGNode", "ContentNode")
+    m.itemGrid.content = m.data
+    m.loadItemsTask.startIndex = 0
+    needed = index + 1
+    if needed < m.letterPageLimit then needed = m.letterPageLimit
+    m.loadItemsTask.limit = needed
+    startLoadingSpinner(false)
+    m.loadItemsTask.control = TaskControl.RUN
+end sub
+
+sub jumpLibraryToLetter(letter as string)
+    loaded = 0
+    if isValid(m.itemGrid.content) then loaded = m.itemGrid.content.getChildCount()
+    total = m.loadItemsTask.totalRecordCount
+    print "[bf-az] letter="; letter; " idx=-1 loaded="; loaded; " total="; total
+    if not isValidAndNotEmpty(letter) then return
+
+    m.pendingLetterJump = letter
+    m.pendingLetterIndex = -1
+    if isValid(m.letterIndexTask) and isStringEqual(m.letterIndexTask.state, TaskControl.RUN)
+        m.letterIndexTask.control = TaskControl.STOP
+    end if
+
+    m.letterIndexTask = CreateObject("roSGNode", "LetterIndexTask")
+    if not isValid(m.letterIndexTask) then return
+    m.letterIndexTask.letter = letter
+    m.letterIndexTask.itemId = m.loadItemsTask.itemId
+    m.letterIndexTask.itemType = m.loadItemsTask.itemType
+    m.letterIndexTask.sortField = m.loadItemsTask.sortField
+    m.letterIndexTask.sortAscending = m.loadItemsTask.sortAscending
+    m.letterIndexTask.recursive = m.loadItemsTask.recursive
+    m.letterIndexTask.filter = m.loadItemsTask.filter
+    m.letterIndexTask.filterOptions = m.loadItemsTask.filterOptions
+    m.letterIndexTask.searchTerm = m.loadItemsTask.searchTerm
+    m.letterIndexTask.studioIds = m.loadItemsTask.studioIds
+    m.letterIndexTask.genreIds = m.loadItemsTask.genreIds
+    m.letterIndexTask.observeField("done", "onLetterIndexReady")
+    m.letterIndexTask.control = TaskControl.RUN
 end sub
 
 sub showNoResultsText()
@@ -1339,6 +1423,7 @@ sub loadMoreData()
 
     startLoadingSpinner(false)
     m.loadItemsTask.startIndex = m.loadedItems
+    if m.pendingLetterIndex < 0 then m.loadItemsTask.limit = m.letterPageLimit
     m.loadItemsTask.control = TaskControl.RUN
 end sub
 

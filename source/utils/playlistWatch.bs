@@ -44,8 +44,8 @@ namespace playlistWatch
     function active() as object
         state = loadState()
         playlistId = state.LookupCI("playlistId")
-        itemId = state.LookupCI("currentItemId")
-        if not isValidAndNotEmpty(playlistId) or not isValidAndNotEmpty(itemId) then return invalid
+        currentItemId = state.LookupCI("currentItemId")
+        if not isValidAndNotEmpty(playlistId) or not isValidAndNotEmpty(currentItemId) then return invalid
         return state
     end function
 
@@ -58,8 +58,8 @@ namespace playlistWatch
     function representedItemId() as string
         state = active()
         if not isValid(state) then return ""
-        itemId = state.LookupCI("currentItemId")
-        if isValidAndNotEmpty(itemId) then return itemId
+        currentItemId = state.LookupCI("currentItemId")
+        if isValidAndNotEmpty(currentItemId) then return currentItemId
         return ""
     end function
 
@@ -238,7 +238,7 @@ namespace playlistWatch
         if currentId = "" then currentId = chainLookupReturn(m.global.queueManager.callFunc("getCurrentItem"), "Id", "")
         if currentId <> "" and not isStringEqual(saved.LookupCI("currentItemId") ?? "", currentId) then return
 
-        seconds = 0
+        seconds = saved.LookupCI("positionSeconds") ?? 0
         if isValid(positionSeconds) and isNumber(positionSeconds) then seconds = Int(positionSeconds)
         duration = saved.LookupCI("durationSeconds") ?? 0
         if isValid(durationSeconds) and isNumber(durationSeconds) and durationSeconds > 0
@@ -265,6 +265,7 @@ namespace playlistWatch
         saved.positionSeconds = seconds
         saved.durationSeconds = duration
         saveState(saved)
+        print "[bf-cw] progress playlist="; playlistId; " position="; seconds; " duration="; duration; " state="; state
     end sub
 
     function subtitle(state as object) as string

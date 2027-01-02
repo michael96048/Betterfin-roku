@@ -1,0 +1,122 @@
+' Asks the server where a library letter starts. Limit=0 returns only the count.
+import "pkg:/source/api/baserequest.bs"
+import "pkg:/source/utils/misc.bs"
+
+sub init()
+    m.top.functionName = "findLetterIndex"
+end sub
+
+function nextLetter(letter as string) as string
+    if letter = "#" then return "A"
+    code = Asc(UCase(letter))
+    if code < 65 or code >= 90 then return ""
+    return Chr(code + 1)
+end function
+
+function countBefore(letter as string, params as object) as integer
+    query = {}
+    query.append(params)
+    if letter = "#"
+        query.NameLessThan = "A"
+    else
+        query.NameLessThan = letter
+    end if
+    query.Limit = 0
+    query.EnableTotalRecordCount = true
+    data = getJson(APIRequest("Items", query))
+    if not isValid(data) then return -1
+    total = data.LookupCI("TotalRecordCount")
+    if not isValid(total) then return -1
+    return Int(total)
+end function
+
+sub findLetterIndex()
+    m.top.letterIndex = -1
+    m.top.done = false
+
+    letter = UCase(m.top.letter)
+    if letter = ""
+        m.top.done = true
+        return
+    end if
+
+    sortOrder = "Ascending"
+    if m.top.sortAscending <> true then sortOrder = "Descending"
+
+    params = {
+        parentid: m.top.itemId,
+        SortBy: m.top.sortField,
+        SortOrder: sortOrder,
+        recursive: m.top.recursive,
+        UserId: m.global.session.user.id,
+        StudioIds: m.top.studioIds,
+        genreIds: m.top.genreIds
+    }
+
+    if m.top.searchTerm <> ""
+        params.searchTerm = m.top.searchTerm
+    end if
+
+    filter = LCase(m.top.filter)
+    if filter = "favorites"
+        params.Filters = "IsFavorite"
+        params.isFavorite = true
+    else if filter = "unplayed"
+        params.Filters = "IsUnplayed"
+    else if filter = "played"
+        params.Filters = "IsPlayed"
+    else if filter = "resumable"
+        params.Filters = "IsResumable"
+    end if
+
+    if filter <> "features" and isValid(m.top.filterOptions) and m.top.filterOptions.count() > 0
+        params.append(m.top.filterOptions)
+    end if
+
+    if m.top.itemType <> ""
+        params.IncludeItemTypes = m.top.itemType
+    end if
+
+    totalParams = {}
+    totalParams.append(params)
+    totalParams.Limit = 0
+    totalParams.EnableTotalRecordCount = true
+    totalData = getJson(APIRequest("Items", totalParams))
+    total = -1
+    if isValid(totalData)
+        counted = totalData.LookupCI("TotalRecordCount")
+        if isValid(counted) then total = Int(counted)
+    end if
+    m.top.totalRecordCount = total
+
+    if letter = "#" and m.top.sortAscending = true
+        m.top.letterIndex = 0
+        m.top.done = true
+        return
+    end if
+
+    before = countBefore(letter, params)
+    if before < 0
+        m.top.done = true
+        return
+    end if
+
+    index = before
+    if m.top.sortAscending <> true
+        following = nextLetter(letter)
+        after = total
+        if following <> ""
+            after = countBefore(following, params)
+        end if
+        if after < 0 or total < 0
+            m.top.done = true
+            return
+        end if
+        index = total - after
+        if index < 0 then index = 0
+    end if
+
+    if total >= 0 and index >= total and total > 0 then index = total - 1
+    m.top.letterIndex = index
+    m.top.done = true
+end sub
