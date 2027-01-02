@@ -46,6 +46,9 @@ end function
 function playbackSavedTicks(item as object, meta as object) as longinteger
     ticks = chainLookupReturn(item, "json.UserData.PlaybackPositionTicks", invalid)
     if not isValid(ticks) then ticks = chainLookupReturn(item, "UserData.PlaybackPositionTicks", invalid)
+    if (not isValid(ticks) or ticks <= 0) and isValid(item)
+        ticks = chainLookupReturn(item, "startingPoint", invalid)
+    end if
     if (not isValid(ticks) or ticks <= 0) and isValid(meta)
         ticks = chainLookupReturn(meta, "json.UserData.PlaybackPositionTicks", 0)
     end if

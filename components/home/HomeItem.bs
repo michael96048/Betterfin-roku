@@ -612,7 +612,9 @@ sub drawProgressBar(itemData)
 
     m.itemProgressBackground.width = itemData.LookupCI("imageWidth")
     m.itemProgressBackground.visible = true
-    m.showProgressBarField.keyValue = [0, m.itemPoster.width * (itemData.PlayedPercentage / 100)]
+    barWidth = m.itemPoster.width * (itemData.PlayedPercentage / 100)
+    if itemData.PlayedPercentage > 0 and barWidth < 12 then barWidth = 12
+    m.showProgressBarField.keyValue = [0, barWidth]
     m.showProgressBarAnimation.control = AnimationControl.START
 end sub
 

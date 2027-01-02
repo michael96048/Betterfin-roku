@@ -300,6 +300,12 @@ sub focusChanged()
             m.title.visible = m.top.itemHasFocus
         end if
     end if
+    itemData = m.top.itemContent
+    if isValid(itemData) and isStringEqual(itemData.LookupCI("type"), "Playlist")
+        if not isValid(m.topParent.showItemTitles) or LCase(m.topParent.showItemTitles) <> "hidealways"
+            m.title.visible = true
+        end if
+    end if
 end sub
 
 'Hide backdrop and text when poster loaded

@@ -67,18 +67,17 @@ assert(card && card.ContinuePlaylist === true, "saving a real playlist position 
 assert(card.UserData.PlaybackPositionTicks === 200000000, "the Continue Watching card keeps the saved position");
 assert(card.UserData.PlayedPercentage > 0, "the Continue Watching card keeps the saved duration");
 
-assert(read("manifest").includes("build_version=12"), "manifest build version is 12");
+assert(read("manifest").includes("build_version=13"), "manifest build version is 12");
 assert(read("components/data/LetterIndexTask.bs").includes("NameLessThan"), "a letter jump asks the server with NameLessThan");
-assert(read("components/data/LetterIndexTask.bs").includes("Limit = 0") || read("components/data/LetterIndexTask.bs").includes("query.Limit = 0"), "the letter index query uses Limit=0");
+assert(read("components/data/LetterIndexTask.bs").includes("query.Limit = 1"), "the letter index query uses Limit=1");
 assert(read("components/Libraries/VisualLibraryScene.bs").includes("m.loadItemsTask.limit = needed"), "a letter jump loads through the target index in one go");
 assert(read("components/Libraries/VisualLibraryScene.bs").includes("[bf-az] letter="), "the letter jump keeps the diagnostic log");
 assert(read("components/data/PlaylistArtTask.bs").includes("showPlaylists.getSeriesIds"), "playlist art falls back to stored series ids");
 assert(read("source/utils/playlistArt.bs").includes('itemType = "season"'), "playlist art uses a season series id");
-assert(read("components/Libraries/OtherLibrary.bs").includes("if i < urls.count()"), "the faded playlist background uses each picked poster once");
-assert(!read("components/Libraries/OtherLibrary.bs").includes("urls[i mod urls.count()]"), "the faded playlist background does not repeat one poster");
+assert(read("components/Libraries/OtherLibrary.bs").includes("urls[i mod urls.count()]"), "the faded playlist background fills the screen from the picked list");
 assert(read("source/utils/playlistWatch.bs").includes("currentItemId = state.LookupCI(\"currentItemId\")"), "Continue Watching reads the saved item id");
 assert(!read("source/utils/playlistWatch.bs").includes("isValidAndNotEmpty(itemId)"), "Continue Watching does not test the itemId function");
 assert(read("source/utils/playlistWatch.bs").includes("[bf-cw] progress playlist="), "playlist playback writes position and duration");
 assert(read("components/video/VideoPlayerView.bs").includes("playlistWatch.noteProgress"), "stopping playlist playback writes the saved position");
 
-console.log("All 1.0.12 tests passed");
+console.log("All 1.0.13 tests passed");

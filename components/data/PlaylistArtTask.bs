@@ -1,3 +1,4 @@
+import "pkg:/source/api/baserequest.bs"
 import "pkg:/source/api/sdk.bs"
 import "pkg:/source/utils/misc.bs"
 import "pkg:/source/utils/playlistArt.bs"
@@ -6,6 +7,35 @@ import "pkg:/source/utils/showPlaylists.bs"
 sub init()
     m.top.functionName = "loadPlaylistArt"
 end sub
+
+function fetchJson(path as string, params as object) as object
+    req = APIRequest(path, params)
+    if not isValid(req) then return { code: 0, body: invalid }
+    port = CreateObject("roMessagePort")
+    req.setMessagePort(port)
+    if req.AsyncGetToString()
+        msg = wait(30000, port)
+        if type(msg) = "roUrlEvent"
+            raw = msg.GetString()
+            body = invalid
+            if isValid(raw) and raw <> ""
+                body = ParseJson(raw)
+            end if
+            return { code: msg.GetResponseCode(), body: body }
+        end if
+    end if
+    response = { code: 0, body: invalid }
+    if not isValid(response) then return { code: 0, body: invalid }
+    return response
+end function
+
+function itemsFrom(body as object) as object
+    if not isValid(body) then return []
+    bodyType = type(body)
+    if bodyType = "roArray" or bodyType = "Array" then return body
+    if isValid(body.Items) then return body.Items
+    return []
+end function
 
 sub loadPlaylistArt()
     playlistId = m.top.playlistId
@@ -24,24 +54,50 @@ sub loadPlaylistArt()
         return
     end if
 
-    ' Playlist items include Series and Season. Do not filter those types out.
-    data = api.playlists.GetItems(playlistId, {
-        userId: m.global.session.user.id,
-        Fields: "SeriesId,ImageTags,SeriesPrimaryImageTag,PrimaryImageAspectRatio",
+    userId = m.global.session.user.id
+    nodeResponse = fetchJson("/Users/" + userId + "/Items/" + playlistId, {})
+    nodeType = ""
+    if isValid(nodeResponse.body)
+        nodeType = nodeResponse.body.LookupCI("Type") ?? ""
+    end if
+
+    fields = "SeriesId,ImageTags,SeriesPrimaryImageTag,PrimaryImageAspectRatio"
+    playlistResponse = fetchJson("/Playlists/" + playlistId + "/Items", {
+        userId: userId,
+        Fields: fields,
         EnableImages: true,
         Limit: 2000
     })
+    items = itemsFrom(playlistResponse.body)
+    status = playlistResponse.code
 
-    items = []
-    if isValid(data) and isValid(data.Items) then items = data.Items
+    ' A collection, or a playlist whose own item call fails, still has children under ParentId.
+    if items.count() = 0
+        parentResponse = fetchJson("/Items", {
+            ParentId: playlistId,
+            Recursive: true,
+            UserId: userId,
+            Fields: fields,
+            EnableImages: true,
+            Limit: 2000
+        })
+        parentItems = itemsFrom(parentResponse.body)
+        print "[bf-tile] playlist="; playlistId; " type="; nodeType; " status="; status; " items="; items.count(); " parentStatus="; parentResponse.code; " parentItems="; parentItems.count()
+        if parentItems.count() > 0
+            items = parentItems
+            status = parentResponse.code
+        end if
+    end if
+
     choices = playlistArt.uniqueArtChoices(items)
 
-    ' Show playlists can store series ids beside an empty native item list.
     if choices.count() = 0
         seriesIds = showPlaylists.getSeriesIds(playlistId)
+        seen = {}
         for each seriesId in seriesIds
             if choices.count() >= 12 then exit for
-            if isValidAndNotEmpty(seriesId)
+            if isValidAndNotEmpty(seriesId) and not seen.DoesExist(LCase(seriesId))
+                seen[LCase(seriesId)] = true
                 choices.push({ id: seriesId, imageType: "Primary" })
             end if
         end for
@@ -51,7 +107,7 @@ sub loadPlaylistArt()
     for each choice in choices
         picked.push(choice.id)
     end for
-    print "[bf-tile] playlist="; playlistId; " items="; items.count(); " picked=["; picked.join(","); "]"
+    print "[bf-tile] playlist="; playlistId; " type="; nodeType; " status="; status; " items="; items.count(); " picked=["; picked.join(","); "]"
     playlistArt.storeChoices(playlistId, choices)
     cached = playlistArt.cached(playlistId)
     if isValid(cached)

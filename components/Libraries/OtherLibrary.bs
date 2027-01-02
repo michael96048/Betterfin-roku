@@ -1251,12 +1251,12 @@ sub showPlaylistMosaic(playlistId as string)
     for i = 0 to m.mosaicPosters.count() - 1
         poster = m.mosaicPosters[i]
         if not isValid(poster) then continue for
-        if i < urls.count()
-            poster.uri = urls[i]
-            poster.visible = true
-        else
+        if urls.count() = 0
             poster.uri = ""
             poster.visible = false
+        else
+            poster.uri = urls[i mod urls.count()]
+            poster.visible = true
         end if
     end for
     m.playlistMosaic.visible = true

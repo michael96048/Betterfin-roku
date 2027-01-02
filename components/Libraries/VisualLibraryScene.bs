@@ -52,6 +52,8 @@ sub setupNodes()
     m.searchButton = m.top.findNode("searchButton")
     m.pendingLetterJump = ""
     m.pendingLetterIndex = -1
+    m.pendingLetterFallback = false
+    m.letterIndexRunning = false
     m.letterPageLimit = 60
     m.letterIndexTask = invalid
     m.communityRatingGroup = m.top.findNode("communityRatingGroup")
@@ -1086,14 +1088,38 @@ sub ItemDataLoaded(msg)
     end if
     if m.pendingLetterIndex >= 0
         finishPendingLetterJump()
-    else if isValidAndNotEmpty(m.pendingLetterJump)
+    else if m.pendingLetterFallback = true
+        finishLetterFallback()
+    else if isValidAndNotEmpty(m.pendingLetterJump) and m.letterIndexRunning <> true
         jumpLibraryToLetter(m.pendingLetterJump)
     end if
+end sub
+
+sub finishLetterFallback()
+    letter = m.pendingLetterJump
+    index = libraryLetterIndex(m.itemGrid.content, letter)
+    loaded = 0
+    if isValid(m.itemGrid.content) then loaded = m.itemGrid.content.getChildCount()
+    total = m.loadItemsTask.totalRecordCount
+    print "[bf-az] letter="; letter; " idx="; index; " loaded="; loaded; " total="; total; " fallback=pages"
+    if index >= 0
+        m.pendingLetterFallback = false
+        focusLibraryIndex(index)
+        return
+    end if
+    if total >= 0 and loaded >= total
+        m.pendingLetterFallback = false
+        m.pendingLetterJump = ""
+        return
+    end if
+    loadMoreData()
 end sub
 
 sub focusLibraryIndex(index as integer)
     m.pendingLetterJump = ""
     m.pendingLetterIndex = -1
+    m.pendingLetterFallback = false
+    m.letterIndexRunning = false
     m.top.alphaActive = false
     m.itemGrid.jumpToItem = index
     m.itemGrid.animateToItem = index
@@ -1135,9 +1161,13 @@ sub onLetterIndexReady()
     print "[bf-az] letter="; letter; " idx="; index; " loaded="; loaded; " total="; total
     m.letterIndexTask.unobserveField("done")
     m.letterIndexTask = invalid
+    m.letterIndexRunning = false
     if index < 0
-        m.pendingLetterJump = ""
+        ' Keep the letter pending and page until the first SortName at or after it.
+        m.pendingLetterJump = letter
         m.pendingLetterIndex = -1
+        m.pendingLetterFallback = true
+        finishLetterFallback()
         return
     end if
     m.pendingLetterJump = letter
@@ -1170,6 +1200,8 @@ sub jumpLibraryToLetter(letter as string)
 
     m.pendingLetterJump = letter
     m.pendingLetterIndex = -1
+    m.pendingLetterFallback = false
+    m.letterIndexRunning = true
     if isValid(m.letterIndexTask) and isStringEqual(m.letterIndexTask.state, TaskControl.RUN)
         m.letterIndexTask.control = TaskControl.STOP
     end if

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.13
+
+- A library letter jump reads the server count with Limit=1, logs the request status, and pages to the letter if the count is unavailable.
+- Playlist art logs the node type and fetch status, then falls back to items under that id. One poster stays a single tile image.
+- The playlist background fills the screen again, and unfocused playlist tiles keep their labels.
+- Resuming a playlist Continue Watching card starts at the saved position, and the progress bar stays visible.
+
 ## 1.0.12
 
 - A library letter jump asks the server for the SortName index, then loads through that title and focuses it.

@@ -647,6 +647,9 @@ function homeSnapshotHomeData(kind as string) as object
             end if
             if item.LookupCI("ContinuePlaylist") = true
                 tmp.PlayedPercentage = chainLookupReturn(item, "UserData.PlayedPercentage", 0)
+                if tmp.PlayedPercentage <= 0 and chainLookupReturn(item, "UserData.PlaybackPositionTicks", 0) > 0
+                    tmp.PlayedPercentage = 1
+                end if
             end if
             if kind = "recommended"
                 tmp.usePoster = true

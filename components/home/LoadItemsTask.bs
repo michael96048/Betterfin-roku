@@ -148,6 +148,9 @@ function continueWatchingHomeData(item as object, coverArtOnly as boolean) as ob
         json.PosterUrls = item.LookupCI("PosterUrls")
         json.ContinueSubtitle = item.LookupCI("ContinueSubtitle")
         tmp.PlayedPercentage = chainLookupReturn(item, "UserData.PlayedPercentage", 0)
+        if tmp.PlayedPercentage <= 0 and chainLookupReturn(item, "UserData.PlaybackPositionTicks", 0) > 0
+            tmp.PlayedPercentage = 1
+        end if
     end if
     json.Append(ItemImageFields(item))
     tmp.json = json

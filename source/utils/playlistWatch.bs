@@ -288,9 +288,11 @@ namespace playlistWatch
     function playedPercentage(state as object) as float
         seconds = state.LookupCI("positionSeconds") ?? 0
         duration = state.LookupCI("durationSeconds") ?? 0
-        if duration <= 0 or seconds <= 0 then return 0
+        if seconds <= 0 then return 0
+        if duration <= 0 then return 1
         percent = (seconds / duration) * 100
         if percent > 100 then percent = 100
+        if percent < 1 then percent = 1
         return percent
     end function
 
@@ -381,7 +383,12 @@ namespace playlistWatch
 
         seconds = state.LookupCI("positionSeconds") ?? 0
         if seconds > 0
-            playable[startIndex].startingPoint = seconds * 10000000
+            ticks = seconds * 10000000
+            playable[startIndex].startingPoint = ticks
+            userData = playable[startIndex].LookupCI("UserData")
+            if not isValid(userData) then userData = {}
+            userData.PlaybackPositionTicks = ticks
+            playable[startIndex].UserData = userData
             setPlaybackStartIntent(playable[startIndex], "resume")
         end if
 
