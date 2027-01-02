@@ -956,7 +956,10 @@ sub onSelectedItemEvent(msg)
         else if selectedItemType = "episode" or selectedItemType = "recording"
             group = CreateMovieDetailsGroup(selectedItem)
         else if selectedItemType = "series"
-            group = CreateSeriesDetailsGroup(selectedItem.json.id)
+            seriesId = selectedItem.id
+            if not isValidAndNotEmpty(seriesId) then seriesId = chainLookupReturn(selectedItem, "json.Id", "")
+            if not isValidAndNotEmpty(seriesId) then seriesId = chainLookupReturn(selectedItem, "json.id", "")
+            group = CreateSeriesDetailsGroup(seriesId)
         else if selectedItemType = "season"
             if isValid(selectedItem.json) and isValid(selectedItem.json.SeriesId) and isValid(selectedItem.id)
                 group = CreateSeasonDetailsGroupByID(selectedItem.json.SeriesId, selectedItem.id)

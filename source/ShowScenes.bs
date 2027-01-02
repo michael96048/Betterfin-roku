@@ -33,11 +33,21 @@ function tryAutoSignIn() as boolean
     session.user.Update("authToken", token)
     session.user.Update("name", username)
     currentUserResponse = AboutMe()
-    if currentUserResponse.body = invalid
+    ' A 401 can still parse as JSON. Home must not open unless AboutMe returned this user.
+    aboutMeId = ""
+    if isValid(currentUserResponse.body)
+        aboutMeId = currentUserResponse.body.LookupCI("Id") ?? currentUserResponse.body.LookupCI("id") ?? ""
+    end if
+    if currentUserResponse.code <> 200 or not isValidAndNotEmpty(aboutMeId) or not isStringEqual(aboutMeId, userId)
+        session.user.Logout()
         return false
     end if
 
     session.user.Login(currentUserResponse.body, true)
+    if not isValidAndNotEmpty(m.global.session.user.id) or not isValidAndNotEmpty(m.global.session.user.authToken)
+        session.user.Logout()
+        return false
+    end if
     deviceProfiles.rememberCurrentUser()
     LoadUserAbilities()
     m.whosWatchingHandled = true
@@ -301,7 +311,7 @@ function LoginFlow()
         end if
     end if
 
-    if m.global.session.user.id = invalid or m.global.session.user.authToken = invalid
+    if not isValidAndNotEmpty(m.global.session.user.id) or not isValidAndNotEmpty(m.global.session.user.authToken)
         unset_setting("active_user")
         session.user.Logout()
         goto start_login
@@ -1355,7 +1365,7 @@ function CreateSearchPage()
     ' Search + Results Page
     group = CreateObject("roSGNode", "searchResults")
     group.observeField("quickPlayNode", m.port)
-    group.observeField("selectedItem", m.port)
+    group.observeFieldScoped("selectedItem", m.port)
     options = group.findNode("searchRow")
     options.observeField("itemSelected", m.port)
 

@@ -27,7 +27,13 @@
         <ContentNode title="Stay signed in with this user" />
       </ContentNode>
     </CheckList>
-    <Group id="profileTiles" translation="[80, 340]" />
+    <StandardButton
+      id="signInButton"
+      text="Sign In"
+      height="70"
+      width="280"
+      translation="[820, 318]" />
+    <Group id="profileTiles" translation="[80, 410]" />
     <Label id="status" text="" translation="[160, 920]" width="1600" height="50" horizAlign="center" font="font:SmallSystemFont" color="0xFFFFFFFF" />
   </children>
 </component>

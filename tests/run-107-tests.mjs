@@ -10,7 +10,7 @@ function assert(condition, message) {
   console.log(`PASS: ${message}`);
 }
 
-assert(read("manifest").includes("build_version=7"), "manifest build version is 7");
+assert(read("manifest").includes("build_version=8"), "manifest build version is 8");
 assert(read("components/config/SigninScene.bs").includes("sizeSignInCheckboxLabel"), "the sign-in checkbox label is sized to its text");
 assert(read("components/config/SigninScene.bs").includes("m.submit.setFocus(true)"), "Down from the sign-in checkbox still moves to Sign In");
 assert(read("source/utils/libraryLetterJump.bs").includes("function libraryLetterIndex"), "library letters jump within the full list");
@@ -28,7 +28,7 @@ assert(!read("source/utils/playlistArt.bs").includes("blur: 24"), "playlist back
 assert(read("components/config/SigninScene.xml").includes('numRows="1"'), "the sign-in checkbox list has one row so Down can leave it");
 assert(read("components/config/SigninScene.bs").includes("autoSignInBox.hasFocus()"), "Down from the sign-in checkbox is handled when that checkbox has focus");
 assert(!read("components/search/SearchRow.xml").includes('id="itemSelected"'), "Search results keep the RowList selection field");
-assert(read("components/search/SearchResults.bs").includes("m.top.selectedItem = selectedItem"), "Select on a search result opens that item");
+assert(read("source/ShowScenes.bs").includes('options.observeField("itemSelected", m.port)'), "Select on a search result opens that item");
 assert(read("source/MainEventHandlers.bs").includes("playDeepLinkSeries(args.contentId)"), "a series deep link starts smart-bookmark playback");
 assert(read("source/MainEventHandlers.bs").includes("resolveDeepLinkSeriesId"), "a series deep link accepts an episode id or a series id");
 assert(read("source/MainEventHandlers.bs").includes("firstSeriesEpisode"), "an unwatched series deep link falls back to the first episode");

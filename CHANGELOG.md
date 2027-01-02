@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.8
+
+- Auto sign-in opens Home only after the server confirms the saved user and token. A rejected token no longer leaves library, item, and playback requests failing.
+- Home reloads My Media if the first library load came back empty.
+- Select on a search result opens that title.
+- Who's watching has a Sign In button. Down from Stay signed in with this user moves to Sign In, and Select on a profile signs that user in.
+
 ## 1.0.7
 
 - The sign-in checkbox says Stay signed in with this user, and the full label stays on one line.

@@ -71,6 +71,14 @@ sub loadLibraries()
     m.LoadLibrariesTask.control = "RUN"
 end sub
 
+sub reloadLibrariesIfEmpty()
+    if isValidAndNotEmpty(m.libraryData) then return
+    m.libraryLoadRetried = false
+    m.LoadLibrariesTask.unobserveField("content")
+    m.LoadLibrariesTask.observeField("content", "onLibrariesLoaded")
+    m.LoadLibrariesTask.control = "RUN"
+end sub
+
 sub updateSize()
     m.top.translation = [111, 180]
     itemHeight = 330

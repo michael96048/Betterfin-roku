@@ -208,13 +208,9 @@ function onKeyEvent(key as string, press as boolean) as boolean
 
     if not press then return false
 
+    ' Leave OK unhandled so the result row reports itemSelected, the same path Home uses to open a title.
     if (key = "OK" or key = "ok") and m.searchRow.isInFocusChain()
-        selectedItem = getFocusedSearchItem()
-        if isValid(selectedItem)
-            m.top.selectedItem = selectedItem
-            m.top.selectedItem = invalid
-            return true
-        end if
+        return false
     end if
 
     if key = "options"
@@ -248,15 +244,6 @@ function onKeyEvent(key as string, press as boolean) as boolean
         end if
     end if
     return false
-end function
-
-function getFocusedSearchItem() as object
-    if not isValid(m.searchRow) or not isValid(m.searchRow.content) then return invalid
-    focused = m.searchRow.rowItemFocused
-    if not isValid(focused) or focused.count() < 2 then return invalid
-    row = m.searchRow.content.getChild(focused[0])
-    if not isValid(row) then return invalid
-    return row.getChild(focused[1])
 end function
 
 sub onSearchOptionsReady()

@@ -98,6 +98,7 @@ sub OnScreenShown()
             m.homeRows.callFunc("reloadFavorites")
         else
             refresh()
+            m.homeRows.callFunc("reloadLibrariesIfEmpty")
         end if
     end if
 
