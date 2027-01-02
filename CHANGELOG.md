@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.16
+
+- Trailer opens a QR code and short link for a YouTube trailer, plays a local trailer when Jellyfin has one, and says No trailer available when neither exists.
+
 ## 1.0.15
 
 - A show-shuffle playlist uses its locally saved series for the tile and faded background, even when the server playlist is empty.

@@ -1,0 +1,55 @@
+import "pkg:/source/enums/KeyCode.bs"
+import "pkg:/source/utils/qrCode.bs"
+import "pkg:/source/utils/trailers.bs"
+
+sub init()
+    m.top.optionsAvailable = false
+    m.top.overhangVisible = false
+    m.qrModules = m.top.findNode("qrModules")
+    m.top.setFocus(true)
+end sub
+
+sub OnScreenShown()
+    m.top.setFocus(true)
+    renderTrailerQr()
+end sub
+
+sub onTrailerUrlChanged()
+    renderTrailerQr()
+end sub
+
+sub renderTrailerQr()
+    m.top.findNode("itemTitle").text = m.top.trailerTitle
+    shortUrl = trailerShortUrl(m.top.trailerUrl)
+    m.top.findNode("shortUrl").text = shortUrl
+    m.qrModules.removeChildrenIndex(m.qrModules.getChildCount(), 0)
+
+    encoded = qrEncodeUrl(shortUrl)
+    if not isValid(encoded)
+        m.top.findNode("qrPanel").visible = false
+        return
+    end if
+
+    moduleSize = 10
+    for r = 0 to encoded.size - 1
+        for c = 0 to encoded.size - 1
+            if encoded.modules[r][c] = 1
+                cell = m.qrModules.CreateChild("Rectangle")
+                cell.width = moduleSize
+                cell.height = moduleSize
+                cell.translation = [c * moduleSize, r * moduleSize]
+                cell.color = "0x000000FF"
+            end if
+        end for
+    end for
+    m.top.findNode("qrPanel").visible = true
+end sub
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    if not press then return false
+    if key = KeyCode.BACK
+        m.global.sceneManager.callFunc("popScene")
+        return true
+    end if
+    return false
+end function

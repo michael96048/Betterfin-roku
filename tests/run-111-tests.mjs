@@ -41,7 +41,7 @@ assert(
 );
 assert(uniqueArtIds([{ Type: "Episode", Id: "ep1", SeriesId: "series-a" }]).length === 1, "one series stays a single poster");
 
-assert(read("manifest").includes("build_version=15"), "manifest build version is 11");
+assert(read("manifest").includes("build_version=16"), "manifest build version is 11");
 assert(read("components/Libraries/VisualLibraryScene.bs").includes("[bf-az] letter="), "a letter jump logs the index, loaded count, and total");
 assert(read("components/Libraries/VisualLibraryScene.bs").includes("m.itemGrid.animateToItem = index"), "a letter jump moves the library grid");
 assert(read("components/Libraries/VisualLibraryScene.bs").includes("LetterIndexTask"), "a letter jump asks the server for the target index");
@@ -52,4 +52,4 @@ assert(read("components/Libraries/VisualLibraryScene.bs").includes('callFunc("po
 assert(read("components/data/SceneManager.bs").includes("blocked channel exit"), "Back from a library does not close the channel");
 assert(read("source/utils/playlistWatch.bs").includes("[bf-cw] saved playlist="), "playlist progress logs the saved Continue Watching state");
 
-console.log("All 1.0.15 tests passed");
+console.log("All 1.0.16 tests passed");
